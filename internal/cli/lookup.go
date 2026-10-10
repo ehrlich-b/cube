@@ -21,7 +21,7 @@ Examples:
   cube lookup "T-Perm"
   cube lookup --pattern "R U R' U'"`,
 	Args: cobra.MaximumNArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		query := ""
 		if len(args) > 0 {
 			query = args[0]
@@ -37,27 +37,37 @@ Examples:
 		if pattern != "" {
 			results = cube.LookupByMoves(pattern)
 			fmt.Printf("Algorithms matching pattern '%s':\n\n", pattern)
-		} else if category != "" {
-			results = cube.GetByCategory(category)
-			fmt.Printf("Algorithms in category '%s':\n\n", strings.ToUpper(category))
-		} else if listAll {
-			results = cube.AlgorithmDatabase
-			fmt.Println("All algorithms in database:")
 		} else if query != "" {
 			results = cube.LookupAlgorithm(query)
 			fmt.Printf("Algorithms matching '%s':\n\n", query)
+		} else if listAll || category != "" {
+			results = cube.AlgorithmDatabase
+			if category != "" {
+				fmt.Printf("Algorithms in category '%s':\n\n", strings.ToUpper(category))
+			} else {
+				fmt.Println("All algorithms in database:")
+			}
 		} else {
 			fmt.Println("Please provide a query, use --pattern, --category, or --all")
 			fmt.Println("\nExample: cube lookup sune")
 			fmt.Println("         cube lookup --category OLL")
 			fmt.Println("         cube lookup --all")
-			return
+			return nil
+		}
+		if category != "" {
+			filtered := make([]cube.Algorithm, 0, len(results))
+			for _, alg := range results {
+				if alg.HasCategory(strings.TrimSpace(category)) {
+					filtered = append(filtered, alg)
+				}
+			}
+			results = filtered
 		}
 
 		// Display results
 		if len(results) == 0 {
 			fmt.Println("No algorithms found.")
-			return
+			return nil
 		}
 
 		for i, alg := range results {
@@ -73,36 +83,44 @@ Examples:
 
 			fmt.Printf("Moves: %s\n", alg.Moves)
 			fmt.Printf("Description: %s\n", alg.Description)
+			fmt.Printf("Dimension: %dx%d\n", alg.Dimension, alg.Dimension)
+			if len(alg.Aliases) > 0 {
+				fmt.Printf("Aliases: %s\n", strings.Join(alg.Aliases, ", "))
+			}
 
 			// Show a preview if color is enabled
 			useColor, _ := cmd.Flags().GetBool("color")
 			preview, _ := cmd.Flags().GetBool("preview")
 			if preview {
 				fmt.Println("\nPreview (applied to solved cube):")
-				previewAlgorithm(alg.Moves, useColor)
+				if err := previewAlgorithm(alg, useColor); err != nil {
+					return err
+				}
 			}
 		}
 
 		if len(results) > 1 {
 			fmt.Printf("\nFound %d algorithms.\n", len(results))
 		}
+		return nil
 	},
 }
 
-func previewAlgorithm(moves string, useColor bool) {
-	c := cube.NewCube(3)
-	parsedMoves, err := cube.ParseScramble(moves)
+func previewAlgorithm(algorithm cube.Algorithm, useColor bool) error {
+	c := cube.NewCube(algorithm.Dimension)
+	parsedMoves, err := cube.ParseScramble(algorithm.Moves)
 	if err != nil {
-		fmt.Printf("Error parsing moves: %v\n", err)
-		return
+		return fmt.Errorf("error parsing moves: %w", err)
 	}
 
-	c.ApplyMoves(parsedMoves)
+	if err := c.ApplyMoves(parsedMoves); err != nil {
+		return err
+	}
 
 	// Show only the top face for OLL/PLL preview
 	fmt.Println("Top face after algorithm:")
-	for row := 0; row < 3; row++ {
-		for col := 0; col < 3; col++ {
+	for row := 0; row < c.Size; row++ {
+		for col := 0; col < c.Size; col++ {
 			color := c.Faces[4][row][col] // Up face
 			if useColor {
 				fmt.Print(color.ColoredString())
@@ -113,6 +131,7 @@ func previewAlgorithm(moves string, useColor bool) {
 		}
 		fmt.Println()
 	}
+	return nil
 }
 
 func init() {

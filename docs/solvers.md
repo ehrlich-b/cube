@@ -1,205 +1,255 @@
-# Cube Solver Implementation Analysis
+# Solver status and contracts
 
-## Current Reality (updated 2026-06-01)
+Updated 2026-10-08.
 
-This document provides an honest assessment of the cube solver implementation, identifying what exists versus what's claimed, and proposing a realistic path forward.
+## Fast full-cube solving
 
-## What Actually Exists
+`cube solve` defaults to Kociemba; both `--method kociemba` and the existing
+`--algorithm kociemba` select it. `--method beginner` keeps the full beginner
+solver. `cube learn` and `--goal first-layer` continue to use the beginner path.
+`Solver`, `SolverResult`, `GetSolver`, and the existing solver signatures are
+unchanged. Solving accepts only validated physical 3×3 states. Every nonempty
+result is replayed and checked on all six faces before it is returned, and the
+CLI checks it again before printing. Planning does not mutate the input.
 
-### 1. Solid Foundation ✅
-- **Cube representation**: Robust NxNxN support with proper move parsing
-- **Move system**: Complete implementation of all standard notation (R, U', F2, M, E, S, x, y, z, wide moves, layer moves)
-- **CFEN system**: Full parsing, generation, and wildcard matching
-- **CLI infrastructure**: Clean Cobra-based commands with good separation of concerns
-- **Test suite**: 98 e2e tests + Go unit tests (incl. a load-bearing invariant suite), all green
-- **Algorithm database**: 63 algorithms defined, only **5** with verification patterns (Sune, Anti-Sune, Cross OLL, T-Perm, Sexy Move)
-- **Search & optimization**: BFS algorithm search (`cube find`) and move optimization (`cube optimize`) both work
+The implementation follows [Kociemba's two-phase coordinate construction](https://kociemba.org/math/twophase.htm).
+Ordered facelets are shared with physical validation. Cubie moves are extracted
+from the corrected sticker engine, then tested against 6,000 sticker
+transitions. Phase one tracks corner twist (2187), edge flip (2048) and the slice
+edge subset (495). Phase two tracks corner permutation (40320), U/D edge
+permutation (40320) and slice permutation (24), using U/D turns and side-face
+half turns. Phase-one pruning takes the maximum of exact twist/slice, flip/slice
+and twist/flip distances. Three reduction axes and their inverses search with
+resumable DFS stacks, sharing a single budget without restarting at each switch.
+Phase-one depth increases up to 12; phase two uses at most 18 turns. Every new
+incumbent tightens the total bound to one less than its length.
+The default Kociemba search is deterministic and has no search deadline: it
+continues until it finds a verified solution of at most 20 face turns, with
+grip rotations counted separately. Explicit `--target-length` or `--time-limit`
+flags select the timed API (20 turns and one second unless overridden).
+That API stops at the target or deadline; expiry returns a verified incumbent
+only within `max(20, --target-length)` face turns, otherwise an explicit error.
+A target below 20 is a stopping goal, so expiry may still return a ≤20-turn
+incumbent. Table setup is separate from this explicit search budget.
+`--optimal` retains its distinct timeout contract, including setup and rejecting
+unproved answers. Kociemba does not promise a globally shortest sequence.
+These flags are rejected for beginner/CFOP and
+the partial first-layer goal rather than silently ignored.
 
-### 2. Placeholder Solvers ⚠️
-All three solvers (`BeginnerSolver`, `CFOPSolver`, `KociembaSolver`) are **empty stubs**:
-```go
-func (s *BeginnerSolver) Solve(cube *Cube) (*SolverResult, error) {
-    if cube.IsSolved() {
-        return &SolverResult{Solution: []Move{}, Steps: 0}, nil
-    }
-    // TODO: Implement real layer-by-layer solver
-    return &SolverResult{Solution: []Move{}, Steps: 0}, nil
-}
+Native executables embed the engine-owned compact asset
+`internal/cube/tables/coordinates-v5.bin.gz` (**3,337,787 bytes**). An untimed
+first use with an empty cache copies those exact bytes to the user's cache
+directory under `cube/`; `CUBE_CACHE_DIR` overrides that directory. The browser
+WASM embeds no solver tables: Kociemba, 2×2 reduction and pattern search lazily
+fetch `coordinates-web-v1.bin.gz` (3,010,837 bytes); 4×4–7×7 reduction also
+fetches the selected size's `nxn-N-v1.bin.gz`. Basic turns, beginner/CFOP and
+solved cubes in any grip need no table download. Verified compressed assets
+stay cached for the page's lifetime (at most 4,544,007 bytes across all sizes),
+so replacing or canceling workers does not require another download. Reloading
+the page clears this memory cache. Ordinary Kociemba does not generate large
+tables. The native cache files, including their
+checksums and move-fingerprint headers, are:
+
+| File | Bytes | Used by |
+|---|---:|---|
+| `coordinates-v5.bin.gz` | 3,337,787 | Embedded compact tables for Kociemba and coordinate search |
+| `coordinates-2x2-v1.bin` | 5,538,536 | Optional native 2×2 cache of the same tables using stored gzip blocks |
+| `edges-v1.bin` | 14,256,064 | Four-edge databases for CFOP and exact-state search, generated on first use |
+| `phase1-sym8-v1.bin` | 147,502,144 | Optional large phase-one table (140.67 MiB) |
+| `optimal-v1.bin` | 134,568,064 | Full-corner and two six-edge databases for deep optimal search (128.33 MiB) |
+| `optimal-phase1-sorted-sym16-cap11-v1.bin` | 1,021,870,144 | Saturated sorted phase-one database for deep optimal search (974.53 MiB) |
+
+Versioned filenames, checksums, dimensions and move fingerprints guard cached
+data. Loaders reject non-regular files before opening them, including FIFOs and
+symlinks to FIFOs. Missing, unreadable or corrupt compact caches use the embedded
+asset; other requested databases rebuild in memory. A read-only filesystem does
+not prevent solving. Writes use temporary files in the destination directory and
+atomic rename, and failures leave any existing complete cache intact. WASM
+verifies lazy assets against the release manifest and keeps decoded tables in
+worker memory; failed downloads preserve the cube and can be retried.
+
+`cube tables build --large` explicitly builds and persists the optional phase-one
+file, allowing a few minutes and about 1.6 GiB of temporary memory. The command
+reports success only after persistence and exits nonzero with a diagnostic on
+failure. `CUBE_LARGE_TABLES=1` selects that table for Kociemba; ordinary solves
+ignore it even when it exists. Deep `--optimal` search generates `optimal-v1.bin`
+lazily (about one minute in the recorded run) and the saturated sorted table
+`optimal-phase1-sorted-sym16-cap11-v1.bin` (23m08.27s in the recorded run).
+The latter fixes the four slice edges in place, uses sixteen symmetries and stores
+two-bit modulo-three distances through ten, with an admissible bound of eleven
+for remaining states. Its three oriented bounds, inverse root selection and two
+search workers strengthen deep optimal search. The two optimal files total
+**1,156,438,208 bytes**; ordinary solves use neither. Optimal initialization,
+including cache I/O and generation, counts toward `--time-limit`; timed compact/edge setup skips
+optional writes, and expired large-database writes never publish partial caches.
+
+Two Go oracles check 200 seeded scrambles and 200 uniformly generated legal
+cubie states, requiring mean length ≤20, maximum 20 and 100% at ≤20 turns.
+The separate Python oracle constructs 200 uniform physical states and replays
+every returned move through independent geometry, including all 24 grips.
+It measured mean/max **19.775/21 turns**, **98.5% at ≤20**, and mean/max process
+latency **162.53/1069.96 ms** on this Mac under background QoS (before:
+**21.730/22**, **2.5% at ≤20**, **68.51/256.60 ms**). The loaded-table Go uniform
+sample averaged **19.790 turns**, maximum **21**, at **89.47/1000.19 ms** mean/max
+(before: **21.675/22**, **18.47/267.90 ms**). Expanded table generation took
+**1.83 s** in that earlier runtime-generated implementation; the current default
+loads the embedded compact asset described above. These are reproducible
+historical samples, not latency guarantees; current compact-table measurements
+are in [README](../README.md).
+Grip normalization uses rotation notation and its moves
+are separate from face-turn distance.
+
+## Shortest sequence and pattern search
+
+`cube find sequence`, `cube find pattern` and `cube find --target CFEN` use IDA*
+for representable 3×3 states. `--start` takes a concrete CFEN, `--from` retains
+scramble input and also accepts CFEN, and `--moves` selects an alphabet. Exact
+targets are reduced to a relative cubie state. The heuristic is the maximum of
+orientation/slice bounds, corner-permutation distance, and three four-edge
+pattern databases (12P4×16 states each). Their transition table is shared and
+generated on first use and optionally cached as `edges-v1.bin`. Targets with wildcard stickers use
+multi-source single-piece distance tables and are checked exactly at endpoints.
+Centers stay in the starting frame: search cannot insert grip rotations into a
+face-turn-only alphabet.
+
+Iterative deepening proves shortestness in the supplied alphabet. Same-face
+pruning only removes adjacent moves when their composition is identity or an
+allowed single move; this preserves answers such as `R R` when only `R` is
+allowed. Opposite faces commute and are searched in one canonical order.
+The result is one shortest sequence. Non-3×3 states and alphabets with slices,
+wide moves or rotations fall back to sticker BFS. The original CLI BFS and its
+correctness harness remain available for differential tests.
+
+Forty random cases match the retained BFS through depth four. Sixty random
+start/target pairs match two independent radius-three sticker BFS frontiers,
+which prove the same forward BFS distances through depth six without the huge
+forward frontier. Another 100 randomized wildcard cases match sticker BFS.
+Earlier measurements of ten exact targets at each depth 8/9/10 averaged **0.29/1.58/9.40 ms** with tables
+loaded; fresh CLI processes took **0.72/0.46/0.52 s**, including setup.
+
+`cube solve --optimal --time-limit 1s` uses the same admissible exact-state
+search, counting each half turn as one move. The limit includes table loading
+and generation. A timeout returns an explicit error with no unproved answer.
+Deep optimal searches can time out; use Kociemba for general solving.
+
+## Complete beginner goal
+
+`cube solve [scramble] --method beginner` and `cube learn [scramble]` finish all six faces of
+a validated physical 3×3. `--start` accepts a complete YB-storage CFEN; its real
+centers determine the grip. `--goal first-layer` keeps the prior explicit
+white-layer sublesson. See [the beginner guide](../examples/beginner.md).
+
+The complete planner follows this path:
+
+1. Validate shape, colors, rigid center frame, unique cubies, edge flips,
+   corner twists/handedness and permutation parity. An already solved cube
+   needs no moves, including when held in a rotated grip.
+2. Normalize unsolved input to white down, blue front. Solve the white cross
+   using incremental bounded search, then four corners with setup turns and
+   repeated `R U R' U'`. Verify earlier pieces at each endpoint.
+3. Insert the four middle edges using left/right eight-turn insertions.
+   Eject misplaced edges first. Verify white and earlier middle edges.
+4. Make the yellow cross with U setups and `F R U R' U' F'`.
+5. Match yellow edges to their side centers with U setups and
+   `R U R' U R U2 R'`.
+6. Put yellow corners into their home slots using y-conjugated
+   `U R U' L' U R' U' L`, ignoring their twists at this stage.
+7. Orient all yellow corners in one checkpoint using counted `R' D' R D`
+   repetitions and U advances, including the final U. The lower layers are
+   temporarily mixed inside this sweep and restored at its endpoint.
+8. Verify all six faces are solved before returning.
+
+Last-layer planning searches only named algorithm groups over tiny finite
+stage keys (8 cross patterns, 24 edge permutations, 12 corner permutations),
+with explicit depths and a 64-state limit. It does not search arbitrary face
+turns on a full scramble. The complete plan has a 600-move safety bound;
+[measured counts and timings](./verification-full-2026-10-03.md) are smaller,
+but are samples rather than a performance guarantee.
+
+`BeginnerLesson` reuses action groups and checkpoint snapshots from the partial
+lesson. Planning never mutates input. `BeginnerSolver` flattens only complete
+plans into the full-cube `Solver` interface. The unchanged full-solver contract
+now actively checks all five beginner cases, with no empty-result skips.
+The CLI also independently reapplies the returned full solution before output.
+
+## Recoverable interaction
+
+A `FirstLayerSession` supports both goals via `NewFirstLayerSession` and
+`NewBeginnerSession`. It replans after each checkpoint or recorded actual-move
+batch. Undo stores snapshots and exact physical inverses; reset returns the
+initial state. Repeated next after completion preserves both state and grip.
+Quit and EOF print executable resume commands retaining the selected goal.
+Input errors and bounded oversized lines leave the current state unchanged.
+
+The final corner sweep is atomic as a lesson checkpoint. A user who interrupts
+it can record the true prefix with `moves` and replan; intermediate lower-layer
+scrambling is a physical state, not an assumed completed checkpoint. The
+independent live oracle exercises this path, wrong turns and grip changes.
+
+## Engine corrections retained from the first-layer milestone
+
+Scramble/inverse tests alone could pass when both used the same incorrect
+mapping. The independent 3D oracle exposed grid-orientation errors, repeated
+whole-cube rotations, reversed x/E directions and missing far-face turns.
+The first-layer commit repaired these mappings. Unique-label tests check
+rotations, faces, wide widths and numbered layers for sizes 2–6, slices for
+sizes 3 and 5, and standard rotation/slice identities. x/y/z follow R/U/F and
+E follows D. Load-bearing conservation and inverse invariants remain intact.
+
+## Remaining work
+
+CFOP now solves a complete 3×3 using `FindPattern` for an optimal white cross,
+paired database F2L insertions with search fallback, and OLL/PLL pattern matching
+with AUF. The imported database supplies all last-layer moves; reverse Dijkstra
+composes valid algorithms into complete 216-orientation and 288-permutation
+recognition tables when the raw cases are incomplete. Cross/F2L search uses
+admissible fixed four-edge and corner-edge pair bounds. Every checkpoint and
+full solution are replayed, and the site exposes the same seven named stages.
+The 200-state Go oracle measures 57.405 mean and 73 maximum turns; see README
+for stage lengths and measured timings.
+
+CFOP color neutrality, extended cross and F2L look-ahead remain future work.
+Full CLI solving supports 2×2 through 7×7: the 2×2 follows a 3×3 corners path,
+and 4–7 solve centers and pair wings before running the Kociemba search.
+The final 3×3 stage treats its time limit as an optimization budget: if no
+solution has been found at expiry, it continues until a verified solution
+within `max(20, TargetLength)` face turns is available. A slow host cannot turn
+budget expiry into a reduction failure; the search order and length bound stay
+unchanged. The browser shows elapsed progress and allows cancellation.
+Native 2×2 solves cache those exact coordinate tables with stored gzip blocks,
+avoiding the repeated compact-asset inflation that dominated cold profiles.
+The optional 5.54 MB cache preserves table values and search order; missing or
+corrupt caches use the compact asset, and WASM keeps its existing loading path.
+Fresh cached 2×2 mean/max improved from **147.37 / 363.01 ms** to
+**56.63 / 119.07 ms** on the 200-case independent oracle. Its mean latency guard
+allows **max(120 ms, 75% of an interleaved compact 3×3 reference mean)** to
+account for machine contention, in addition to the unchanged 5% move-count guard.
+Reduction corrects odd wing permutations before restoring centers and chooses
+a reduced edge state whose permutation parity matches the corners. This handles
+OLL/PLL parity, while odd fixed centers define the orientation. Pure center and
+wing three-cycles preserve completed pieces. The complete solution permutation
+checks every sticker against the solved center frame. Embedded setup trees and
+commutators are compared with full regeneration in the unit tests. See
+[NxN examples and measurements](../examples/solving.md#solve-other-sizes).
+Beginner, CFOP, optimal search and lessons still support 3×3 only.
+`solving_db.go` remains an unwired historical experiment. All 108 database
+entries carry inverse-to-solved verification patterns; 44 raw rows are quarantined.
+Shorter big-cube solutions, dimensions above 7, stronger deep optimal search and human usability work remain
+future milestones.
+
+## Verification
+
+```sh
+make build-all-local test-all test-first-layer test-beginner
+make test-kociemba test-cfop
+make fmt vet
+go test ./internal/cube -run '^$' -bench '^BenchmarkBeginnerFull$' -benchmem
 ```
 
-The `cube solve` command exists but returns empty solutions for all scrambles except already-solved cubes.
-
-### 3. Verification Infrastructure ✅
-- Working `cube verify` command with CFEN pattern support
-- Database verification tools (`verify-algorithm`, `verify-database`)
-- Pattern recognition system (`cube identify`)
-- Algorithm visualization (`cube show-alg`)
-
-### 4. Documentation Discrepancies (reconciled 2026-06-01)
-
-The anchor docs (CLAUDE.md, README.md, TODO.md, this file) were re-reconciled against the code:
-- Algorithm count corrected to **63 defined / 5 with patterns** (Sune, Anti-Sune, Cross OLL, T-Perm, Sexy Move). Earlier docs variously claimed 67 / 60+ / 15 and "3" or "6" verified — all wrong (there is no A-Perm pattern).
-- Test count is **98 e2e** (README previously said 55).
-- Solvers are **empty stubs** — earlier "distinct working solutions" / "placeholder implementations" claims removed.
-- README documented a `serve` / web interface that was deleted; removed.
-
-## What's Missing: The Solver Gap
-
-### Core Missing Pieces
-
-1. **Piece Tracking System**
-   - No way to identify individual pieces by color combination
-   - No piece position tracking through moves
-   - No semantic understanding of cube state
-
-2. **Pattern Recognition Engine**
-   - CFEN matching exists but no semantic pattern understanding
-   - Can't identify "white cross" or "F2L pairs" programmatically
-   - No state evaluation functions
-
-3. **Algorithm Application Logic**
-   - Database has algorithms but no logic to apply them
-   - No pattern → algorithm mapping
-   - No move sequence generation
-
-4. **Search Algorithms** (partially present)
-   - BFS exists (`cube find`) but is exponential — only practical for short sequences (~6 moves)
-   - Move optimization exists (`cube optimize`)
-   - Still missing: A* / IDA* with heuristics, pruning / pattern databases
-
-## Why Solvers Are Hard
-
-### 1. State Space Complexity
-- 3x3 cube: 4.3 × 10^19 possible states
-- Even simple goals like "white cross" have millions of configurations
-- Optimal solutions require sophisticated search with pruning
-
-### 2. Pattern Recognition Challenges
-```
-Current: Can match exact CFEN patterns
-Missing: Can't answer "is the white cross solved?"
-
-Why? White cross means:
-- 4 specific edge pieces (WR, WB, WO, WG)
-- In specific positions (not just colors)
-- With correct orientation
-- Regardless of other pieces
-```
-
-### 3. Even-Cube Ambiguity
-For 2x2, 4x4, etc., there's no fixed center reference:
-- Multiple valid "solved" states
-- Color scheme must be inferred from corners
-- Parity issues on 4x4+ require special algorithms
-
-## Realistic Implementation Path
-
-### Phase 1: Piece-Based Foundation (2-3 weeks)
-```go
-type Piece interface {
-    GetColors() []Color
-    GetType() PieceType // Corner, Edge, Center
-}
-
-type CubeAnalyzer struct {
-    IdentifyPiece(colors []Color) PieceID
-    GetPiecePosition(id PieceID) Position
-    IsPieceSolved(id PieceID) bool
-}
-```
-
-### Phase 2: Basic Pattern Recognition (1-2 weeks)
-```go
-type Pattern interface {
-    Name() string
-    IsSatisfied(cube *Cube) bool
-    GetMissingPieces() []PieceID
-}
-
-// Concrete patterns
-type WhiteCrossPattern struct{}
-type F2LPairPattern struct{ SlotIndex int }
-type OLLPattern struct{ CaseNumber string }
-```
-
-### Phase 3: Beginner Method Implementation (2-3 weeks)
-1. **White Cross Solver**
-   - Find white edges
-   - Calculate insertion sequences
-   - Handle already-placed pieces
-
-2. **First Two Layers**
-   - Identify corner-edge pairs
-   - Use basic F2L algorithms
-   - Track solved slots
-
-3. **Last Layer**
-   - OLL recognition from database
-   - PLL recognition from database
-   - Apply known algorithms
-
-### Phase 4: Search-Based Optimization (3-4 weeks)
-```go
-type SearchNode struct {
-    Cube     *Cube
-    Moves    []Move
-    Depth    int
-    Heuristic float64
-}
-
-type IDASolver struct {
-    MaxDepth int
-    EvaluateState func(*Cube) float64
-}
-```
-
-### Phase 5: Advanced Methods (4-6 weeks)
-- CFOP with cross optimization
-- Kociemba two-phase (3x3 only)
-- Reduction method for big cubes
-
-## Honest Assessment
-
-### What We Have
-- Excellent cube mechanics and move system ✅
-- Robust CFEN pattern matching ✅
-- Clean architecture and testing ✅
-- Good algorithm database structure ✅
-
-### What We Need
-- Piece identification system ❌
-- Semantic pattern recognition ❌
-- State space search algorithms ❌
-- Actual solving logic ❌
-
-### Implementation Focus
-- **Minimum Viable Solver**: Beginner method, 3x3 only
-- **Production-Ready**: Multiple methods, multiple sizes  
-- **State-of-the-Art**: Optimal solutions, all features
-
-## Recommendations
-
-1. **Fix Documentation**
-   - Update CLAUDE.md with correct counts
-   - Be transparent about solver status
-   - Remove misleading "placeholder implementations" claim
-
-2. **Start with Piece Tracking**
-   - This is the foundation everything else builds on
-   - Without it, semantic solving is impossible
-
-3. **Focus on 3x3 Beginner Method First**
-   - Most educational value
-   - Simplest to implement correctly
-   - Good test of architecture
-
-4. **Consider External Libraries**
-   - min2phase for Kociemba implementation
-   - Existing solver libraries for reference
-   - Don't reinvent proven algorithms
-
-## Conclusion
-
-The project has built an impressive foundation for cube manipulation and algorithm verification. However, the actual solving capability—the core feature users would expect from a "cube solver"—remains completely unimplemented. 
-
-The path forward requires honest acknowledgment of this gap and systematic implementation of the missing pieces, starting with basic piece tracking and pattern recognition. The existing architecture can support this, but it will require significant additional work to deliver on the promise of a functional cube solver.
+Go tests include 500 deterministic full-solve scrambles, checkpoint replay,
+recovery, repeated steps and illegal states. The separate Python oracle
+constructs legal physical cubies without the Go engine, then independently
+replays headless moves, printed checkpoints and interactive commands. Its
+last-layer cases cover every orientation/permutation class. A human holding a
+physical cube has not tested the lesson. Historical first-layer evidence is
+preserved in [the earlier receipt](./verification-2026-10-03.md).

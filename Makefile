@@ -1,15 +1,15 @@
-.PHONY: build clean test run install dev fmt vet lint e2e-test test-all build-tools
+.PHONY: build clean test run install dev fmt vet lint e2e-test test-all build-tools test-first-layer test-beginner test-kociemba test-cfop test-nxn import-algorithms web web-pages test-pages test-web test-web-smoke test-docs bench-kociemba test-phase1-tables test-optimal bench-optimal export-reference-fixtures test-kociemba-cold generate-tables
 
 # Build the binary
 build:
 	mkdir -p dist
-	go build -o dist/cube ./cmd/cube
+	go build -p 2 -o dist/cube ./cmd/cube
 
 # Build database tools
 build-tools:
 	mkdir -p dist/tools
-	go build -o dist/tools/verify-algorithm ./tools/verify-algorithm
-	go build -o dist/tools/verify-database ./tools/verify-database
+	go build -p 2 -o dist/tools/verify-algorithm ./tools/verify-algorithm
+	go build -p 2 -o dist/tools/verify-database ./tools/verify-database
 
 # Build everything (main binary + tools)
 build-all-local: build build-tools
@@ -21,13 +21,39 @@ clean:
 
 # Run tests
 test:
-	go test ./...
+	go test -p 2 ./...
 
 # Run the CLI
 run:
-	go run ./cmd/cube
+	go run -p 2 ./cmd/cube
 
-# Serve command removed - this is a CLI-only tool
+# Static website; no JavaScript bundler or npm build step.
+web:
+	mkdir -p .scratch
+	GOOS=js GOARCH=wasm go build -p 2 -trimpath -ldflags="-s -w" -o web/cube.wasm ./cmd/cubewasm
+	node web/optimize-wasm.mjs
+	go run -p 2 ./tools/export-web-tables
+	node web/build-solver-assets.mjs
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
+
+# Export only runtime assets; keep test packages out of GitHub Pages.
+web-pages: web
+	node web/build-pages.mjs
+
+# Exercise the actual static export at /cube/ without binding a local server.
+test-pages: web-pages
+	node web/test/pages.mjs
+
+test-web: web
+	node web/test/api.test.cjs
+
+test-web-smoke: web
+	node web/test/smoke.mjs
+
+# Run only the documented CLI examples, plus output assertions and workflows.
+test-docs: build
+	python3 -m unittest discover -s test -p 'docs_check_test.py'
+	python3 test/docs_check.py
 
 # Install dependencies
 install:
@@ -51,7 +77,7 @@ fmt:
 
 # Vet code
 vet:
-	go vet ./...
+	go vet -p 2 ./...
 
 # Lint code (requires golangci-lint)
 lint:
@@ -64,9 +90,9 @@ install-tools:
 
 # Build for multiple platforms
 build-all:
-	GOOS=linux GOARCH=amd64 go build -o dist/cube-linux-amd64 ./cmd/cube
-	GOOS=darwin GOARCH=amd64 go build -o dist/cube-darwin-amd64 ./cmd/cube
-	GOOS=windows GOARCH=amd64 go build -o dist/cube-windows-amd64.exe ./cmd/cube
+	GOOS=linux GOARCH=amd64 go build -p 2 -o dist/cube-linux-amd64 ./cmd/cube
+	GOOS=darwin GOARCH=amd64 go build -p 2 -o dist/cube-darwin-amd64 ./cmd/cube
+	GOOS=windows GOARCH=amd64 go build -p 2 -o dist/cube-windows-amd64.exe ./cmd/cube
 
 # Run end-to-end tests
 e2e-test: build
@@ -76,3 +102,55 @@ e2e-test: build
 # Run all tests (unit + e2e)
 test-all: test e2e-test
 	@echo "All tests completed!"
+
+# Independent physical-cubie and interactive replay oracle (Python stdlib only)
+test-first-layer: build
+	python3 test/first_layer_oracle.py
+
+# Independently replay full solutions, printed checkpoints and last-layer recovery
+test-beginner: build
+	python3 test/full_lesson_oracle.py
+
+# Independent uniform physical-state and geometry replay oracle
+test-kociemba: build
+	python3 test/cold_start_test.py
+	CUBE_BENCH=1 go test -p 2 ./internal/cube -run '^TestTwoPhaseBenchmark1000$$' -v -count=1 -timeout=20m
+	python3 test/kociemba_oracle.py
+
+# Fresh executable, empty cache, independent replay, 1s / 10MB hard budgets.
+test-kociemba-cold: build
+	python3 test/cold_start_test.py
+
+# Reproducible engine-owned compact asset; exhaustive quotient/BFS comparison.
+generate-tables:
+	CUBE_GENERATE_TABLES=1 go test -p 2 ./internal/cube -run '^TestCompactTableGeneration$$' -v -count=1 -timeout=5m
+
+# Loaded-table latency in one process over 1,000 uniform legal states.
+bench-kociemba:
+	CUBE_BENCH=1 go test -p 2 ./internal/cube -run '^TestTwoPhaseBenchmark1000$$' -v -count=1 -timeout=20m
+
+test-phase1-tables:
+	CUBE_PHASE1_TABLES=1 go test -p 2 ./internal/cube -run '^(TestPhaseOneLargeTableOracle|TestPhaseOneSymmetryCoordinates)$$' -v -count=1 -timeout=25m
+
+test-optimal: build
+	CUBE_OPTIMAL_TABLES=1 go test -p 2 ./internal/cube -run '^(TestOptimalLargeTableOracle|TestOptimalSortedTableOracle|TestOptimalInversePruningOracle|TestCertifiedSuperflip|TestOptimalSolverMissingSortedCacheDeadline)$$' -v -count=1 -timeout=25m
+	python3 test/optimal_oracle.py
+
+bench-optimal:
+	CUBE_OPTIMAL_BENCH=1 go test -p 2 ./internal/cube -run '^TestOptimalUniformBenchmark$$' -v -count=1 -timeout=100m
+
+export-reference-fixtures:
+	CUBE_REFERENCE_FIXTURES=1 go test -p 2 ./internal/cube -run '^TestReferenceFixtureExport$$' -v -count=1
+
+# Reproducible CSV import; rejected rows retain their original data and reason.
+import-algorithms:
+	go run -p 2 ./tools/import-algorithms
+
+# Independent physical-state and CFOP checkpoint replay oracle.
+test-cfop: build
+	python3 test/cfop_oracle.py
+
+# Fresh-process, independent geometry replay of uniform NxN states and scrambles.
+test-nxn: build
+	python3 -m unittest discover -s test -p 'nxn_oracle_test.py'
+	python3 test/nxn_oracle.py

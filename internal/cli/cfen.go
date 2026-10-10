@@ -65,7 +65,7 @@ var generateCfenCmd = &cobra.Command{
 Examples:
   cube generate-cfen "R U R' U'"                    # Simple scramble
   cube generate-cfen "R U R' U'" --dimension 4      # 4x4 cube
-  cube generate-cfen "R U R' U'" --start "WG|..."   # Custom starting state`,
+  cube generate-cfen "R U R' U'" --start "WG|W9/R9/G9/Y9/O9/B9"   # Custom starting state`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		scramble := args[0]
@@ -73,7 +73,7 @@ Examples:
 		// Get dimension
 		dimension, _ := cmd.Flags().GetInt("dimension")
 		if dimension < 2 {
-			dimension = 3 // Default to 3x3
+			return fmt.Errorf("dimension must be at least 2 (got %d)", dimension)
 		}
 
 		// Get starting state
@@ -89,7 +89,7 @@ Examples:
 			}
 
 			// Validate dimension if specified
-			if dimension != 3 && cfenState.Dimension != dimension {
+			if cmd.Flags().Changed("dimension") && cfenState.Dimension != dimension {
 				return fmt.Errorf("CFEN dimension %d doesn't match specified dimension %d",
 					cfenState.Dimension, dimension)
 			}
@@ -109,7 +109,9 @@ Examples:
 			if err != nil {
 				return fmt.Errorf("invalid scramble: %v", err)
 			}
-			resultCube.ApplyMoves(moves)
+			if err := resultCube.ApplyMoves(moves); err != nil {
+				return err
+			}
 		}
 
 		// Generate CFEN
@@ -134,10 +136,10 @@ Examples:
   cube verify-cfen "R U R' U'" "U R U' R'" --target "WG|?W?WWW?W?/?9/?9/?9/?9/?9"
 
   # Verify full solve
-  cube verify-cfen "R U R' U'" "solution" --target "WG|W9/R9/G9/Y9/O9/B9"
+  cube verify-cfen "R U R' U'" "U R U' R'" --target "WG|W9/R9/G9/Y9/O9/B9"
 
   # Verify OLL completion
-  cube verify-cfen "scramble" "solution" --target "WG|Y9/?9/?9/?9/?9/?9"`,
+  cube verify-cfen "R U2 R' U' R U' R'" "R U R' U R U2 R'" --target "YB|Y9/?9/?9/?9/?9/?9"`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		scramble := args[0]
@@ -157,8 +159,10 @@ Examples:
 
 		// Get dimension
 		dimension, _ := cmd.Flags().GetInt("dimension")
-		if dimension < 2 {
+		if !cmd.Flags().Changed("dimension") {
 			dimension = targetState.Dimension // Use CFEN dimension as default
+		} else if dimension < 2 {
+			return fmt.Errorf("dimension must be at least 2 (got %d)", dimension)
 		} else if dimension != targetState.Dimension {
 			return fmt.Errorf("specified dimension %d doesn't match target CFEN dimension %d",
 				dimension, targetState.Dimension)
@@ -173,7 +177,9 @@ Examples:
 			if err != nil {
 				return fmt.Errorf("invalid scramble: %v", err)
 			}
-			testCube.ApplyMoves(scrambleMoves)
+			if err := testCube.ApplyMoves(scrambleMoves); err != nil {
+				return err
+			}
 		}
 
 		// Apply solution
@@ -182,7 +188,9 @@ Examples:
 			if err != nil {
 				return fmt.Errorf("invalid solution: %v", err)
 			}
-			testCube.ApplyMoves(solutionMoves)
+			if err := testCube.ApplyMoves(solutionMoves); err != nil {
+				return err
+			}
 		}
 
 		// Check if result matches target pattern
@@ -223,7 +231,7 @@ Supports wildcard matching where '?' positions are ignored.
 
 Examples:
   cube match-cfen "WG|W9/R9/G9/Y9/O9/B9" "WG|W9/R9/G9/Y9/O9/B9"     # Perfect match
-  cube match-cfen "WG|YWY..." "WG|?W?..."                             # Partial match`,
+  cube match-cfen "WG|W9/R9/G9/Y9/O9/B9" "WG|?W?WWW?W?/?9/?9/?9/?9/?9"   # White cross match`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		currentCfen := args[0]

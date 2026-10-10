@@ -5,7 +5,7 @@ import (
 )
 
 // OptimizeMoves takes a sequence of moves and optimizes it by:
-// - Combining consecutive moves on same face: R R -> R2, R R R -> R'
+// - Combining consecutive turns of the same layer or rotation axis: R R -> R2, x x -> x2
 // - Removing canceling moves: R R' -> (nothing), R2 R2 -> (nothing)
 // - Simplifying double moves: R2 R2 -> (nothing), R2 R -> R', R2 R' -> R
 func OptimizeMoves(moves []Move) []Move {
@@ -18,23 +18,24 @@ func OptimizeMoves(moves []Move) []Move {
 	for i := 0; i < len(moves); i++ {
 		currentMove := moves[i]
 
-		// Skip moves that don't affect the cube (only cube rotations for now)
-		if currentMove.Rotation != NoRotation {
-			optimized = append(optimized, currentMove)
-			continue
-		}
-
-		// Try to combine with previous move if it's the same face
+		// Only combine adjacent moves; rotations change the frame of later turns.
 		if len(optimized) > 0 {
 			lastMove := &optimized[len(optimized)-1]
 
-			// Same face moves can be combined
-			if lastMove.Face == currentMove.Face &&
+			sameRotation := currentMove.Rotation != NoRotation &&
+				lastMove.Rotation == currentMove.Rotation
+			sameSlice := currentMove.Slice != NoSlice &&
+				lastMove.Slice == currentMove.Slice
+			sameFaceTurn := lastMove.Face == currentMove.Face &&
+				lastMove.Rotation == NoRotation &&
+				currentMove.Rotation == NoRotation &&
 				lastMove.Wide == currentMove.Wide &&
+				lastMove.WideDepth == currentMove.WideDepth &&
 				lastMove.Layer == currentMove.Layer &&
-				lastMove.Slice == NoSlice && currentMove.Slice == NoSlice {
+				lastMove.Slice == NoSlice && currentMove.Slice == NoSlice
 
-				combined := combineSameFaceMoves(*lastMove, currentMove)
+			if sameRotation || sameSlice || sameFaceTurn {
+				combined := combineAdjacentMoves(*lastMove, currentMove)
 				if combined == nil {
 					// Moves cancel out - remove the last move
 					optimized = optimized[:len(optimized)-1]
@@ -53,9 +54,9 @@ func OptimizeMoves(moves []Move) []Move {
 	return optimized
 }
 
-// combineSameFaceMoves combines two moves on the same face
+// combineAdjacentMoves combines two turns of the same layer or rotation axis.
 // Returns nil if the moves cancel out completely
-func combineSameFaceMoves(first, second Move) *Move {
+func combineAdjacentMoves(first, second Move) *Move {
 	// Convert moves to "quarter turn count" for easier math
 	firstCount := moveToQuarterTurns(first)
 	secondCount := moveToQuarterTurns(second)
@@ -68,7 +69,10 @@ func combineSameFaceMoves(first, second Move) *Move {
 	}
 
 	// Create optimized move from total quarter turns
-	return quarterTurnsToMove(first.Face, first.Wide, first.Layer, totalCount)
+	combined := first
+	combined.Clockwise = totalCount != 3
+	combined.Double = totalCount == 2
+	return &combined
 }
 
 // moveToQuarterTurns converts a move to number of quarter turns (1-3)

@@ -1,350 +1,149 @@
-# 🎲 Basic Solving Guide
+# Solving 2×2 through 7×7
 
-Complete beginner's guide to using the Cube solver. Start here if you're new to Rubik's cubes or this solving tool.
+Run from the repository root after `make build`. The default full solver supports
+**2×2 through 7×7**; beginner, CFOP, optimal search and lessons support **3×3 only**.
+The quoted moves describe a scramble applied to a solved cube;
+for an already scrambled physical cube, provide its observed state with
+`--start`. A new random scramble describes a different cube.
 
-## 🚀 Your First Moves
+## Inspect moves, then solve
 
-```bash
-# Make sure you've built the project
-cd .. && make build
-
-# Start by exploring what moves do to the cube
+```sh
 ./dist/cube twist "R U R' U'" --color
+./dist/cube solve "R U R' U'" --headless
 ```
 
-**What just happened?** 
-- You applied the moves `R U R' U'` to a solved cube (turn Right face, then Up face, then Right counter-clockwise, then Up counter-clockwise)
-- The `twist` command shows you exactly what the cube looks like after those moves
-- The `--color` flag shows beautiful colored blocks instead of letters
+Face turns are clockwise when looking directly at that face. An apostrophe
+reverses the turn; `2` means a half turn. Keep spaces between moves.
 
-## 🧩 Your First Solve
+The default method is Kociemba, a two-phase solver. It returns verified moves;
+default 3×3 solves keep searching until they find at most 20 face turns, even
+past the former one-second budget. It does not promise a shortest solution.
+With explicit `--time-limit` or `--target-length` flags, the search honors a hard
+deadline and errors unless it has a solution within `max(20, target)` face turns.
+A target below 20 is a stopping goal; expiry can return a ≤20 incumbent.
+Table setup is separate from that search deadline. Beginner uses layer-by-layer move
+groups. CFOP prints Cross, F2L, OLL and PLL checkpoints with database case names.
 
-Now let's try solving that scrambled cube:
-
-```bash
-# Solve the scrambled state we just created
-./dist/cube solve "R U R' U'" --color
+```sh
+./dist/cube solve "R U F2 L' B" --method kociemba --headless
+./dist/cube solve "R U F2 L' B" --method beginner --headless
+./dist/cube solve "R U F2 L' B" --method cfop
 ```
 
-**What happened this time?**
-- The solver found a solution to return the scrambled cube back to the solved state
-- You can see both the scrambled state and the solution moves
+Return the final solved state instead of moves:
 
-## 🔤 Understanding Move Notation
-
-### Basic Face Moves
-Each face of the cube has a letter:
-
-| Letter | Face | Direction |
-|--------|------|-----------|
-| **R** | Right face | Clockwise 90° |
-| **L** | Left face | Clockwise 90° |
-| **U** | Up face (top) | Clockwise 90° |
-| **D** | Down face (bottom) | Clockwise 90° |
-| **F** | Front face | Clockwise 90° |
-| **B** | Back face | Clockwise 90° |
-
-### Modifiers
-- **`'` (apostrophe)** = Counter-clockwise
-- **`2`** = Double turn (180°)
-
-### Examples to Try
-
-```bash
-# Single moves - see what each move does
-./dist/cube twist "R" --color       # Right face clockwise
-./dist/cube twist "R'" --color      # Right face counter-clockwise  
-./dist/cube twist "R2" --color      # Right face 180° turn
-
-# Different faces
-./dist/cube twist "U" --color       # Up face
-./dist/cube twist "F" --color       # Front face
-./dist/cube twist "L" --color       # Left face
-
-# Now try solving those same moves
-./dist/cube solve "R" --color       # Find solution for R
-./dist/cube solve "R2" --color      # Find solution for R2
+```sh
+./dist/cube solve "R U F2 L' B" --cfen --headless
 ```
 
-## 🧩 Simple Sequences
-
-### Famous Beginner Sequences
-
-```bash
-# The "Sexy Move" - most famous sequence in cubing
-./dist/cube twist "R U R' U'" --color    # See what it does
-./dist/cube solve "R U R' U'" --color    # Find the solution
-
-# Right-hand algorithm (Sune)
-./dist/cube twist "R U R' U R U2 R'" --color
-./dist/cube solve "R U R' U R U2 R'" --color
-
-# Left-hand algorithm  
-./dist/cube twist "L' U' L U' L' U2 L" --color
-./dist/cube solve "L' U' L U' L' U2 L" --color
-
-# Simple triggers
-./dist/cube twist "R U R'" --color       # See the pattern
-./dist/cube solve "R U R'" --color       # Find solution
+```text cube-output
+YB|Y9/R9/B9/W9/O9/G9
 ```
 
-### Building Longer Sequences
+## Learn or stop after the white layer
 
-```bash
-# Combine simple moves - first explore, then solve
-./dist/cube twist "R U" --color              # Right then Up
-./dist/cube solve "R U" --color              # Find solution
-./dist/cube solve "R U R'" --color           # Right, Up, Right back
-./dist/cube solve "R U R' U'" --color        # The sexy move
-./dist/cube solve "R U R' U' R U R' U'" --color  # Double sexy move
+For a complete physical-cube walkthrough, follow
+[the beginner lesson](./beginner.md). Its interactive mode waits for your
+checkpoint confirmations and can record actual moves and recover mistakes.
+
+```sh
+./dist/cube learn "R U F2 L' B" --interactive --color
+./dist/cube solve "R U F2 L' B" --goal first-layer --headless
 ```
 
-## 🎯 Different Cube Sizes
+`--goal first-layer` solves only the white cross and white corners; the other
+layers can remain scrambled. See [the white-layer guide](./first-layer.md).
 
-The solver supports cubes from 2x2 up to 10x10 and beyond!
+## Solve other sizes
 
-### 2x2x2 Pocket Cube
-```bash
-# Smaller cube, simpler moves
-./dist/cube solve "R U R' U'" --dimension 2 --color
+For 4×4 through 7×7, reduction solves centers and pairs every edge orbit, then
+finishes through the public 3×3 Kociemba solver. Odd fixed centers determine
+the cube's orientation. The 2×2 uses the same solver's corners path.
 
-# Classic 2x2 sequences
-./dist/cube solve "R U R' F R F'" --dimension 2 --color
-./dist/cube solve "R U2 R' U' R U' R'" --dimension 2 --color
+On 4×4/5×5, small searches build opposite center blocks using coordinates for
+four centers of one color. After U/D, outer turns and horizontal slices preserve
+those blocks while searches complete the side centers. On 6×6/7×7, bar
+commutators place several center rows together. Color-based three-piece cycles
+finish incomplete blocks without assigning unnecessary labels to centers.
+
+Edges use [slice–extract–restore pairing](https://speedcubing.com/chris/4speedsolve21.html)
+and slice–flip–slice for the last pairs. A two-turn outer setup search chooses
+useful pairings; pure wing cycles finish remaining cases while preserving
+centers and earlier edge orbits. Even cubes keep naturally paired edges rather
+than sending every wing to a predetermined slot. Fifteen-turn OLL correction
+and a half-width PLL algorithm make that reduced edge state legal; later
+orbits match it. Odd cubes pair their wings to the central edges. Adjacent
+turns on one physical axis are canceled and packed into wide blocks.
+
+The full sequence is verified on the original cube. Solutions are not promised
+to be optimal. `--time-limit` and `--target-length` control the final 3×3 search;
+the reduction happens first.
+
+```sh
+./dist/cube solve "R U R' U'" --dimension 2 --headless
+./dist/cube solve "Rw U2 Rw'" --dimension 4 --headless
+./dist/cube solve "2R 3L' Uw2" --dimension 5 --headless
 ```
 
-### 3x3x3 Standard Cube
-```bash
-# This is the default dimension
-./dist/cube solve "R U R' U'" --color
-./dist/cube solve "R U R' U'" --dimension 3 --color  # Same thing
-
-# Famous 3x3 algorithms
-./dist/cube solve "R U R' U R U2 R'" --color                    # Sune
-./dist/cube solve "R U R' F' R U R' U' R' F R2 U' R'" --color   # T-Perm
+```sh
+./dist/cube solve "2R 3U Fw" --dimension 6 --cfen
 ```
 
-### 4x4x4 Revenge Cube  
-```bash
-# Larger cube, same basic moves
-./dist/cube solve "R U R' U'" --dimension 4 --color
-
-# 4x4 handles more complex scrambles
-./dist/cube solve "R U R' U' R' F R F'" --dimension 4 --color
+```text cube-output
+YB|Y36/R36/B36/W36/O36/G36
 ```
 
-### 5x5x5 Professor Cube
-```bash
-# Even larger!
-./dist/cube solve "R U R' U'" --dimension 5 --color
-
-# More complex patterns possible
-./dist/cube solve "R U2 R' U' R U' R'" --dimension 5 --color
+```sh
+./dist/cube solve "M E S x Rw" --dimension 7 --cfen
 ```
 
-## 🤖 Three Solving Algorithms
-
-Our solver has three different algorithms that solve cubes in different ways:
-
-### 1. Beginner Algorithm
-**Best for**: Learning, understanding how cubes work
-**Method**: Layer-by-layer approach
-
-```bash
-./dist/cube solve "R U R' U'" --algorithm beginner --color
+```text cube-output
+YB|Y49/R49/B49/W49/O49/G49
 ```
 
-### 2. CFOP Algorithm  
-**Best for**: Speedcubing, advanced users
-**Method**: Cross → F2L → OLL → PLL (the method used by speedcubers)
+The two even-cube parity cases also solve completely:
 
-```bash
-./dist/cube solve "R U R' U'" --algorithm cfop --color
+```sh
+./dist/cube solve "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2" --dimension 4 --headless
+./dist/cube solve "2R2 U2 2R2 Uw2 2R2 Uw2" --dimension 4 --headless
 ```
 
-### 3. Kociemba Algorithm
-**Best for**: Optimal solutions, mathematical interest  
-**Method**: Two-phase algorithm for efficient solutions
+Use `--dimension N --start "YB|..."` for an observed NxN state. The CFEN must
+contain exactly N² concrete stickers per face; wildcards are search patterns.
+An optional scramble is applied after that saved state, as for 3×3 solving.
 
-```bash
-./dist/cube solve "R U R' U'" --algorithm kociemba --color
-```
+`make test-nxn` independently samples and replays 100 uniform legal states and
+100 uniform-move scrambles per size in fresh CLI processes. It also checks all
+24 grips, isolated/combined OLL and PLL parity, printed step counts and final
+CFEN. Background-QoS measurements on this Mac (2026-10-08), over all 200 cases
+per size, were (the uniform column covers just the 100 uniform states):
 
-### Compare All Three
-```bash
-# See how each algorithm solves the same scramble differently
-echo "=== BEGINNER ==="
-./dist/cube solve "R U R' U' R' F R F'" --algorithm beginner --color
+| Size | Mean / max moves | Uniform mean / max | Fresh process mean / max |
+|---|---:|---:|---:|
+| 2×2 | 18.79 / 20 | 18.66 / 20 | 56.63 / 119.07 ms |
+| 4×4 | 92.72 / 128 | 92.16 / 115 | 138.46 / 286.04 ms |
+| 5×5 | 192.65 / 253 | 193.19 / 253 | 178.48 / 691.74 ms |
+| 6×6 | 457.31 / 522 | 452.05 / 508 | 172.16 / 462.87 ms |
+| 7×7 | 638.53 / 712 | 640.83 / 712 | 162.76 / 369.73 ms |
 
-echo "=== CFOP ==="  
-./dist/cube solve "R U R' U' R' F R F'" --algorithm cfop --color
+Outer, numbered-slice, wide and half turns, and grip rotations each count once. Times
+include startup, decoding embedded reduction tables and loading already
+populated coordinate disk caches. Native 4–7 solves load the 3×3 cache alongside
+reduction; native 2×2 uses an optional 5.54 MB cache of the same tables with
+stored gzip blocks to avoid repeated inflation. Its first use creates the
+cache, and unavailable or corrupt caches fall back to the compact asset.
+The search order and answers are unchanged. These are sample results, not
+worst-case guarantees. The oracle
+fails if the combined or uniform mean moves for any size exceeds its
+documented value by more than 5%, and requires both documentation tables
+to agree. The 2×2 fresh-process mean also has a budget of
+**max(120 ms, 75% of the same-run compact 3×3 reference mean)**. Twenty short
+3×3 solves are interleaved to scale the budget on busy machines; isolated
+maxima do not gate the mean. Profiling put 68% of cold 2×2 CPU in gzip
+inflation; before/after process mean/max was **147.37 / 363.01 ms** versus
+**56.63 / 119.07 ms**, with every seeded move sequence preserved. An empty-cache
+first solve took **247.44 ms**, with **8,876,323 total cache bytes**.
 
-echo "=== KOCIEMBA ==="
-./dist/cube solve "R U R' U' R' F R F'" --algorithm kociemba --color
-```
-
-## 🎨 Visual Options
-
-### Text vs Color Output
-
-```bash
-# Clean black and white (default)
-./dist/cube solve "R U R' U'"
-
-# Beautiful colored blocks (recommended!)
-./dist/cube solve "R U R' U'" --color
-```
-
-The color output uses:
-- 🟦 **Blue** for Blue face
-- 🟨 **Yellow** for Yellow face  
-- 🟩 **Green** for Green face
-- 🟧 **Orange** for Orange face
-- 🟥 **Red** for Red face
-- ⬜ **White** for White face
-
-## 🧪 Practice Exercises
-
-### Exercise 1: Single Moves
-Try each face move and see what happens:
-
-```bash
-./dist/cube solve "R" --color     # Right
-./dist/cube solve "L" --color     # Left  
-./dist/cube solve "U" --color     # Up
-./dist/cube solve "D" --color     # Down
-./dist/cube solve "F" --color     # Front
-./dist/cube solve "B" --color     # Back
-```
-
-### Exercise 2: Modifiers
-Learn the modifiers by practicing:
-
-```bash
-./dist/cube solve "R" --color     # Clockwise
-./dist/cube solve "R'" --color    # Counter-clockwise
-./dist/cube solve "R2" --color    # Double turn
-```
-
-### Exercise 3: Building Sequences
-Start simple and build up:
-
-```bash
-./dist/cube solve "R U" --color           # Two moves
-./dist/cube solve "R U R'" --color        # Three moves  
-./dist/cube solve "R U R' U'" --color     # Four moves (sexy move)
-```
-
-### Exercise 4: Different Cubes
-Try the same sequence on different cube sizes:
-
-```bash
-./dist/cube solve "R U R' U'" --dimension 2 --color   # 2x2
-./dist/cube solve "R U R' U'" --dimension 3 --color   # 3x3
-./dist/cube solve "R U R' U'" --dimension 4 --color   # 4x4
-```
-
-## 🎯 Cool Patterns to Try
-
-### Beginner-Friendly Patterns
-
-```bash
-# Checkerboard pattern
-./dist/cube solve "R2 L2 U2 D2 F2 B2" --color
-
-# Four spots pattern  
-./dist/cube solve "F R U' R' F' R U R'" --color
-
-# Cross pattern
-./dist/cube solve "F B' R L F B' R L" --color
-```
-
-### Classic Algorithms
-
-```bash
-# Sune - most common OLL case
-./dist/cube solve "R U R' U R U2 R'" --color
-
-# Antisune
-./dist/cube solve "R U2 R' U' R U' R'" --color
-
-# T-Perm - swaps two adjacent corners
-./dist/cube solve "R U R' F' R U R' U' R' F R2 U' R'" --color
-```
-
-## 🔍 Understanding Solutions
-
-The solver shows you:
-- **Scramble**: The moves that mixed up the cube
-- **Solution**: The moves needed to solve it
-- **Steps**: How many moves in the solution
-- **Duration**: How long the algorithm took
-
-```bash
-# Example output:
-# Solving 3x3x3 cube...
-# Using algorithm: beginner
-# Solution: U R U' R'  
-# Solved in 4 steps (took 1.2ms)
-```
-
-## 🚨 Common Beginner Mistakes
-
-### 1. Mixing up `'` and `2`
-- `R'` = Right counter-clockwise (90°)
-- `R2` = Right double turn (180°)
-
-### 2. Forgetting spaces in sequences
-```bash
-# ❌ Wrong - no spaces
-./dist/cube solve "RUR'U'" 
-
-# ✅ Correct - spaces between moves
-./dist/cube solve "R U R' U'" 
-```
-
-### 3. Case sensitivity
-```bash
-# ❌ Wrong - lowercase
-./dist/cube solve "r u r' u'"
-
-# ✅ Correct - uppercase
-./dist/cube solve "R U R' U'"
-```
-
-## ⚡ Quick Reference
-
-### Essential Commands
-```bash
-# Basic solve with colors
-./dist/cube solve "SCRAMBLE" --color
-
-# Different algorithms
-./dist/cube solve "SCRAMBLE" --algorithm beginner
-./dist/cube solve "SCRAMBLE" --algorithm cfop  
-./dist/cube solve "SCRAMBLE" --algorithm kociemba
-
-# Different cube sizes
-./dist/cube solve "SCRAMBLE" --dimension 2
-./dist/cube solve "SCRAMBLE" --dimension 3
-./dist/cube solve "SCRAMBLE" --dimension 4
-```
-
-### Face Letters
-- **R** = Right, **L** = Left
-- **U** = Up, **D** = Down  
-- **F** = Front, **B** = Back
-
-### Modifiers
-- **`'`** = Counter-clockwise
-- **`2`** = Double turn (180°)
-
-## 🎯 Next Steps
-
-Once you're comfortable with basic solving:
-
-1. **Try advanced features**: Check out [Advanced Features](./advanced.md)
-2. **Learn specific algorithms**: Browse the [Algorithm Database](./algorithms.md) 
-3. **Use the web interface**: Try the [Web Interface Guide](./web.md)
-
-**Ready for more challenge?** Move on to [Advanced Features](./advanced.md) to learn about wide moves, slice moves, and power user tools!
+See [advanced examples](./advanced.md) for CFEN verification and bounded search,
+and [algorithm lookup](./algorithms.md) for stored case IDs.

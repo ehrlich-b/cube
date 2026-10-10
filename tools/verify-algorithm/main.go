@@ -9,9 +9,15 @@ import (
 )
 
 func main() {
+	for _, arg := range os.Args[1:] {
+		if arg == "-h" || arg == "--help" {
+			printUsage()
+			return
+		}
+	}
+
 	if len(os.Args) < 2 {
-		fmt.Println("Usage: verify-algorithm <algorithm-name> [--verbose]")
-		fmt.Println("       verify-algorithm --list")
+		printUsage()
 		os.Exit(1)
 	}
 
@@ -41,9 +47,9 @@ func main() {
 	// Update move count
 	algorithm.UpdateMoveCount()
 
-	// Use solved cube as start state for pattern verification
-	startCFEN := "YB|Y9/R9/B9/W9/O9/G9" // Solved cube
-	targetCFEN := algorithm.Pattern     // Expected pattern after applying algorithm
+	// Pattern is the recognition state that this algorithm solves.
+	startCFEN := algorithm.Pattern
+	targetCFEN, _ := cfen.GenerateCFEN(cube.NewCube(algorithm.Dimension))
 
 	// Perform verification
 	err := verifyAlgorithm(algorithm, startCFEN, targetCFEN, verbose)
@@ -51,6 +57,12 @@ func main() {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+func printUsage() {
+	fmt.Println("Usage: verify-algorithm <algorithm-name> [--verbose]")
+	fmt.Println("       verify-algorithm --list")
+	fmt.Println("       verify-algorithm -h | --help")
 }
 
 func listAlgorithms() {
