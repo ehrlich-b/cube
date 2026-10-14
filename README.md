@@ -26,7 +26,7 @@ and a breadth-first algorithm search.
 ## Quick Start
 
 ```bash
-git clone https://github.com/ehrlich-b/cube
+git clone https://gitlab.com/ehrlich-b/cube
 cd cube
 make build            # builds dist/cube
 make build-tools      # builds dist/tools/verify-algorithm and verify-database
