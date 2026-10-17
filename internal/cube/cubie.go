@@ -1,5 +1,11 @@
 package cube
 
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
 // CUBIE ADDRESSING SYSTEM - CURRENTLY UNUSED
 //
 // This file implements a linear addressing system for cube positions that could be useful
@@ -20,11 +26,11 @@ package cube
 //               13 14 15 16
 //
 // 3D cube numbering (example for 3x3):
-// Up face (U):    1-9     (Yellow in canonical orientation)
-// Left face (L):  10-18   (Orange in canonical orientation)
-// Front face (F): 19-27   (Blue in canonical orientation)
+// Front face (F): 1-9     (Blue in canonical orientation)
+// Back face (B):  10-18   (Green in canonical orientation)
+// Left face (L):  19-27   (Orange in canonical orientation)
 // Right face (R): 28-36   (Red in canonical orientation)
-// Back face (B):  37-45   (Green in canonical orientation)
+// Up face (U):    37-45   (Yellow in canonical orientation)
 // Down face (D):  46-54   (White in canonical orientation)
 
 type CubieAddress int
@@ -47,16 +53,16 @@ func Get3x3SpecificPositions() map[string][]CubieAddress {
 	if size := 3; size == 3 {
 		return map[string][]CubieAddress{
 			// Layer aliases for 3x3
-			"TL": GetFacePositions(Up, 3),          // Top Layer
-			"BL": GetFacePositions(Down, 3),        // Bottom Layer
-			"ML": {12, 16, 21, 25, 30, 34, 39, 43}, // Middle layer edges for 3x3
+			"TL": GetFacePositions(Up, 3),        // Top Layer
+			"BL": GetFacePositions(Down, 3),      // Bottom Layer
+			"ML": {4, 6, 13, 15, 22, 24, 31, 33}, // Middle layer edges for 3x3
 
 			// Piece type aliases for 3x3
-			"TC": {1, 3, 7, 9},                     // Top corners
-			"TE": {2, 4, 6, 8},                     // Top edges
-			"ME": {12, 16, 21, 25, 30, 34, 39, 43}, // Middle edges
-			"BC": {46, 48, 52, 54},                 // Bottom corners
-			"BE": {47, 49, 51, 53},                 // Bottom edges
+			"TC": {37, 39, 43, 45},               // Top corners
+			"TE": {38, 40, 42, 44},               // Top edges
+			"ME": {4, 6, 13, 15, 22, 24, 31, 33}, // Middle edges
+			"BC": {46, 48, 52, 54},               // Bottom corners
+			"BE": {47, 49, 51, 53},               // Bottom edges
 
 			// Face aliases for 3x3
 			"UF": GetFacePositions(Up, 3),
@@ -67,10 +73,10 @@ func Get3x3SpecificPositions() map[string][]CubieAddress {
 			"DF": GetFacePositions(Down, 3),
 
 			// Special combinations for 3x3
-			"WC": {2, 4, 6, 8, 50},          // White cross (edges + center)
-			"WF": GetFacePositions(Up, 3),   // White face
-			"YC": {47, 49, 51, 53, 5},       // Yellow cross (edges + center)
-			"YF": GetFacePositions(Down, 3), // Yellow face
+			"WC": {47, 49, 50, 51, 53},      // White cross (edges + center)
+			"WF": GetFacePositions(Down, 3), // White face
+			"YC": {38, 40, 41, 42, 44},      // Yellow cross (edges + center)
+			"YF": GetFacePositions(Up, 3),   // Yellow face
 		}
 	}
 	return make(map[string][]CubieAddress)
@@ -115,14 +121,66 @@ func (c *Cube) SetCubieColor(address CubieAddress, color Color) {
 // ParseCubieSpec parses cubie specification strings like "1,2,3" or "1-9" or "TL,ML,BC"
 // For 3x3 cubes only initially - can be extended later
 func ParseCubieSpec(spec string, size int) ([]CubieAddress, error) {
-	// TODO: Implement parsing of cubie specifications
-	// Should handle:
-	// - Individual addresses: "1,2,3"
-	// - Ranges: "1-9", "46-54"
-	// - Aliases: "TL" (top layer), "WC" (white cross), etc.
-
 	var result []CubieAddress
+	maxAddr := 6 * size * size
 
-	// For now, return empty slice - will implement parsing logic
+	if strings.TrimSpace(spec) == "" {
+		return result, nil
+	}
+
+	aliases := Get3x3SpecificPositions()
+
+	for _, rawToken := range strings.Split(spec, ",") {
+		token := strings.TrimSpace(rawToken)
+		if token == "" {
+			return nil, fmt.Errorf("invalid cubie spec token %q", rawToken)
+		}
+
+		if positions, ok := aliases[token]; ok {
+			if size != 3 {
+				return nil, fmt.Errorf("alias %q is only valid for a 3x3 cube (size %d)", token, size)
+			}
+			result = append(result, positions...)
+			continue
+		}
+
+		if strings.Contains(token, "-") {
+			parts := strings.Split(token, "-")
+			if len(parts) != 2 {
+				return nil, fmt.Errorf("invalid range token %q", token)
+			}
+			start, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+			if err != nil {
+				return nil, fmt.Errorf("invalid range token %q", token)
+			}
+			end, err := strconv.Atoi(strings.TrimSpace(parts[1]))
+			if err != nil {
+				return nil, fmt.Errorf("invalid range token %q", token)
+			}
+			if start < 1 || start > maxAddr {
+				return nil, fmt.Errorf("cubie address %d out of range for size %d (1-%d)", start, size, maxAddr)
+			}
+			if end < 1 || end > maxAddr {
+				return nil, fmt.Errorf("cubie address %d out of range for size %d (1-%d)", end, size, maxAddr)
+			}
+			if start > end {
+				return nil, fmt.Errorf("range %q has start %d greater than end %d", token, start, end)
+			}
+			for addr := start; addr <= end; addr++ {
+				result = append(result, CubieAddress(addr))
+			}
+			continue
+		}
+
+		addr, err := strconv.Atoi(token)
+		if err != nil {
+			return nil, fmt.Errorf("invalid cubie spec token %q", token)
+		}
+		if addr < 1 || addr > maxAddr {
+			return nil, fmt.Errorf("cubie address %d out of range for size %d (1-%d)", addr, size, maxAddr)
+		}
+		result = append(result, CubieAddress(addr))
+	}
+
 	return result, nil
 }

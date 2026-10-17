@@ -103,11 +103,27 @@ echo -e "\n${YELLOW}Solve Command Tests:${NC}"
 run_test "Basic solve" "$CUBE_BIN solve \"R U R' U'\"" "Solution:"
 run_test "Solve with color" "$CUBE_BIN solve \"R U R' U'\" --color" "🟦"
 run_test "Solve with beginner algorithm" "$CUBE_BIN solve \"R U R' U'\" --algorithm beginner" "Using algorithm: beginner"
-run_test "Solve with CFOP algorithm" "$CUBE_BIN solve \"R U R' U'\" --algorithm cfop" "Using algorithm: cfop"
+run_test "Solve with CFOP algorithm" "$CUBE_BIN solve \"R U R' U'\" --algorithm cfop" "F2L 1:"
 run_test "Solve with Kociemba algorithm" "$CUBE_BIN solve \"R U R' U'\" --algorithm kociemba" "Using algorithm: kociemba"
-run_test "Solve 2x2 cube" "$CUBE_BIN solve \"R U R' U'\" --dimension 2" "Solving 2x2x2 cube"
-run_test "Solve 4x4 cube" "$CUBE_BIN solve \"Rw Uw Fw\" --dimension 4" "Solving 4x4x4 cube"
-run_test "Solve 5x5 cube" "$CUBE_BIN solve \"2R 3L\" --dimension 5" "Solving 5x5x5 cube"
+run_test "Solve with Kociemba method" "$CUBE_BIN solve \"R U R' U'\" --method kociemba" "Using algorithm: kociemba"
+run_test "Solve with optimal search" "$CUBE_BIN solve 'R U F2' --optimal --time-limit 5s" "Using algorithm: optimal"
+for dimension in 3 5; do
+    for numbered_turn in "2R" "2R'" "2R2"; do
+        run_test "Numbered turn solve replay (${dimension}x${dimension}, $numbered_turn)" \
+            "solution=\$(\"$CUBE_BIN\" solve \"$numbered_turn\" --dimension $dimension --headless) && \"$CUBE_BIN\" twist \"$numbered_turn \$solution\" --dimension $dimension" "SOLVED!"
+    done
+done
+# These three former unsupported-size failures now require a real verified solve.
+run_test "Solve 2x2 cube" "$CUBE_BIN solve \"R U R' U'\" --dimension 2 --cfen" "YB|Y4/R4/B4/W4/O4/G4"
+run_test "Solve 4x4 cube" "$CUBE_BIN solve \"Rw Uw Fw\" --dimension 4 --cfen" "YB|Y16/R16/B16/W16/O16/G16"
+run_test "Solve 5x5 cube" "$CUBE_BIN solve \"2R 3L\" --dimension 5 --cfen" "YB|Y25/R25/B25/W25/O25/G25"
+run_test "Solve 6x6 cube" "$CUBE_BIN solve \"2R 3U Fw\" --dimension 6 --cfen" "YB|Y36/R36/B36/W36/O36/G36"
+reduced_six_cfen=$(cat test/fixtures/reduced-six.cfen)
+run_test "Reduced 6x6 survives tiny optimization budget" "$CUBE_BIN solve --dimension 6 --start \"$reduced_six_cfen\" --time-limit 1ns --target-length 1 --cfen" "YB|Y36/R36/B36/W36/O36/G36"
+run_test "Solve 7x7 fixed-center orientation" "$CUBE_BIN solve \"M E S x Rw\" --dimension 7 --cfen" "YB|Y49/R49/B49/W49/O49/G49"
+run_test "Solve 4x4 OLL parity" "$CUBE_BIN solve \"2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2\" --dimension 4 --cfen" "YB|Y16/R16/B16/W16/O16/G16"
+run_test "Solve 4x4 PLL parity" "$CUBE_BIN solve \"2R2 U2 2R2 Uw2 2R2 Uw2\" --dimension 4 --cfen" "YB|Y16/R16/B16/W16/O16/G16"
+run_test "Unsupported solve dimension" "$CUBE_BIN solve R --dimension 8" "" true
 run_test "Empty scramble" "$CUBE_BIN solve ''" "Solving 3x3x3 cube"
 run_test "Invalid algorithm" "$CUBE_BIN solve 'R U' --algorithm invalid" "Error getting solver" true
 
@@ -128,10 +144,10 @@ run_test "Twist help" "$CUBE_BIN twist --help" "Apply a sequence of moves to a c
 # Advanced Notation Tests
 echo -e "\n${YELLOW}Advanced Notation Tests:${NC}"
 run_test "Slice moves (M E S)" "$CUBE_BIN solve \"M E S\" --dimension 3" "Solution:"
-run_test "Wide moves" "$CUBE_BIN solve \"Rw Fw Uw\" --dimension 4" "Solution:"
-run_test "Layer moves" "$CUBE_BIN solve \"2R 3L 2F\" --dimension 5" "Solution:"
+run_test "Wide moves" "$CUBE_BIN twist \"Rw Fw Uw\" --dimension 4" "Moves applied:"
+run_test "Layer moves" "$CUBE_BIN twist \"2R 3L 2F\" --dimension 5" "Moves applied:"
 run_test "Rotations" "$CUBE_BIN solve \"x y z\" --dimension 3" "Solution:"
-run_test "Mixed notation" "$CUBE_BIN solve \"R M U' 2R Fw x y\" --dimension 5" "Solution:"
+run_test "Mixed notation" "$CUBE_BIN twist \"R M U' 2R Fw x y\" --dimension 5" "Moves applied:"
 
 # Verify Command Tests
 echo -e "\n${YELLOW}Verify Command Tests:${NC}"
@@ -208,6 +224,8 @@ run_test "Lookup by name" "$CUBE_BIN lookup sune" "OLL-27 - Sune"
 run_test "Lookup by pattern" "$CUBE_BIN lookup --pattern \"R U R' U'\"" "Sexy Move"
 run_test "Lookup by category OLL" "$CUBE_BIN lookup --category OLL" "Sune"
 run_test "Lookup by category PLL" "$CUBE_BIN lookup --category PLL" "T-Perm"
+run_test "Lookup 2x2 preview uses its dimension" "$CUBE_BIN lookup 2x2-OLL-1 --preview" "Dimension: 2x2"
+run_test "Lookup merged OLL alias" "$CUBE_BIN lookup OLL-27" "Aliases:.*OLL-27"
 run_test "Lookup all algorithms" "$CUBE_BIN lookup --all" "All algorithms in database:"
 run_test "Lookup with preview" "$CUBE_BIN lookup sune --preview" "Top face after algorithm:"
 run_test "Lookup T-Perm" "$CUBE_BIN lookup \"T-Perm\"" "PLL-T - T-Perm"
@@ -216,9 +234,8 @@ run_test "Lookup no args" "$CUBE_BIN lookup" "Please provide a query"
 
 # Headless Mode Tests
 echo -e "\n${YELLOW}Headless Mode Tests:${NC}"
-# Headless solve test skipped - placeholder solvers return empty solutions
-echo -n "Testing headless solve output format... "
-echo -e "${YELLOW}SKIP${NC} (placeholder solvers)"
+headless_solution=$($CUBE_BIN solve "R U F2 L' B" --headless)
+run_test "Headless full-solution notation" "$CUBE_BIN optimize \"$headless_solution\""
 
 echo -n "Testing headless verify success (correct algorithm)... "
 scrambled_cfen=$($CUBE_BIN generate-cfen "R U R' U'" 2>/dev/null)
@@ -258,8 +275,8 @@ TESTS_TOTAL=$((TESTS_TOTAL + 1))
 # Edge Cases and Error Handling
 echo -e "\n${YELLOW}Edge Cases and Error Handling:${NC}"
 run_test "Invalid move notation" "$CUBE_BIN solve \"R X Q\"" "Error parsing scramble" true
-run_test "Huge cube dimension" "$CUBE_BIN solve \"R\" --dimension 20" "Solving 20x20x20 cube"
-run_test "Multiple flags" "$CUBE_BIN solve \"R U R' U'\" --color --dimension 4 --algorithm cfop" "Solving 4x4x4"
+run_test "Huge cube dimension" "$CUBE_BIN twist \"R\" --dimension 20" "Applying moves to 20x20x20 cube"
+run_test "Multiple flags" "$CUBE_BIN solve \"R U R' U'\" --color --dimension 4 --algorithm cfop" "" true
 
 # Complex Integration Tests
 echo -e "\n${YELLOW}Complex Integration Tests:${NC}"
@@ -291,23 +308,20 @@ else
 fi
 TESTS_TOTAL=$((TESTS_TOTAL + 1))
 
-# Test that all algorithms work for simple cases
-# Solver integration tests skipped - placeholder solvers return empty solutions
-for algo in beginner cfop kociemba; do
-    echo -n "Testing $algo solver works on simple cases... "
-    echo -e "${YELLOW}SKIP${NC} (placeholder solver)"
-done
-
-# Algorithm differences test skipped - placeholder solvers return empty solutions
-echo -n "Testing algorithm differences... "
-echo -e "${YELLOW}SKIP${NC} (placeholder solvers)"
+# Verify a real full beginner solution against an independently specified solved state.
+full_scramble="x R U F2 L' B"
+full_start=$($CUBE_BIN generate-cfen "$full_scramble")
+full_moves=$($CUBE_BIN solve "$full_scramble" --method beginner --headless)
+run_test "Full beginner solution replay" "$CUBE_BIN verify \"$full_moves\" --start '$full_start' --target '$solved_cfen' --headless"
+fast_moves=$($CUBE_BIN solve "$full_scramble" --method kociemba --headless)
+run_test "Full Kociemba solution replay" "$CUBE_BIN verify \"$fast_moves\" --start '$full_start' --target '$solved_cfen' --headless"
 
 # Performance Tests
 echo -e "\n${YELLOW}Performance Tests:${NC}"
 echo -n "Testing large scramble performance... "
 start_time=$(date +%s%N 2>/dev/null || date +%s)
 large_scramble="R U R' U' F B L R D U R U R' U' F B L R D U R U R' U' F B L R D U"
-if $CUBE_BIN solve "$large_scramble" --dimension 6 >/dev/null 2>&1; then
+if $CUBE_BIN twist "$large_scramble" --dimension 6 >/dev/null 2>&1; then
     end_time=$(date +%s%N 2>/dev/null || date +%s)
     echo -e "${GREEN}PASS${NC} (completed large scramble)"
     TESTS_PASSED=$((TESTS_PASSED + 1))
@@ -356,8 +370,8 @@ fuzz_test_solver() {
             continue
         fi
         
-        # Skip solution verification for now - solvers return empty solutions
-        if false; then
+        scrambled_cfen=$($CUBE_BIN generate-cfen "$scramble")
+        if ! $CUBE_BIN verify "$solution" --start "$scrambled_cfen" --target 'YB|Y9/R9/B9/W9/O9/G9' --headless; then
             failed_count=$((failed_count + 1))
             
             # Re-run in non-headless mode for debugging
@@ -370,8 +384,8 @@ fuzz_test_solver() {
             echo "=== SOLVE ==="
             $CUBE_BIN solve "$scramble" --algorithm "$algorithm" --color
             echo ""
-            echo "=== VERIFY (old style - skipped) ==="
-            # $CUBE_BIN verify "$scramble" "$solution" --verbose --color
+            echo "=== VERIFY ==="
+            $CUBE_BIN verify "$solution" --start "$scrambled_cfen" --target 'YB|Y9/R9/B9/W9/O9/G9' --verbose --color
             echo ""
             echo "Halting fuzzing due to failure."
             return 1
@@ -651,10 +665,22 @@ echo -e "\n${YELLOW}Phase 4 Power User Tools:${NC}"
 run_test "Move optimization - basic" "$CUBE_BIN optimize \"R R\"" "R2.*1 moves"
 run_test "Move optimization - canceling" "$CUBE_BIN optimize \"R R'\"" "empty.*all moves cancel"
 run_test "Move optimization - complex" "$CUBE_BIN optimize \"R R R\"" "R'.*1 moves"
+for turn in M E S Rw 3Rw; do
+    run_test "Move optimization - $turn inverse cancellation" "$CUBE_BIN optimize \"$turn $turn'\"" "empty.*all moves cancel"
+    run_test "Move optimization - $turn half-turn cancellation" "$CUBE_BIN optimize \"${turn}2 ${turn}2\"" "empty.*all moves cancel"
+done
 
 run_test "Algorithm discovery - simple solve" "$CUBE_BIN find pattern solved --max-moves 3 --from \"R\"" "R'"
 run_test "Algorithm discovery - sequence solve" "$CUBE_BIN find sequence \"R U\" --max-moves 4" "U' R'"
+run_test "Algorithm discovery - numbered sequence steps" "$CUBE_BIN find sequence \"R U\" -m 2 --steps" "   2. R'"
 run_test "Algorithm discovery - cross pattern" "$CUBE_BIN find pattern cross --max-moves 4 --from \"F\"" "Found.*sequence"
+search_start=$($CUBE_BIN generate-cfen "R U F2 L' B")
+run_test "Algorithm discovery - concrete CFEN target" "$CUBE_BIN find --target 'YB|Y9/R9/B9/W9/O9/G9' --start '$search_start' --max-moves 5" "Found.*sequence"
+run_test "Algorithm discovery - fixed center frame" "$CUBE_BIN find --target 'YB|Y9/R9/B9/W9/O9/G9' --start '$full_start' --max-moves 5" "No sequences found"
+run_test "Algorithm discovery - wildcard CFEN target" "$CUBE_BIN find pattern 'YB|Y9/?9/?9/?9/?9/?9' --from F --max-moves 2" "Found.*sequence"
+run_test "Algorithm discovery - restricted moves" "$CUBE_BIN find sequence R2 --moves R --max-moves 2" "R R (2 moves"
+run_test "Algorithm discovery - 2x2 fallback" "$CUBE_BIN find sequence R --dimension 2 --max-moves 1" "R'"
+run_test "Algorithm discovery - depth ten" "$CUBE_BIN find sequence \"R U F2 L' B D2 R' F U2 L\" --max-moves 10" "10 moves"
 
 # CFEN (Cube Forsyth-Edwards Notation) Tests
 echo -e "\n${BLUE}CFEN Tests:${NC}"
@@ -690,6 +716,10 @@ echo -e "\n${YELLOW}Database Verification Tests:${NC}"
 
 # Test verify-algorithm tool exists and works
 if [ -f "./dist/tools/verify-algorithm" ]; then
+    for help_flag in -h --help; do
+        run_test "verify-algorithm help ($help_flag)" "./dist/tools/verify-algorithm $help_flag" "^Usage: verify-algorithm "
+        run_test "verify-algorithm help after name ($help_flag)" "./dist/tools/verify-algorithm 'NonExistent' $help_flag" "^Usage: verify-algorithm "
+    done
     run_test "verify-algorithm tool listing" "./dist/tools/verify-algorithm --list" "Sune.*HAS PATTERN"
     run_test "verify-algorithm single test" "./dist/tools/verify-algorithm 'Sune'" "✅ PASS"
     run_test "verify-algorithm verbose mode" "./dist/tools/verify-algorithm 'T-Perm' --verbose" "✅ PASS"
@@ -701,6 +731,10 @@ fi
 
 # Test verify-database tool exists and works  
 if [ -f "./dist/tools/verify-database" ]; then
+    for help_flag in -h --help; do
+        run_test "verify-database help ($help_flag)" "./dist/tools/verify-database $help_flag" "^Usage: verify-database "
+        run_test "verify-database help after category ($help_flag)" "./dist/tools/verify-database --category OLL $help_flag" "^Usage: verify-database "
+    done
     run_test "verify-database full verification" "./dist/tools/verify-database" "All algorithms verified successfully"
     run_test "verify-database category filter" "./dist/tools/verify-database --category OLL" "algorithms tested"
     run_test "verify-database verbose mode" "./dist/tools/verify-database --verbose" "✅ PASS"
@@ -768,9 +802,49 @@ run_test "show-alg without CFEN patterns" "$CUBE_BIN show-alg 'NonExistentAlg'" 
 # Test identify command
 run_test "identify solved state" "$CUBE_BIN identify 'YB|Y9/R9/B9/W9/O9/G9'" "🔍 ANALYZING PATTERN"
 run_test "identify Sune pattern" "$CUBE_BIN identify 'YB|BY5RYG/YO2R6/YBOB6/W9/YG2O6/BR2G6'" "Anti-Sune"
-run_test "identify with suggestions" "$CUBE_BIN identify 'YB|Y9/R9/B9/W9/O9/G9' --suggest" "RECOMMENDED ACTIONS"
-run_test "identify with category filter" "$CUBE_BIN identify 'YB|Y9/R9/B9/W9/O9/G9' --category OLL" "Category: OLL"
+run_test "identify with suggestions" "$CUBE_BIN identify 'YB|Y9/R9/B9/W9/O9/G9' --suggest" "SUGGESTIONS"
+run_test "identify with category filter" "$CUBE_BIN identify 'YB|Y9/R9/B9/W9/O9/G9' --category OLL" "No matching algorithms"
 run_test "identify invalid CFEN" "$CUBE_BIN identify 'INVALID'" "" true
+
+# Working first-layer goal and beginner interaction
+echo -e "\n${YELLOW}First-Layer Lesson Tests:${NC}"
+run_test "Learn a first layer" "$CUBE_BIN learn --goal first-layer \"R U F2 L' B\"" "First layer complete:"
+run_test "Learn a rotated scramble" "$CUBE_BIN learn --goal first-layer \"x y' R U F2 L' B\"" "Hold white down and blue front"
+run_test "Learn with color" "$CUBE_BIN learn --goal first-layer R --color" "🟦"
+run_test "Learn rejects bad dimensions" "$CUBE_BIN learn R --dimension 2" "" true
+run_test "Learn rejects malformed moves" "$CUBE_BIN learn R3" "" true
+run_test "Learn rejects wildcard input" "$CUBE_BIN learn --start 'YB|Y9/?9/B9/W9/O9/G9'" "" true
+run_test "Learn rejects huge CFEN runs" "$CUBE_BIN learn --start 'YB|Y999999999/R9/B9/W9/O9/G9'" "" true
+run_test "Interactive actual moves recover" "printf 'moves x R U\nundo\nreset\nquit\n' | $CUBE_BIN learn R --interactive" "Resume: cube learn"
+run_test "Completed next is a no-op" "printf 'next\nnext\nquit\n' | $CUBE_BIN learn --goal first-layer U --interactive" "no moves applied"
+run_test "Solve first-layer explicit goal" "$CUBE_BIN solve \"R U F2 L' B\" --goal first-layer" "Middle and last layers still need solving"
+run_test "Solve first-layer incompatible algorithm" "$CUBE_BIN solve R --goal first-layer --algorithm cfop" "" true
+run_test "Solve rejects unknown goal" "$CUBE_BIN solve R --goal unknown" "" true
+run_test "Full beginner solver finishes" "$CUBE_BIN solve R --method beginner" "Cube complete:"
+
+# Headless moves are replayed through verify against an independent sticker-row
+# pattern. An empty placeholder answer cannot satisfy this scrambled fixture.
+first_layer_scramble="x y' R U F2 L' B D R2 U'"
+first_layer_start=$($CUBE_BIN generate-cfen "$first_layer_scramble")
+first_layer_moves=$($CUBE_BIN solve "$first_layer_scramble" --goal first-layer --headless)
+first_layer_target='YB|?9/??????RRR/??????BBB/W9/??????OOO/??????GGG'
+run_test "First-layer headless replay" "$CUBE_BIN verify \"$first_layer_moves\" --start \"$first_layer_start\" --target '$first_layer_target' --headless"
+first_layer_final=$($CUBE_BIN solve "$first_layer_scramble" --goal first-layer --cfen --headless)
+run_test "First-layer saved CFEN replay" "$CUBE_BIN verify '' --start '$first_layer_final' --target '$first_layer_target' --headless"
+run_test "Resume completed first layer" "$CUBE_BIN learn --goal first-layer --start '$first_layer_final'" "First layer complete:"
+
+# The default lesson now finishes all six faces; first-layer remains explicit.
+run_test "Default lesson fully solves" "$CUBE_BIN learn \"R U F2 L' B\"" "Cube complete:"
+for numbered_turn in "2R" "2R'" "2R2"; do
+    run_test "Numbered turn lesson replay ($numbered_turn)" \
+        "lesson=\$(\"$CUBE_BIN\" learn \"$numbered_turn\") && solution=\$(printf '%s\\n' \"\$lesson\" | sed -n 's/^Solution: //p') && \"$CUBE_BIN\" twist \"$numbered_turn \$solution\"" "SOLVED!"
+done
+run_test "Numbered notation in move error" "$CUBE_BIN solve Q 2>&1 || true" "numbered 2R.*wide Rw or 2Rw"
+run_test "Default lesson teaches middle edges" "$CUBE_BIN learn \"R U F2 L' B\"" "middle edge"
+run_test "Default lesson teaches atomic corner sweep" "$CUBE_BIN learn \"R U F2 L' B\"" "finish the entire four-corner sweep"
+run_test "Full solve saved-state result" "$CUBE_BIN solve --start '$full_start' --cfen --headless" 'YB|Y9/R9/B9/W9/O9/G9'
+run_test "Solved full session next is a no-op" "printf 'next\nnext\nquit\n' | $CUBE_BIN learn '' --interactive" "Cube already complete; no moves applied"
+run_test "Resume command preserves partial goal" "printf 'quit\n' | $CUBE_BIN learn R --goal first-layer --interactive" "goal first-layer"
 
 # Summary
 echo -e "\n${YELLOW}=== Test Summary ===${NC}"

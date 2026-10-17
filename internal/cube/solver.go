@@ -10,6 +10,7 @@ type SolverResult struct {
 	Solution []Move
 	Steps    int
 	Duration time.Duration
+	Stages   []SolveStage // Named checkpoints, in playback order.
 }
 
 // Solver interface for different solving algorithms
@@ -18,102 +19,48 @@ type Solver interface {
 	Name() string
 }
 
-// BeginnerSolver implements layer-by-layer method (placeholder)
+// BeginnerSolver implements the complete 3x3 beginner lesson. Returned moves
+// must satisfy the existing full-solver contract, not just a partial layer goal.
 type BeginnerSolver struct{}
 
 func (s *BeginnerSolver) Name() string {
 	return "Beginner"
 }
 
-func (s *BeginnerSolver) Solve(cube *Cube) (*SolverResult, error) {
+func (s *BeginnerSolver) Solve(c *Cube) (*SolverResult, error) {
 	start := time.Now()
-
-	// Check if cube is already solved
-	if cube.IsSolved() {
-		return &SolverResult{
-			Solution: []Move{},
-			Steps:    0,
-			Duration: time.Since(start),
-		}, nil
+	lesson, err := PlanBeginner(c)
+	if err != nil {
+		return nil, err
 	}
-
-	// TODO: Implement real layer-by-layer solver
-	// For now, return empty solution
+	moves := lesson.Moves()
 	return &SolverResult{
-		Solution: []Move{},
-		Steps:    0,
+		Solution: moves,
+		Steps:    len(moves),
 		Duration: time.Since(start),
 	}, nil
 }
 
-// SOLVER IMPLEMENTATIONS - CURRENTLY UNIMPLEMENTED STUBS
-//
-// Status: Interface framework is complete, but all solver implementations are empty stubs
-// Next steps: See TODO.md Phase 3-4 for piece tracking and beginner method implementation
-//
-// The current solvers return empty solutions regardless of cube state.
-// This is honest behavior - they don't claim to solve when they cannot.
-
-// TODO: All solver helper methods will be implemented with the new design
-
-// CFOPSolver implements CFOP method (placeholder)
+// CFOPSolver implements cross, paired F2L, database OLL and database PLL.
 type CFOPSolver struct{}
 
 func (s *CFOPSolver) Name() string {
 	return "CFOP"
 }
 
-func (s *CFOPSolver) Solve(cube *Cube) (*SolverResult, error) {
-	start := time.Now()
-
-	// Check if cube is already solved
-	if cube.IsSolved() {
-		return &SolverResult{
-			Solution: []Move{},
-			Steps:    0,
-			Duration: time.Since(start),
-		}, nil
-	}
-
-	// TODO: Implement real CFOP solver
-	// For now, return empty solution
-	return &SolverResult{
-		Solution: []Move{},
-		Steps:    0,
-		Duration: time.Since(start),
-	}, nil
+func (s *CFOPSolver) Solve(c *Cube) (*SolverResult, error) {
+	return solveCFOP(c)
 }
 
-// KociembaSolver implements Kociemba's two-phase algorithm (placeholder)
+// KociembaSolver implements Kociemba's two-phase algorithm.
 type KociembaSolver struct{}
 
 func (s *KociembaSolver) Name() string {
 	return "Kociemba"
 }
 
-func (s *KociembaSolver) Solve(cube *Cube) (*SolverResult, error) {
-	if cube.Size != 3 {
-		return nil, fmt.Errorf("Kociemba algorithm only supports 3x3x3 cubes")
-	}
-
-	start := time.Now()
-
-	// Check if cube is already solved
-	if cube.IsSolved() {
-		return &SolverResult{
-			Solution: []Move{},
-			Steps:    0,
-			Duration: time.Since(start),
-		}, nil
-	}
-
-	// TODO: Implement real Kociemba two-phase algorithm
-	// For now, return empty solution
-	return &SolverResult{
-		Solution: []Move{},
-		Steps:    0,
-		Duration: time.Since(start),
-	}, nil
+func (s *KociembaSolver) Solve(c *Cube) (*SolverResult, error) {
+	return solveTwoPhase(c)
 }
 
 // GetSolver returns a solver by name
