@@ -106,15 +106,23 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		part, err := nxnCenterBlocks(work, t)
-		if err != nil {
-			return nil, err
-		}
-		moves = append(moves, part...)
+		var part []Move
+		var paired *Cube
 		if checkpoint != nil {
-			checkpoint("Centers", moves)
+			part, paired, err = nxnReduceOrdered(work, t, func(name string, part []Move) {
+				if name == "Centers" {
+					part = append(append([]Move(nil), moves...), part...)
+				}
+				checkpoint(name, part)
+			})
+		} else {
+			part, err = nxnCenterBlocks(work, t)
+			if err == nil {
+				var edges []Move
+				edges, paired, err = nxnPairWings(work, t, nil)
+				part = append(part, edges...)
+			}
 		}
-		part, paired, err := nxnPairWings(work, t, checkpoint)
 		if err != nil {
 			return nil, err
 		}

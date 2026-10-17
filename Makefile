@@ -162,3 +162,11 @@ test-reduction-playback: test-web
 # Per-state JSON on the same 1,000 uniform fixtures, for interleaved comparisons.
 bench-compact-tail:
 	CUBE_TAIL=1 go test -p 2 ./internal/cube -run '^TestCompactTailDistribution$$' -v -count=1 -timeout=20m
+
+# Same-run comparison; BASELINE_BINARY must be an untouched build.
+.PHONY: test-paired-reduction
+PAIRED_OUTPUT ?= .scratch/reduction-paired.json
+test-paired-reduction: build
+	@test -n "$(BASELINE_BINARY)" || (echo "Set BASELINE_BINARY to the untouched executable"; exit 1)
+	python3 -m unittest discover -s test -p 'paired_reduction_gate_test.py'
+	python3 test/paired_reduction_gate.py --baseline "$(BASELINE_BINARY)" --output "$(PAIRED_OUTPUT)"

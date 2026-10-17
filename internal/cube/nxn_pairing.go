@@ -7,11 +7,12 @@ import (
 )
 
 type wingAction struct {
-	moves []Move
-	full  [24]uint8
-	outer [24]uint8
-	want  [3]uint64
-	pairs [12][2]uint8
+	moves    []Move
+	full     [24]uint8
+	outer    [24]uint8
+	want     [3]uint64
+	pairWant [3]uint64
+	pairs    [12][2]uint8
 }
 
 func nxnOuterMoves(moves []Move) []Move {
@@ -57,6 +58,11 @@ func (a *wingAction) prepare(mate [24]uint8) {
 		}
 	}
 	a.want = nxnPackWings(want)
+	var paired [24]uint8
+	for _, pair := range a.pairs {
+		paired[pair[0]], paired[pair[1]] = pair[1], pair[0]
+	}
+	a.pairWant = nxnPackWings(paired)
 }
 
 func nxnPackWings(p [24]uint8) [3]uint64 {
@@ -64,8 +70,12 @@ func nxnPackWings(p [24]uint8) [3]uint64 {
 }
 
 func (a *wingAction) fixedScore(p [3]uint64) int {
+	return nxnWingByteMatches(p, a.want)
+}
+
+func nxnWingByteMatches(p, want [3]uint64) int {
 	matched := 0
-	for i, target := range a.want {
+	for i, target := range want {
 		x := p[i] ^ target
 		// Exact zero-byte count, without the cross-byte borrow of x-0x0101...
 		zeros := ^(((x & 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) | x | 0x7f7f7f7f7f7f7f7f)
@@ -302,17 +312,22 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 			var bestState [24]uint8
 			consider := func(pre [24]uint8, setup []Move) {
 				packed := nxnPackWings(pre)
-				var mates [24]uint8
+				var pairs [3]uint64
 				if natural {
+					var inverse, paired [24]uint8
 					for i, id := range pre {
-						mates[i] = mate[id]
+						inverse[id] = uint8(i)
 					}
+					for i, id := range pre {
+						paired[i] = inverse[mate[id]]
+					}
+					pairs = nxnPackWings(paired)
 				}
 				for i := range actions {
 					a := &actions[i]
 					matched := 0
 					if natural {
-						matched = a.pairedScore(pre, mates)
+						matched = nxnWingByteMatches(pairs, a.pairWant)
 					} else {
 						matched = a.fixedScore(packed)
 					}
