@@ -85,6 +85,11 @@ mean / 20 max turns**, **192.92 ms process mean / 821.07 ms max**, including
 cached table setup in each process. These are seeded measurements under the
 policy above, rather than worst-case bounds.
 
+A bounded cursor compaction reduces search-view copying without changing the
+compact tables or search order. [Paired tail measurements and an interactive
+hardest-state terminal replay](docs/compact-tail.md) document the fixed-seed
+comparison and commands to reproduce it.
+
 Default tables quotient phase-one twist/slice and slice/flip coordinates under
 **16 U/D-axis symmetries (eight rotations and their mirrors)**, giving **168
 twist classes and 45 slice classes**. Twist/flip uses the eight symmetries that

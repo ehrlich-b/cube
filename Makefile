@@ -1,4 +1,4 @@
-.PHONY: build clean test run install dev fmt vet lint e2e-test test-all build-tools test-first-layer test-beginner test-kociemba test-cfop test-nxn import-algorithms web web-pages test-pages test-web test-web-smoke test-docs bench-kociemba test-phase1-tables test-optimal bench-optimal export-reference-fixtures test-kociemba-cold generate-tables
+.PHONY: build clean test run install dev fmt vet lint e2e-test test-all build-tools test-first-layer test-beginner test-kociemba test-cfop test-nxn import-algorithms web web-pages test-pages test-web test-web-smoke test-docs bench-kociemba test-phase1-tables test-optimal bench-optimal export-reference-fixtures test-kociemba-cold generate-tables bench-compact-tail
 
 # Build the binary
 build:
@@ -154,3 +154,7 @@ test-cfop: build
 test-nxn: build
 	python3 -m unittest discover -s test -p 'nxn_oracle_test.py'
 	python3 test/nxn_oracle.py
+
+# Per-state JSON on the same 1,000 uniform fixtures, for interleaved comparisons.
+bench-compact-tail:
+	CUBE_TAIL=1 go test -p 2 ./internal/cube -run '^TestCompactTailDistribution$$' -v -count=1 -timeout=20m
