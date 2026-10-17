@@ -16,9 +16,11 @@ type KociembaOptions struct {
 	TimeLimit    time.Duration
 }
 
+// Coordinates are at most 40,319 and candidate masks use only 18 bits.
+// Compact cursors reduce the stacks copied into each scheduled search view.
 type phaseNode struct {
-	a, b, c int
-	next    int
+	a, b, c uint16
+	next    uint32
 }
 
 // Explicit DFS stacks let all six views share the budget without restarting
@@ -44,7 +46,7 @@ type twoPhase struct {
 func (s *twoPhase) startDepth(depth int) {
 	s.depth, s.level = depth, 0
 	s.active2, s.pendingAlternate, s.alternateActive = false, false, false
-	s.one[0] = phaseNode{a: s.root.twist(), b: s.root.flip(), c: s.root.slice(), next: phase1SearchCandidates[18]}
+	s.one[0] = phaseNode{a: uint16(s.root.twist()), b: uint16(s.root.flip()), c: uint16(s.root.slice()), next: uint32(phase1SearchCandidates[18])}
 }
 
 // advance visits a bounded number of nodes, retaining both DFS cursors. The
@@ -87,7 +89,7 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 			m := searchMoveOrder[rank]
 			n.next &= n.next - 1
 			level := s.depth + s.level2
-			a, b, c := int(t.Corner[n.a*18+m]), int(t.Edge2[n.b*18+m]), int(t.Slice2[n.c*18+m])
+			a, b, c := int(t.Corner[int(n.a)*18+m]), int(t.Edge2[int(n.b)*18+m]), int(t.Slice2[int(n.c)*18+m])
 			left := s.depth2 - s.level2
 			inverse := t.phase2InverseBound(a, b, c)
 			if inverse > left+1 {
@@ -110,7 +112,7 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 			}
 			s.path[level] = m
 			s.level2++
-			s.two[s.level2] = phaseNode{a: a, b: b, c: c, next: phase2SearchCandidates[m]}
+			s.two[s.level2] = phaseNode{a: uint16(a), b: uint16(b), c: uint16(c), next: uint32(phase2SearchCandidates[m])}
 			continue
 		}
 		if s.level < 0 || s.depth > bound {
@@ -151,7 +153,7 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 		rank := bits.TrailingZeros(uint(n.next))
 		m := searchMoveOrder[rank]
 		n.next &= n.next - 1
-		a, b, c := int(t.Twist[n.a*18+m]), int(t.Flip[n.b*18+m]), int(t.Slice[n.c*18+m])
+		a, b, c := int(t.Twist[int(n.a)*18+m]), int(t.Flip[int(n.b)*18+m]), int(t.Slice[int(n.c)*18+m])
 		h := t.phase1Prune(a, b, c, s.depth-s.level-1)
 		if useLargePhase1 {
 			h = t.twoPhaseBound(a, b, c)
@@ -165,7 +167,7 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 		}
 		s.path[s.level] = m
 		s.level++
-		s.one[s.level] = phaseNode{a: a, b: b, c: c, next: phase1SearchCandidates[m]}
+		s.one[s.level] = phaseNode{a: uint16(a), b: uint16(b), c: uint16(c), next: uint32(phase1SearchCandidates[m])}
 	}
 	return nil, false
 }
@@ -532,9 +534,9 @@ func (s *twoPhase) preSuffix() []int {
 }
 
 func (s *twoPhase) startPhaseTwo(t *coordinateTables, state cubie, prev, bound int) {
-	s.two[0] = phaseNode{a: permutationRank(state.cp[:]), b: permutationRank(state.ep[:8]), c: permutationRank(state.ep[8:]), next: phase2SearchCandidates[prev]}
+	s.two[0] = phaseNode{a: uint16(permutationRank(state.cp[:])), b: uint16(permutationRank(state.ep[:8])), c: uint16(permutationRank(state.ep[8:])), next: uint32(phase2SearchCandidates[prev])}
 	s.depth2 = s.phaseTwoDepth(bound)
-	if max(t.phase2Bound(s.two[0].a, s.two[0].b, s.two[0].c), t.phase2InverseBound(s.two[0].a, s.two[0].b, s.two[0].c)) > s.depth2 {
+	if max(t.phase2Bound(int(s.two[0].a), int(s.two[0].b), int(s.two[0].c)), t.phase2InverseBound(int(s.two[0].a), int(s.two[0].b), int(s.two[0].c))) > s.depth2 {
 		s.active2 = false
 		return
 	}

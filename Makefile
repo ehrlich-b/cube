@@ -1,4 +1,4 @@
-.PHONY: test-reduction-playback build clean test run install dev fmt vet lint e2e-test test-all build-tools test-first-layer test-beginner test-kociemba test-cfop test-nxn import-algorithms web web-pages test-pages test-web test-web-smoke test-docs bench-kociemba test-phase1-tables test-optimal bench-optimal export-reference-fixtures test-kociemba-cold generate-tables
+.PHONY: test-reduction-playback build clean test run install dev fmt vet lint e2e-test test-all build-tools test-first-layer test-beginner test-kociemba test-cfop test-nxn import-algorithms web web-pages test-pages test-web test-web-smoke test-docs bench-kociemba test-phase1-tables test-optimal bench-optimal export-reference-fixtures test-kociemba-cold generate-tables bench-compact-tail
 
 # Build the binary
 build:
@@ -158,3 +158,7 @@ test-nxn: build
 # Real Go/Wasm solutions plus independent 3D boundary and parity verification.
 test-reduction-playback: test-web
 	python3 test/reduction_playback_oracle.py
+
+# Per-state JSON on the same 1,000 uniform fixtures, for interleaved comparisons.
+bench-compact-tail:
+	CUBE_TAIL=1 go test -p 2 ./internal/cube -run '^TestCompactTailDistribution$$' -v -count=1 -timeout=20m
