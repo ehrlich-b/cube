@@ -319,6 +319,29 @@ headroom for busy machines; isolated maxima do not gate this mean budget.
 The former per-piece
 reduction averaged 371.87, 532.82, 1058.29 and 1378.36 moves on sizes 4–7.
 
+A same-run Linux comparison (2026-10-17, `GOMAXPROCS=2`, `nice -n 10`)
+uses the unchanged independent fixtures and an untouched
+`codex/cube-full-20261007` reference at `bb0bcbca`. Every solution runs in a
+fresh CLI with populated coordinate caches; executable order alternates.
+All 1,000 fixtures per executable physically replay, with isolated and combined
+OLL/PLL parity additionally replayed in all 24 grips. The 2×2/6×6/7×7 move and
+latency contracts remain in force. Each slice, wide turn, half turn and grip
+rotation counts once; the percentages below are reductions in printed turns.
+
+| Size | Combined moves, reference → current | Uniform moves, reference → current | Fresh CLI, reference → current |
+|---|---:|---:|---:|
+| 4×4 | 92.72 → 79.44 (14.33%) | 92.16 → 78.95 (14.33%) | 121.42 → 122.74 ms |
+| 5×5 | 192.65 → 171.96 (10.74%) | 193.19 → 170.71 (11.64%) | 112.15 → 115.13 ms |
+
+The preceding table retains the earlier Mac measurements. The paired gate
+requires at least 10% improvement for both move means on both sizes and allows
+at most 10% fresh-CLI mean latency regression. Run
+`make test-paired-reduction BASELINE_BINARY=../baseline/dist/cube` after building
+the reference separately. Its receipt preserves every source state, full
+solution, process duration, executable hash and fixture hash. For a terminal
+playback, run `python3 test/reduction_demo.py --size 5 --interactive`; see the
+[solving guide](examples/solving.md) for reference comparison and controls.
+
 Profiling 100 cold 2×2 loads found 89% of sampled CPU in coordinate decoding,
 including 68% in gzip inflation and 17% in gob decoding. The native 2×2 now
 persists an optional 5.54 MB cache using stored gzip blocks, bound to the exact

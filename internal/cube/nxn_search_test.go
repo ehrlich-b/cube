@@ -117,7 +117,15 @@ func TestNxNWingScoresMatchFullPermutation(t *testing.T) {
 							paired++
 						}
 					}
-					if a.fixedScore(nxnPackWings(state)) != fixed || a.pairedScore(state, mates) != paired {
+					var inverse, pairPositions [24]uint8
+					for pos, id := range state {
+						inverse[id] = uint8(pos)
+					}
+					for pos, id := range state {
+						pairPositions[pos] = inverse[o.mate[id]]
+					}
+					if a.fixedScore(nxnPackWings(state)) != fixed || a.pairedScore(state, mates) != paired ||
+						nxnWingByteMatches(nxnPackWings(pairPositions), a.pairWant) != paired {
 						t.Fatalf("%dx%d layer %d action %d: compact wing score differs", n, n, o.layer, i)
 					}
 				}
@@ -237,6 +245,14 @@ func TestNxNCenterBeamMatchesReference(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("%dx%d stage %d: beam changed generator ties\ngot %s\nwant %s", n, n, stage, FormatMoves(got), FormatMoves(want))
 			}
+			if n == 5 && stage == 1 {
+				var buffers centerSearchBuffers
+				got = nxnSearchCentersWeighted(c, tables, dbs, faces, allowed, &buffers, true)
+				want = referenceCenterSearchScored(c, tables, dbs, faces, allowed, true)
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("placement-weighted beam differs from exhaustive expansion: got %s, want %s", FormatMoves(got), FormatMoves(want))
+				}
+			}
 		}
 	}
 }
@@ -244,6 +260,10 @@ func TestNxNCenterBeamMatchesReference(t *testing.T) {
 // The original exhaustive beam expansion: Go maps, unpruned candidates, and
 // stable comparison sorting. Keep this independent of optimized selection.
 func referenceCenterSearch(c *Cube, t *reductionTables, dbs []*centerPatterns, faces []Face, allowed []int) []Move {
+	return referenceCenterSearchScored(c, t, dbs, faces, allowed, false)
+}
+
+func referenceCenterSearchScored(c *Cube, t *reductionTables, dbs []*centerPatterns, faces []Face, allowed []int, preferPlacements bool) []Move {
 	var start [8]uint16
 	var dists [][]uint8
 	home := NewCube(c.Size)
@@ -266,12 +286,28 @@ func referenceCenterSearch(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 			db := dbs[i/len(faces)]
 			wrong += 4 - bits.OnesCount32(db.masks[key[i]]&db.goal[faces[i%len(faces)]])
 		}
+		if preferPlacements {
+			return wrong*16 + h
+		}
 		return h*16 + wrong
+	}
+	completionScore := func(key [8]uint16) int {
+		wrong, distance := 0, 0
+		for i, dist := range dists {
+			distance += int(dist[key[i]])
+			db := dbs[i/len(faces)]
+			wrong += 4 - bits.OnesCount32(db.masks[key[i]]&db.goal[faces[i%len(faces)]])
+		}
+		return wrong*16 + distance
 	}
 	nodes := []centerSearchNode{{key: start, parent: -1, move: -1, score: uint16(score(start))}}
 	beam, best := []int{0}, 0
 	seen := map[[8]uint16]bool{start: true}
+	bestObjective := completionScore(start)
 	for depth := 0; depth < 36 && nodes[best].score != 0; depth++ {
+		if c.Size == 5 && (depth+1)*4 >= bestObjective {
+			break
+		}
 		var candidates []centerSearchNode
 		levelSeen := map[[8]uint16]bool{}
 		for _, parent := range beam {
@@ -305,7 +341,12 @@ func referenceCenterSearch(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 			id := len(nodes)
 			nodes = append(nodes, next)
 			beam = append(beam, id)
-			if next.score < nodes[best].score {
+			if c.Size == 5 {
+				objective := completionScore(next.key) + (depth+1)*4
+				if objective < bestObjective {
+					best, bestObjective = id, objective
+				}
+			} else if next.score < nodes[best].score {
 				best = id
 			}
 		}

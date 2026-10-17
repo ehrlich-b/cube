@@ -76,6 +76,17 @@ and a half-width PLL algorithm make that reduced edge state legal; later
 orbits match it. Odd cubes pair their wings to the central edges. Adjacent
 turns on one physical axis are canceled and packed into wide blocks.
 
+On 4×4, three center orders are compared through the end of edge pairing:
+U/D then L/R, U/D then F/B, and the original single-face-first order. The
+shortest complete reduction proceeds to the common 3×3 finish. Packed wing
+pair scores keep that comparison inexpensive. On 5×5, two side-center orders
+share a joint U/D prefix. That first search prioritizes correctly placed
+centers and charges for path length before the constructive finish. Side
+searches retain distance ranking and select their partial path by estimated
+completion cost. Center cycles on both sizes reuse the existing setup
+trees in all 24 spatial frames; face renaming emits actual turns without adding
+grip rotations. Each selected cycle has an exhaustively replayed witness.
+
 The full sequence is verified on the original cube. Solutions are not promised
 to be optimal. `--time-limit` and `--target-length` control the final 3×3 search;
 the reduction happens first.
@@ -108,6 +119,24 @@ The two even-cube parity cases also solve completely:
 ./dist/cube solve "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2" --dimension 4 --headless
 ./dist/cube solve "2R2 U2 2R2 Uw2 2R2 Uw2" --dimension 4 --headless
 ```
+
+For a terminal playback of uniform fixture 24, build the CLI and run
+`python3 test/reduction_demo.py --size 5 --interactive`. Enter advances a turn,
+`p` steps back, and a turn number jumps directly to that state. Add
+`--baseline ../baseline/dist/cube` to print and independently replay the old
+sequence alongside the candidate. Without `--interactive`, it prints five cube
+nets suitable for a terminal capture. Use size 4 for the smaller cube.
+
+Build the untouched reference separately, then compare both executables with
+`make test-paired-reduction BASELINE_BINARY=../baseline/dist/cube`. The paired
+gate uses the unchanged oracle's 100 uniform states and 100 scrambles for each
+of sizes 2/4/5/6/7. It alternates executable order, warms table caches before
+measurement, and creates a fresh CLI process for every solve. Its JSON receipt
+records every input, solution and duration; 4×4 and 5×5 must each improve both
+move means by at least 10%, with at most 10% fresh-process latency regression.
+It also replays isolated and combined parity in every one of the 24 grips and
+retains the ordinary 2×2/6×6/7×7 gates. The receipt defaults to
+`.scratch/reduction-paired.json`; `--output` selects a different path.
 
 Use `--dimension N --start "YB|..."` for an observed NxN state. The CFEN must
 contain exactly N² concrete stickers per face; wildcards are search patterns.

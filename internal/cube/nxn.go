@@ -99,12 +99,18 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		part, err := nxnCenterBlocks(work, t)
-		if err != nil {
-			return nil, err
+		var part []Move
+		var paired *Cube
+		if c.Size == 4 || c.Size == 5 {
+			part, paired, err = nxnReduceOrdered(work, t)
+		} else {
+			part, err = nxnCenterBlocks(work, t)
+			if err == nil {
+				var edges []Move
+				edges, paired, err = nxnPairWings(work, t)
+				part = append(part, edges...)
+			}
 		}
-		moves = append(moves, part...)
-		part, paired, err := nxnPairWings(work, t)
 		if err != nil {
 			return nil, err
 		}

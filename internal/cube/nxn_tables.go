@@ -10,6 +10,7 @@ import (
 // of 24, with one sticker per physical piece in each orbit. Keeping an ordered
 // color pair distinguishes the two wings of an edge without invented flips.
 type reductionOrbit struct {
+	frames      *centerCycleFrames
 	positions   []int
 	partners    []int // wings only, indexed like positions
 	mate        [24]uint8
@@ -50,6 +51,11 @@ func nxnTables(n int) (*reductionTables, error) {
 	}
 	t, err := loadReductionTables(n)
 	if err == nil {
+		if n == 4 || n == 5 {
+			for _, o := range t.centers {
+				o.frames = nxnCenterCycleFrames(n, o)
+			}
+		}
 		reductionCache.tables[n] = t
 	}
 	return t, err
@@ -326,6 +332,9 @@ func (o *reductionOrbit) cycleMoves(t *reductionTables, a, b, c int) []Move {
 
 func (o *reductionOrbit) cycleCost(t *reductionTables, a, b, c int) int {
 	key := tripleKey(a, b, c)
+	if o.frames != nil {
+		return int(o.frames.cost[key])
+	}
 	if o.costs != nil {
 		return int(o.costs[key])
 	}
@@ -339,6 +348,21 @@ func (o *reductionOrbit) cycleCost(t *reductionTables, a, b, c int) int {
 }
 
 func (o *reductionOrbit) cycleInto(t *reductionTables, a, b, c int, result []Move) []Move {
+	if o.frames != nil {
+		key := tripleKey(a, b, c)
+		source := int(o.frames.key[key])
+		start := len(result)
+		result = o.cycleUnframedInto(t, source/576, source/24%24, source%24, result)
+		frame := o.frames.faces[o.frames.frame[key]]
+		for i := start; i < len(result); i++ {
+			result[i] = nxnMoveInFrame(result[i], frame)
+		}
+		return result
+	}
+	return o.cycleUnframedInto(t, a, b, c, result)
+}
+
+func (o *reductionOrbit) cycleUnframedInto(t *reductionTables, a, b, c int, result []Move) []Move {
 	var reversedBuffer [24]Move
 	reversed := reversedBuffer[:0]
 	key := tripleKey(a, b, c)

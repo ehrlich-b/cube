@@ -203,6 +203,11 @@ func (s *centerKeySet) add(key [2]uint64, hash uint64) bool {
 }
 
 func nxnCenterBlocks(c *Cube, t *reductionTables) ([]Move, error) {
+	var buffers centerSearchBuffers
+	return nxnCenterBlocksOrdered(c, t, nil, &buffers, false)
+}
+
+func nxnCenterBlocksOrdered(c *Cube, t *reductionTables, stages [][]Face, buffers *centerSearchBuffers, lockedUD bool) ([]Move, error) {
 	if c.Size >= 6 {
 		return nxnBulkCenters(c, t)
 	}
@@ -222,10 +227,15 @@ func nxnCenterBlocks(c *Cube, t *reductionTables) ([]Move, error) {
 	patterns := t.patterns
 
 	locked := map[Face]bool{}
-	var buffers centerSearchBuffers
-	for _, faces := range [][]Face{{Up}, {Up, Down}, {Left}, {Left, Right}, {Left, Right, Front, Back}} {
+	if lockedUD {
+		locked[Up], locked[Down] = true, true
+	}
+	if stages == nil {
+		stages = [][]Face{{Up}, {Up, Down}, {Left}, {Left, Right}, {Left, Right, Front, Back}}
+	}
+	for _, faces := range stages {
 		allowed := nxnAllowedCenterMoves(t, locked[Down])
-		part := nxnSearchCentersUsing(c, t, patterns, faces, allowed, &buffers)
+		part := nxnSearchCentersWeighted(c, t, patterns, faces, allowed, buffers, c.Size == 5 && len(faces) == 2 && faces[0] == Up)
 		if err := nxnApplyMoves(c, part); err != nil {
 			return nil, err
 		}
@@ -266,6 +276,15 @@ func nxnSearchCenters(c *Cube, t *reductionTables, dbs []*centerPatterns, faces 
 }
 
 func nxnSearchCentersUsing(c *Cube, t *reductionTables, dbs []*centerPatterns, faces []Face, allowed []int, buffers *centerSearchBuffers) []Move {
+	return nxnSearchCentersWeighted(c, t, dbs, faces, allowed, buffers, false)
+}
+
+// The 5x5 stages couple both movable center orbits. Prefer correct placements
+// when the bounded beam needs a constructive finish: each remaining misplaced
+// center costs part of a cycle, even if its single-color pattern is nearby.
+// Charge path turns too: sixteen score units per misplaced center and four per
+// turn estimate four turns per remaining center, including cycle setups.
+func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns, faces []Face, allowed []int, buffers *centerSearchBuffers, preferPlacements bool) []Move {
 	var start [8]uint16
 	dists := make([][]uint8, len(faces)*len(dbs))
 	for orbit, o := range t.centers {
@@ -287,7 +306,11 @@ func nxnSearchCentersUsing(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 		scores[i] = make([]uint16, nxnCenterCoordinates)
 		for key, d := range dist {
 			wrong := 4 - bits.OnesCount32(db.masks[key]&db.goal[faces[i%len(faces)]])
-			scores[i][key] = uint16(d)*16 + uint16(wrong)
+			if preferPlacements {
+				scores[i][key] = uint16(wrong)*16 + uint16(d)
+			} else {
+				scores[i][key] = uint16(d)*16 + uint16(wrong)
+			}
 		}
 	}
 	score := func(key [8]uint16) uint16 {
@@ -296,6 +319,18 @@ func nxnSearchCentersUsing(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 			h += scores[i][key[i]]
 		}
 		return h
+	}
+	finishAware := c.Size == 5
+	completionScore := func(key [8]uint16) int {
+		if preferPlacements {
+			return int(score(key))
+		}
+		cost := 0
+		for i := range dists {
+			v := scores[i][key[i]]
+			cost += int(v&15)*16 + int(v>>4)
+		}
+		return cost
 	}
 	const width = 512
 	startScore := score(start)
@@ -308,7 +343,7 @@ func nxnSearchCentersUsing(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 	for _, move := range allowed {
 		allowedTurns[move] = true
 	}
-	canBound := true
+	canBound := !preferPlacements
 	for g, move := range allowed {
 		if move%3 != 1 && !allowedTurns[move/3*3+2-move%3] {
 			canBound = false
@@ -328,7 +363,11 @@ func nxnSearchCentersUsing(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected, buffers.offsets
 	clear(offsets)
 	minWritten, maxWritten := uint16(len(offsets)-1), uint16(0)
+	bestObjective := completionScore(start)
 	for depth := 0; depth < 36 && nodes[best].score != 0; depth++ {
+		if finishAware && (depth+1)*4 >= bestObjective {
+			break
+		}
 		candidates := candidateBuffer[:0]
 		clear(levelSeen.tags)
 		if minWritten <= maxWritten {
@@ -401,8 +440,10 @@ func nxnSearchCentersUsing(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 				// A zero score has one coordinate key. Its first generated
 				// path is also the first goal selected by stable beam ordering.
 				if next.score == 0 {
-					best = len(nodes)
-					nodes = append(nodes, next)
+					if !finishAware || (depth+1)*4 <= bestObjective {
+						best = len(nodes)
+						nodes = append(nodes, next)
+					}
 					goto centerResult
 				}
 				// A coordinate's score is independent of its path. Once a
@@ -444,7 +485,12 @@ func nxnSearchCentersUsing(c *Cube, t *reductionTables, dbs []*centerPatterns, f
 			id := len(nodes)
 			nodes = append(nodes, next)
 			beam = append(beam, id)
-			if next.score < nodes[best].score {
+			if finishAware {
+				objective := completionScore(next.key) + (depth+1)*4
+				if objective < bestObjective {
+					best, bestObjective = id, objective
+				}
+			} else if next.score < nodes[best].score {
 				best = id
 			}
 		}
@@ -570,4 +616,48 @@ func nxnColorCycles(c *Cube, t *reductionTables, o *reductionOrbit, faces []Face
 		}
 		moves = append(moves, best...)
 	}
+}
+
+// Compare local center orders before the common 3x3 finish. Center
+// insertion changes the wings, so the shortest center stage alone can leave
+// more pairing work. Score complete reductions in the printed turn metric.
+func nxnReduceOrdered(c *Cube, t *reductionTables) ([]Move, *Cube, error) {
+	var buffers centerSearchBuffers
+	common := c.clone()
+	prefix, err := nxnCenterBlocksOrdered(common, t, [][]Face{{Up, Down}}, &buffers, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	orders := [][][]Face{
+		{{Left, Right}, {Left, Right, Front, Back}},
+		{{Front, Back}, {Front, Back, Left, Right}},
+		{{Up}, {Up, Down}, {Left}, {Left, Right}, {Left, Right, Front, Back}},
+	}
+	if c.Size == 5 {
+		orders = orders[:2]
+	}
+	var best []Move
+	var bestCube, bestReduced *Cube
+	for i, order := range orders {
+		work := common.clone()
+		centers := append([]Move(nil), prefix...)
+		if i == 2 {
+			work, centers = c.clone(), nil
+		}
+		part, err := nxnCenterBlocksOrdered(work, t, order, &buffers, i != 2)
+		if err != nil {
+			return nil, nil, err
+		}
+		centers = append(centers, part...)
+		edges, reduced, err := nxnPairWings(work, t)
+		if err != nil {
+			return nil, nil, err
+		}
+		moves := nxnOptimizeMoves(append(centers, edges...), c.Size)
+		if bestCube == nil || len(moves) < len(best) {
+			best, bestCube, bestReduced = moves, work, reduced
+		}
+	}
+	*c = *bestCube
+	return best, bestReduced, nil
 }
