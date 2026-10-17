@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -214,8 +213,8 @@ func TestReview5EveryHelpExampleRuns(t *testing.T) {
 				// quoting and comments; cube is a local child-process test helper.
 				ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 				defer cancel()
-				script := "cube() { taskpolicy -b nice -n 15 \"$CUBE_HELP_TEST_BIN\" -test.run=^TestCLIReviewHelper$ -- \"$@\"; }\n" + line
-				child := exec.CommandContext(ctx, "taskpolicy", "-b", "nice", "-n", "15", "bash", "-eu", "-c", script)
+				script := "cube() { \"$CUBE_HELP_TEST_BIN\" -test.run=^TestCLIReviewHelper$ -- \"$@\"; }\n" + line
+				child := lowPriorityCLICommand(ctx, "bash", "-eu", "-c", script)
 				child.Env = append(os.Environ(), "CUBE_REVIEW_HELPER=1", "CUBE_HELP_TEST_BIN="+os.Args[0])
 				child.Stdin = strings.NewReader(strings.Repeat("\n", 100) + "quit\n")
 				output, err := child.CombinedOutput()

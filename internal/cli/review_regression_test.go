@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -30,9 +32,18 @@ func TestCLIReviewHelper(t *testing.T) {
 	os.Exit(2)
 }
 
+// Retain background scheduling without requiring a macOS utility on Linux.
+func lowPriorityCLICommand(ctx context.Context, args ...string) *exec.Cmd {
+	program, prefix := "nice", []string{"-n", "10"}
+	if runtime.GOOS == "darwin" {
+		program, prefix = "taskpolicy", []string{"-b", "nice", "-n", "10"}
+	}
+	return exec.CommandContext(ctx, program, append(prefix, args...)...)
+}
+
 func reviewCLI(t *testing.T, args ...string) (string, error) {
 	t.Helper()
-	command := exec.Command("taskpolicy", append([]string{"-b", "nice", "-n", "15", os.Args[0], "-test.run=^TestCLIReviewHelper$", "--"}, args...)...)
+	command := lowPriorityCLICommand(context.Background(), append([]string{os.Args[0], "-test.run=^TestCLIReviewHelper$", "--"}, args...)...)
 	command.Env = append(os.Environ(), "CUBE_REVIEW_HELPER=1")
 	output, err := command.CombinedOutput()
 	return string(output), err
