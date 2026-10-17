@@ -88,6 +88,33 @@ async function savedStateRegressions(page, baseURL, solved) {
       await page.locator("#redo").click();
       assert.equal(await page.locator("#cfen").inputValue(), mixed, "both turns remain redoable");
     }],
+    ["rejected checkpoint links preserve playback and undo history", async () => {
+      await page.goto(`${baseURL}?checkpoint-rejection`);
+      await idle(page);
+      await page.locator("#speed").selectOption("70", { force: true });
+      await runAlgorithm(page, "F U");
+      const mixed = await page.locator("#cfen").inputValue();
+      const saved = page.url();
+      const params = new URLSearchParams({ alg: "R", index: "1", stages: JSON.stringify([
+        { name: "Invalid checkpoint", turns: 1, cases: [], moves: ["R"], after: { cfen: solved } }
+      ]) });
+      await page.evaluate(hash => { location.hash = hash; }, params.toString());
+      await page.waitForFunction(() => document.getElementById("notice").classList.contains("error"));
+      assert.match(await page.locator("#notice").textContent(), /Stage did not reach its verified checkpoint/);
+      assert.equal(await page.locator("#cfen").inputValue(), mixed);
+      assert.equal(await page.locator("#playback").isVisible(), true);
+      assert.equal(await page.locator("#progress").textContent(), "2 / 2");
+      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), ["F", "U"]);
+      await page.locator("#undo").click();
+      const afterF = await page.evaluate(() => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", moves: "F" }))).data.state.cfen);
+      assert.equal(await page.locator("#cfen").inputValue(), afterF);
+      await page.locator("#undo").click();
+      assert.equal(await page.locator("#cfen").inputValue(), solved);
+      await page.locator("#redo").click();
+      await page.locator("#redo").click();
+      assert.equal(await page.locator("#cfen").inputValue(), mixed);
+      assert.equal(page.url(), saved, "history retains the original saved playback");
+    }],
     ["edited algorithm drafts survive share/reload beside prepared playback", async () => {
       await page.goto(`${baseURL}?draft`);
       await idle(page);
@@ -650,6 +677,10 @@ async function reductionRegressions(page, baseURL) {
       assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen, `${fixture.name} ${stage.name} click`);
       assert.equal(await page.locator("#scrubber").inputValue(), String(stage.end));
       assert.match(await page.locator("#checkpoint-state").textContent(), /Centers solved/);
+      assert.ok((await page.locator("#checkpoint-state").textContent()).startsWith(`${stage.name} · checkpoint`), "clicked checkpoint keeps its name at shared boundaries");
+      assert.equal(await button.getAttribute("aria-current"), "step");
+      assert.equal(await page.locator('#checkpoints button[aria-current="step"]').count(), 1);
+
       if (stage.end > 0) {
         await page.locator("#back-step").click();
         const previous = await page.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.cfen,
@@ -671,6 +702,33 @@ async function reductionRegressions(page, baseURL) {
       assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen, "scrub restores receipt state");
     }
     assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true");
+    if (fixture.name === "normal-5") {
+      await page.locator("#scrubber").fill("21");
+      const before = await page.locator("#cfen").inputValue();
+      const previous = await page.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.cfen,
+        { cfen: start, moves: moves.slice(0, 20).join(" ") });
+      const rejected = new URLSearchParams(new URL(page.url()).hash.slice(1));
+      const badStages = structuredClone(stages);
+      badStages[0].after.cfen = start;
+      rejected.set("stages", JSON.stringify(badStages));
+      await page.evaluate(hash => { location.hash = hash; }, rejected.toString());
+      await page.waitForFunction(() => document.getElementById("notice").classList.contains("error"));
+      assert.match(await page.locator("#notice").textContent(), /Stage did not reach its verified checkpoint/);
+      assert.equal(await page.locator("#cfen").inputValue(), before, "rejected receipt preserves the current 5x5 frame");
+      assert.equal(await page.locator("#progress").textContent(), `21 / ${moves.length}`);
+      assert.equal(await page.locator("#playback").isVisible(), true);
+      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves);
+      await page.locator("#undo").click();
+      assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true", "rejected receipt keeps the existing undo stack");
+      await page.locator("#redo").click();
+      assert.equal(await page.locator("#cfen").inputValue(), before);
+      await page.locator("#back-step").click();
+      assert.equal(await page.locator("#cfen").inputValue(), previous);
+      await page.locator("#undo").click();
+      assert.equal(await page.locator("#cfen").inputValue(), before);
+      await page.locator("#redo").click();
+      assert.equal(await page.locator("#cfen").inputValue(), previous);
+    }
     const pairing = stages.find(stage => stage.name === "Edge pairing");
     await page.locator("#scrubber").fill(String(pairing.end));
     const saved = page.url();
@@ -680,6 +738,7 @@ async function reductionRegressions(page, baseURL) {
     assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves, "reload preserves moves");
     assert.equal(await page.locator("#checkpoints button").count(), 5);
     assert.equal(page.url(), saved, "reload preserves receipt link");
+    await page.locator('#checkpoints button[data-stage="Edge pairing"]').click();
     if (["normal-4", "combined-4", "normal-5"].includes(fixture.name)) {
       for (const [width, height] of [[1280, 900], [390, 844]]) {
         await page.setViewportSize({ width, height });

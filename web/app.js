@@ -173,12 +173,15 @@ function refreshPlayback() {
     if (index === sequence.index) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   }
-  let end = 0, currentStage;
+  let end = 0, currentStage, selectedStage;
   for (const [index, stage] of sequence.stages.entries()) {
     end += stage.moves.length;
-    const atBoundary = end === sequence.index;
-    $("checkpoints").children[index].setAttribute("aria-current", atBoundary ? "step" : "false");
-    if (!currentStage || sequence.index >= end) currentStage = { stage, end };
+    if (index === sequence.selectedStage && end === sequence.index) selectedStage = { stage, end, index };
+    if (!currentStage || sequence.index >= end) currentStage = { stage, end, index };
+  }
+  currentStage = selectedStage || currentStage;
+  for (const [index, button] of [...$("checkpoints").children].entries()) {
+    button.setAttribute("aria-current", currentStage?.index === index && currentStage.end === sequence.index ? "step" : "false");
   }
   if (currentStage) {
     const { stage, end } = currentStage;
@@ -193,20 +196,34 @@ function refreshPlayback() {
   updateControls();
 }
 
+async function sequenceFrames(moves, stages, expected, preparedFrames, start = state) {
+  const frames = preparedFrames || [start];
+  if (!preparedFrames) for (const [index, move] of moves.entries()) {
+    frames.push(engine({ op: "twist", cfen: frames.at(-1).cfen, moves: move }).state);
+    if (index % 32 === 31) await new Promise(requestAnimationFrame);
+  }
+  if (expected && frames.at(-1).cfen !== expected) throw new Error("Sequence did not reach its verified checkpoint.");
+  if (stages.length) {
+    if (stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" ")) throw new Error("Stage moves differ from the verified solution.");
+    let end = 0;
+    for (const stage of stages) {
+      end += stage.moves.length;
+      if (stage.after?.cfen && stage.after.cfen !== frames[end].cfen) throw new Error("Stage did not reach its verified checkpoint.");
+    }
+  }
+  return frames;
+}
+
 async function prepareSequence(moves, kind, title, expected, stages = [], preparedFrames) {
   const wasBusy = busy;
   busy = true;
   updateControls();
   try {
-    const frames = preparedFrames || [state];
-    if (!preparedFrames) for (const [index, move] of moves.entries()) {
-      frames.push(engine({ op: "twist", cfen: frames.at(-1).cfen, moves: move }).state);
-      if (index % 32 === 31) await new Promise(requestAnimationFrame);
-    }
-    if (expected && frames.at(-1).cfen !== expected) throw new Error("Sequence did not reach its verified checkpoint.");
+    // Validate the complete candidate before replacing playback or history.
+    const frames = await sequenceFrames(moves, stages, expected, preparedFrames);
     historyPositions = history.map(() => -1);
     historyPositions[historyIndex] = 0;
-    sequence = { moves, frames, index: 0, historyStart: historyIndex, kind, title, stages, buttons: [], highlighted: -1 };
+    sequence = { moves, frames, index: 0, historyStart: historyIndex, kind, title, stages, selectedStage: null, buttons: [], highlighted: -1 };
     $("sequence-kind").textContent = kind;
     $("sequence-title").textContent = title;
     $("sequence-count").textContent = `${moves.length} moves`;
@@ -225,18 +242,16 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
       parent.append(button);
     };
     if (stages.length) {
-      if (stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" ")) throw new Error("Stage moves differ from the verified solution.");
       let index = 0;
-      for (const stage of stages) {
+      for (const [stageIndex, stage] of stages.entries()) {
         const start = index, end = start + stage.moves.length;
-        if (stage.after?.cfen && stage.after.cfen !== frames[end].cfen) throw new Error("Stage did not reach its verified checkpoint.");
         const checkpoint = document.createElement("button");
         checkpoint.type = "button";
         checkpoint.textContent = `${stage.name}${start === end ? " · skip" : ""}`;
         checkpoint.dataset.index = end;
         checkpoint.dataset.stage = stage.name;
         checkpoint.title = `Jump to ${stage.name} complete · move ${end}`;
-        checkpoint.addEventListener("click", () => jump(end));
+        checkpoint.addEventListener("click", () => jump(end, stageIndex));
         $("checkpoints").append(checkpoint);
         const group = document.createElement("section");
         group.className = "sequence-stage";
@@ -264,13 +279,14 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
   } finally { busy = wasBusy; updateControls(); }
 }
 
-function jump(index) {
+function jump(index, selectedStage = null) {
   if (!sequence || busy || job) return;
   running = false;
   index = Math.max(0, Math.min(sequence.moves.length, index));
   // A scrub is one undoable state change, rather than invented physical turns.
   record(sequence.frames[index]);
   sequence.index = index;
+  sequence.selectedStage = selectedStage;
   showState(sequence.frames[index]);
   refreshPlayback();
   finishSequence();
@@ -513,8 +529,12 @@ async function restoreHash(text) {
   if (!Array.isArray(stages) || stages.some(stage => !stage || typeof stage.name !== "string" || !Number.isInteger(stage.turns) || !Array.isArray(stage.cases) || stage.cases.some(name => typeof name !== "string") || !Array.isArray(stage.moves) || stage.moves.some(move => typeof move !== "string")) || (stages.length && stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" "))) {
     throw new Error("Invalid playback stages in this link.");
   }
+  const wasBusy = busy;
   restoring = true;
+  busy = true;
+  updateControls();
   try {
+    const frames = await sequenceFrames(moves, stages, null, null, next);
     // Rebuild teaching text from the sequence's starting cube, including links
     // saved before lessons carried their instructions through a reload.
     let lesson;
@@ -529,7 +549,7 @@ async function restoreHash(text) {
     $("algorithm").value = params.get("draft") ?? alg;
     if (lesson) { showLesson(lesson); setMode("lesson"); }
     if (moves.length || params.has("index")) {
-      await prepareSequence(moves, kind, title, null, stages);
+      await prepareSequence(moves, kind, title, null, stages, frames);
       history = sequence.frames.slice(0, index + 1);
       historyPositions = history.map((_, position) => position);
       historyIndex = index;
@@ -537,7 +557,7 @@ async function restoreHash(text) {
       showState(current);
       refreshPlayback();
     }
-  } finally { restoring = false; }
+  } finally { restoring = false; busy = wasBusy; updateControls(); }
   updateControls();
   notice(moves.length ? "Saved cube loaded. Press Play to continue its sequence." : "Saved cube loaded.");
 }
