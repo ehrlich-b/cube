@@ -64,6 +64,8 @@
         <div class="playback-heading"><div><p id="sequence-kind" class="eyebrow">SOLUTION</p><h2 id="sequence-title">Your path to solved</h2></div><span id="sequence-count" class="small-pill"></span></div>
         <div class="transport"><button id="back-step" class="secondary" aria-label="Step backward">←</button><button id="play" class="primary">Play</button><button id="step" class="secondary">Step →</button><label class="speed-label" for="speed">Speed <select id="speed"><option value="460">Slow</option><option value="220" selected>Normal</option><option value="70">Fast</option></select></label><output id="progress">0 / 0</output></div>
         <label class="sr-only" for="scrubber">Sequence position</label><input id="scrubber" type="range" min="0" max="0" value="0">
+        <nav id="checkpoints" class="checkpoints" aria-label="Solve checkpoints" hidden></nav>
+        <output id="checkpoint-state" class="checkpoint-state" aria-live="polite" hidden></output>
         <div id="sequence-moves" class="sequence-moves" aria-label="Moves; click to jump to a position"></div>
       </section>
       <section class="state-card"><div><p class="eyebrow">TAKE YOUR CUBE WITH YOU</p><h2>Save or restore a state.</h2><p class="muted">CFEN records every sticker, including rotated grips.</p></div><div class="state-input"><label class="sr-only" for="cfen">Cube state in CFEN</label><input id="cfen" spellcheck="false" placeholder="YB|Y9/R9/B9/W9/O9/G9"><div><button id="import" class="secondary" disabled>Import</button><button id="export" class="secondary" disabled>Copy CFEN</button></div></div></section>

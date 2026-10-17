@@ -20,6 +20,7 @@ process.env.TEMP = scratch;
 const profile = await mkdtemp(path.join(scratch, "playwright-profile-"));
 
 async function cachedChromium() {
+  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
   if (process.platform !== "darwin" && existsSync(chromium.executablePath())) return chromium.executablePath();
   const cache = path.join(os.homedir(), "Library/Caches/ms-playwright");
   const versions = (await readdir(cache)).filter(name => /^chromium(_headless_shell)?-\d+$/.test(name)).sort((a, b) => Number(b.includes("headless_shell")) - Number(a.includes("headless_shell")) || Number(b.match(/\d+$/)[0]) - Number(a.match(/\d+$/)[0]));
@@ -36,7 +37,7 @@ let port = process.argv.includes("--in-memory") ? randomInt(49152, 65536) : 0;
 // Optional local-file transport can exercise the same browser assertions when
 // an execution sandbox denies loopback sockets. The default still tests Python.
 const inMemory = process.argv.includes("--in-memory");
-const server = inMemory ? null : spawn("taskpolicy", ["-b", "nice", "-n", "15", "python3", "-m", "http.server", "--bind", "127.0.0.1", String(port)], { cwd: root, env: { ...process.env, PYTHONUNBUFFERED: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+const server = inMemory ? null : spawn(process.platform === "darwin" ? "taskpolicy" : "nice", [...(process.platform === "darwin" ? ["-b", "nice"] : []), "-n", "10", "python3", "-m", "http.server", "--bind", "127.0.0.1", String(port)], { cwd: root, env: { ...process.env, PYTHONUNBUFFERED: "1" }, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "", context;
 server?.stdout.on("data", chunk => { serverLog += chunk; });
 server?.stderr.on("data", chunk => { serverLog += chunk; });
@@ -621,6 +622,78 @@ async function reducedSixRegression(page, baseURL) {
   console.log(`PASS browser: reduced 6x6 CFEN import and full solve replay (${attempts}/${attempts} fresh attempts)`);
 }
 
+async function reductionRegressions(page, baseURL) {
+  const fixtures = JSON.parse(await readFile(path.join(root, "test/reduction-fixtures.json"), "utf8"));
+  const receipts = [];
+  for (const fixture of fixtures) {
+    await page.goto(`${baseURL}?reduction=${fixture.name}`);
+    await idle(page);
+    await page.locator("#size").selectOption(String(fixture.size));
+    const start = await page.evaluate(({ size, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", size, moves }))).data.state.cfen,
+      { size: fixture.size, moves: fixture.scramble });
+    await page.locator("#cfen").fill(start);
+    await page.locator("#import").click();
+    await idle(page);
+    await page.locator("#solve").click();
+    await idle(page);
+    assert.equal(await page.locator("#notice").getAttribute("class"), "notice");
+    const params = new URLSearchParams(new URL(page.url()).hash.slice(1));
+    const stages = JSON.parse(params.get("stages"));
+    const moves = (params.get("alg") || "").split(" ").filter(Boolean);
+    assert.equal(stages.length, 5);
+    assert.deepEqual(stages.flatMap(stage => stage.moves), moves);
+    assert.equal(await page.locator("#checkpoints button").count(), 5);
+    await page.locator("#speed").selectOption("70", { force: true });
+    for (const [index, stage] of stages.entries()) {
+      const button = page.locator("#checkpoints button").nth(index);
+      await button.click();
+      assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen, `${fixture.name} ${stage.name} click`);
+      assert.equal(await page.locator("#scrubber").inputValue(), String(stage.end));
+      assert.match(await page.locator("#checkpoint-state").textContent(), /Centers solved/);
+      if (stage.end > 0) {
+        await page.locator("#back-step").click();
+        const previous = await page.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.cfen,
+          { cfen: start, moves: moves.slice(0, stage.end - 1).join(" ") });
+        assert.equal(await page.locator("#cfen").inputValue(), previous, "back-step state");
+        await page.locator("#step").click();
+        await idle(page);
+        assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen, "forward state");
+        await page.locator("#undo").click();
+        assert.equal(await page.locator("#cfen").inputValue(), previous, "undo restores previous frame");
+        assert.equal(await page.locator("#playback").isVisible(), true, "undo preserves playback");
+        await page.locator("#redo").click();
+        assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen, "redo restores checkpoint");
+      }
+      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves, "navigation preserves exact move sequence");
+      await page.locator("#scrubber").fill("0");
+      assert.equal(await page.locator("#cfen").inputValue(), start);
+      await page.locator("#scrubber").fill(String(stage.end));
+      assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen, "scrub restores receipt state");
+    }
+    assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true");
+    const pairing = stages.find(stage => stage.name === "Edge pairing");
+    await page.locator("#scrubber").fill(String(pairing.end));
+    const saved = page.url();
+    await page.reload();
+    await idle(page);
+    assert.equal(await page.locator("#cfen").inputValue(), pairing.after.cfen);
+    assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves, "reload preserves moves");
+    assert.equal(await page.locator("#checkpoints button").count(), 5);
+    assert.equal(page.url(), saved, "reload preserves receipt link");
+    if (["normal-4", "combined-4", "normal-5"].includes(fixture.name)) {
+      for (const [width, height] of [[1280, 900], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "checkpoint layout fits viewport");
+        await page.screenshot({ path: path.join(screens, `reduction-${fixture.name}-${width}.png`), fullPage: true });
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
+    receipts.push({ name: fixture.name, start, moves, stages, checkpointNavigation: true, backStepUndoRedo: true, scrub: true, reload: true });
+    console.log(`PASS browser reduction: ${fixture.name}, every checkpoint, step/back, undo/redo, scrub, reload and identical moves`);
+  }
+  await writeFile(path.join(scratch, "reduction-browser.json"), JSON.stringify(receipts, null, 2) + "\n");
+}
+
 async function nxnRegressions(page) {
   const metrics = [];
   for (const size of [2, 3, 4, 5, 6, 7]) {
@@ -899,6 +972,9 @@ try {
     console.log("PASS browser: 7x7 phone frame work budget");
   } else if (process.argv.includes("--interactions-only")) {
     await playgroundRegressions(page, `http://127.0.0.1:${port}/web/`);
+    assert.deepEqual(errors, []);
+  } else if (process.argv.includes("--reduction-only")) {
+    await reductionRegressions(page, `http://127.0.0.1:${port}/web/`);
     assert.deepEqual(errors, []);
   } else if (process.argv.includes("--reduced-six-only")) {
     await reducedSixRegression(page, `http://127.0.0.1:${port}/web/`);
@@ -1269,6 +1345,7 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS browser: 390px phone layout, native touch turn/cancellation and no browser errors");
   await page.setViewportSize({ width: 1280, height: 800 });
+  await reductionRegressions(page, `http://127.0.0.1:${port}/web/`);
   await nxnRegressions(page);
   await reducedSixRegression(page, `http://127.0.0.1:${port}/web/`);
   assert.deepEqual(errors, []);

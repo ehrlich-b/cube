@@ -478,6 +478,27 @@ The selector beside Solve defaults to Kociemba and also offers Beginner and
 CFOP. CFOP playback groups moves into Cross, F2L 1–4, OLL and PLL with case names,
 turn counts and skips; every move retains click, step and scrub playback.
 The solution heading identifies the method that ran.
+4×4 and 5×5 reduction playback exposes Centers, Edge pairing, OLL parity,
+PLL parity and Final 3x3 checkpoints. Click a checkpoint to reach its exact
+boundary, including skipped stages, or scrub and step through its moves.
+The receipt reports solved centers, paired edges and reduced 3×3 legality;
+undo/redo and shared links retain the verified playback sequence. On 5×5,
+a wing-orbit OLL correction, when needed, runs before pairing; this restores
+centers but does not yet claim that all edges are paired. No PLL correction
+is needed on an odd cube with legal fixed middle edges.
+
+Receipts come from the Go reduction engine. Search choices and parity algorithms
+are unchanged. Move packing stays within stages on 4×4/5×5 so cancellation cannot
+remove a checkpoint; this can retain a few turns formerly merged across stages.
+2×2 and 6×6/7×7 keep their existing packing. `make test-reduction-playback` runs
+five fixed Wasm fixtures and independently verifies every boundary with Python
+3D geometry. `make test-web-smoke` also checks checkpoint clicks, back/step,
+scrub, undo/redo, reload and desktop/390px layouts, alongside cold-worker animation
+and cancellation regressions. Install browser test dependencies with
+`npm --prefix web ci`; provision Playwright Chromium or set `CHROMIUM_PATH` to
+an existing Chromium executable. The browser gate uses software rendering on Linux.
+For a quick checkpoint inspection after `make web`, run
+`node web/test/explore.cjs 4 "2R2 U 2R2 F R U'"`.
 Kociemba uses the CLI's deterministic default search: it continues until a
 verified solution of at most 20 face turns is found, with grip rotations counted
 separately. The default has no engine search deadline. Explicit CLI time/target

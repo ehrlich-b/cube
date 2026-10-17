@@ -19,3 +19,5 @@
 :is(button,a,input,textarea,select,summary,[tabindex]):focus-visible{outline-color:#42663b}
 /* Async tasks can return focus to their trigger after a pointer activation. */
 button:focus{outline:3px solid #42663b;outline-offset:3px}
+
+.checkpoints{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.checkpoints button{background:#edf1e4;color:#365c3d;border:1px solid #ccd8be;border-radius:7px;padding:10px 12px;font-size:12px;min-height:40px}.checkpoints button[aria-current=step]{background:#29563c;color:white}.checkpoint-state{display:block;color:#52664c;font-size:12px;line-height:1.6;margin:8px 0 12px}

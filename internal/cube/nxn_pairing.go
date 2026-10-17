@@ -235,9 +235,16 @@ func nxnPLLParity(n int) []Move {
 	return append(moves, u)
 }
 
-func nxnPairWings(c *Cube, t *reductionTables) ([]Move, *Cube, error) {
+func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) ([]Move, *Cube, error) {
 	var moves []Move
 	var reduced *Cube
+	stageStart := 0
+	flush := func(name string) {
+		if checkpoint != nil {
+			checkpoint(name, moves[stageStart:])
+		}
+		stageStart = len(moves)
+	}
 	for orbit, o := range t.wings {
 		natural := c.Size%2 == 0 && orbit == 0
 		if reduced == nil {
@@ -261,6 +268,9 @@ func nxnPairWings(c *Cube, t *reductionTables) ([]Move, *Cube, error) {
 			if err != nil {
 				return nil, nil, err
 			}
+		}
+		if !natural {
+			flush("OLL parity")
 		}
 		var state [24]uint8
 		for i, id := range p {
@@ -353,6 +363,7 @@ func nxnPairWings(c *Cube, t *reductionTables) ([]Move, *Cube, error) {
 			moves = append(moves, best...)
 			state = bestState
 		}
+		flush("Edge pairing")
 		reduced = nxnSampleReduced(c, t.wings[0])
 		if natural {
 			cubies := readCubie(reduced)
@@ -368,6 +379,7 @@ func nxnPairWings(c *Cube, t *reductionTables) ([]Move, *Cube, error) {
 				moves = append(moves, part...)
 				reduced = nxnSampleReduced(c, o)
 			}
+			flush("OLL parity")
 			cubies = readCubie(reduced)
 			cp, ep := make([]int, 8), make([]int, 12)
 			for i, id := range cubies.cp {
@@ -388,6 +400,7 @@ func nxnPairWings(c *Cube, t *reductionTables) ([]Move, *Cube, error) {
 				reduced = nxnSampleReduced(c, o)
 			}
 		}
+		flush("PLL parity")
 		if err := Validate3x3(reduced); err != nil {
 			return nil, nil, fmt.Errorf("paired 3x3: %w", err)
 		}

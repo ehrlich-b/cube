@@ -17,6 +17,7 @@ const site = "https://ehrlich-b.github.io/cube/";
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".gz": "application/octet-stream" };
 
 async function executable() {
+  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
   if (process.platform !== "darwin" && existsSync(chromium.executablePath())) return chromium.executablePath();
   const cache = path.join(os.homedir(), "Library/Caches/ms-playwright");
   const versions = (await readdir(cache)).filter(name => /^chromium(_headless_shell)?-\d+$/.test(name)).sort((a, b) => Number(b.includes("headless_shell")) - Number(a.includes("headless_shell")) || Number(b.match(/\d+$/)[0]) - Number(a.match(/\d+$/)[0]));

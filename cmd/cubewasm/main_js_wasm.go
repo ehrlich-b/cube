@@ -200,8 +200,10 @@ func dispatch(req request) (any, error) {
 			return nil, fmt.Errorf("%s returned a solution that does not solve all six faces", method)
 		}
 		stages := make([]any, 0, len(result.Stages))
+		offset := 0
 		for _, stage := range result.Stages {
-			stages = append(stages, map[string]any{"name": stage.Name, "cases": stage.Cases, "moves": tokens(stage.Moves), "turns": cube.TurnCount(stage.Moves), "after": view(stage.After)})
+			stages = append(stages, map[string]any{"name": stage.Name, "cases": stage.Cases, "moves": tokens(stage.Moves), "turns": cube.TurnCount(stage.Moves), "after": view(stage.After), "start": offset, "end": offset + len(stage.Moves), "receipt": stage.Reduction})
+			offset += len(stage.Moves)
 		}
 		return map[string]any{"state": view(c), "moves": tokens(result.Solution), "method": method, "stages": stages, "solveMs": float64(result.Duration.Microseconds()) / 1000}, nil
 	case "learn":

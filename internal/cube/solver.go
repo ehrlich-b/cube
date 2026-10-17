@@ -10,7 +10,7 @@ type SolverResult struct {
 	Solution []Move
 	Steps    int
 	Duration time.Duration
-	Stages   []SolveStage // CFOP checkpoints, in playback order.
+	Stages   []SolveStage // Named checkpoints, in playback order.
 }
 
 // Solver interface for different solving algorithms

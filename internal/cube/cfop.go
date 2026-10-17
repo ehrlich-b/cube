@@ -9,12 +9,13 @@ import (
 	"time"
 )
 
-// SolveStage is a verified CFOP checkpoint. Empty stages represent skips.
+// SolveStage is a verified solver checkpoint. Empty stages represent skips.
 type SolveStage struct {
-	Name  string
-	Cases []string
-	Moves []Move
-	After *Cube
+	Name      string
+	Cases     []string
+	Moves     []Move
+	After     *Cube
+	Reduction *ReductionReceipt
 }
 
 // TurnCount counts face, wide and slice turns; grip rotations are separate.
@@ -385,7 +386,7 @@ func solveCFOP(c *Cube) (*SolverResult, error) {
 		names = append([]string(nil), names...)
 		work.ApplyMoves(moves)
 		result.Solution = append(result.Solution, moves...)
-		result.Stages = append(result.Stages, SolveStage{name, names, moves, work.clone()})
+		result.Stages = append(result.Stages, SolveStage{Name: name, Cases: names, Moves: moves, After: work.clone()})
 	}
 	cross, ok := FindPattern(work, cfopTarget(0), nil, 8)
 	if !ok {

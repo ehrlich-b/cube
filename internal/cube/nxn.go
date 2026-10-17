@@ -44,10 +44,17 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		if !nxnVerifySolution(c, moves) {
 			return nil, fmt.Errorf("solved grip failed full-cube verification")
 		}
-		return &SolverResult{Solution: moves, Steps: len(moves), Duration: time.Since(started)}, nil
+		return &SolverResult{Solution: moves, Steps: len(moves), Duration: time.Since(started), Stages: nxnSolvedStages(c, moves)}, nil
 	}
 	work := c.clone()
 	var moves []Move
+	var stages []SolveStage
+	var checkpoint func(string, []Move)
+	if c.Size == 4 || c.Size == 5 {
+		checkpoint = func(name string, part []Move) {
+			stages = append(stages, nxnStage(name, part, work))
+		}
+	}
 	var preloadDone <-chan struct{}
 	if c.Size%2 == 1 {
 		// Odd fixed centers define the frame even after slice/rotation moves.
@@ -104,7 +111,10 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 			return nil, err
 		}
 		moves = append(moves, part...)
-		part, paired, err := nxnPairWings(work, t)
+		if checkpoint != nil {
+			checkpoint("Centers", moves)
+		}
+		part, paired, err := nxnPairWings(work, t, checkpoint)
 		if err != nil {
 			return nil, err
 		}
@@ -121,11 +131,24 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reduced 3x3 solve: %w", err)
 	}
-	moves = nxnOptimizeMoves(append(moves, finish.Solution...), c.Size)
+	if checkpoint != nil {
+		if err := nxnApplyMoves(work, finish.Solution); err != nil {
+			return nil, err
+		}
+		checkpoint("Final 3x3", finish.Solution)
+		// Keep real checkpoints reachable: packing may commute or cancel turns
+		// within a stage, but must not fold turns across a stage boundary.
+		moves = nil
+		for _, stage := range stages {
+			moves = append(moves, stage.Moves...)
+		}
+	} else {
+		moves = nxnOptimizeMoves(append(moves, finish.Solution...), c.Size)
+	}
 	if !nxnVerifySolution(c, moves) {
 		return nil, fmt.Errorf("reduction solution failed uniform, center-matched verification")
 	}
-	return &SolverResult{Solution: moves, Steps: len(moves), Duration: time.Since(started)}, nil
+	return &SolverResult{Solution: moves, Steps: len(moves), Duration: time.Since(started), Stages: stages}, nil
 }
 
 // Verify every sticker against its canonical destination through the complete

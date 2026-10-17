@@ -55,6 +55,35 @@ function rejects(request, pattern) {
     corrupt[corrupt.length - 1] ^= 1;
     assert.match(globalThis.cubeLoadSolverAsset(name, corrupt, asset.digest), /integrity/);
   }
+  const fixtures = JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/reduction-fixtures.json")));
+  const receipts = [];
+  for (const fixture of fixtures) {
+    const start = call({ op: "twist", size: fixture.size, moves: fixture.scramble }).state;
+    const solution = call({ op: "solve", cfen: start.cfen });
+    assert.equal(solution.method, "reduction");
+    assert.equal(solution.stages.length, 5);
+    assert.deepEqual(solution.stages.flatMap(stage => stage.moves), solution.moves);
+    let state = start, offset = 0;
+    for (const stage of solution.stages) {
+      assert.equal(stage.start, offset);
+      offset += stage.moves.length;
+      assert.equal(stage.end, offset);
+      state = call({ op: "twist", cfen: state.cfen, moves: stage.moves.join(" ") }).state;
+      assert.equal(state.cfen, stage.after.cfen, `${fixture.name}: ${stage.name} boundary`);
+      assert.equal(stage.receipt.centersSolved, true);
+      if (stage.name === "Edge pairing" || stage.name === "PLL parity" || stage.name === "Final 3x3") assert.equal(stage.receipt.edgesPaired, true);
+      if (fixture.size === 4 && stage.name === "OLL parity") assert.equal(stage.moves.length > 0, fixture.oll, `${fixture.name} OLL correction`);
+      if (fixture.size === 4 && stage.name === "PLL parity") assert.equal(stage.moves.length > 0, fixture.pll, `${fixture.name} PLL correction`);
+    }
+    assert.equal(state.solved, true);
+    assert.equal(state.cfen, call({ op: "state", size: fixture.size }).state.cfen);
+    assert.equal(call({ op: "state", cfen: start.cfen }).state.cfen, start.cfen);
+    receipts.push({ ...fixture, start, ...solution });
+    console.log(`PASS reduction checkpoints: ${fixture.name}, ${solution.moves.length} moves`);
+  }
+  fs.mkdirSync(path.join(__dirname, "../../.scratch"), { recursive: true });
+  fs.writeFileSync(path.join(__dirname, "../../.scratch/reduction-receipts.json"), JSON.stringify(receipts, null, 2) + "\n");
+
   const solved = call({ op: "state" }).state;
   assert.equal(solved.cfen, "YB|Y9/R9/B9/W9/O9/G9");
   assert.equal(solved.solved, true);

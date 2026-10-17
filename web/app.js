@@ -4,7 +4,7 @@ import { solverAssets } from "./solver-assets.js";
 
 const $ = id => document.getElementById(id);
 const view = new CubeView($("cube"), $("net"), $("camera"), $("stage"));
-let engine, state, initial, history = [], historyIndex = 0, busy = false, running = false, sequence = null, job = null;
+let engine, state, initial, history = [], historyPositions = [], historyIndex = 0, busy = false, running = false, sequence = null, job = null;
 let scramble = "", baseCFEN = "", currentMode = "practice";
 let restoring = true;
 let size = 3, saved3x3Method = "kociemba", scrambledCache;
@@ -33,6 +33,7 @@ function updateControls() {
   $("play").disabled = !engine || !!job || !sequence || (busy && !running) || (!running && sequence.index === sequence.moves.length);
   $("scrubber").disabled = locked;
   $("sequence-moves").inert = locked;
+  $("checkpoints").inert = locked;
   $("play").textContent = running ? "Pause" : "Play";
   $("cancel-task").hidden = !job;
   $("reload").disabled = busy || !!job || (restoring && !!state);
@@ -102,6 +103,8 @@ function updateViewHint() {
 function record(next) {
   history = history.slice(0, historyIndex + 1);
   history.push(next);
+  historyPositions = historyPositions.slice(0, historyIndex + 1);
+  historyPositions.push(sequence ? sequence.frames.indexOf(next) : -1);
   historyIndex++;
 }
 
@@ -116,6 +119,7 @@ function clearSequence() {
 function freshState(next, newScramble = "", newBase = "") {
   clearSequence();
   history = [next];
+  historyPositions = [-1];
   historyIndex = 0;
   scramble = newScramble;
   baseCFEN = newBase;
@@ -169,6 +173,22 @@ function refreshPlayback() {
     if (index === sequence.index) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   }
+  let end = 0, currentStage;
+  for (const [index, stage] of sequence.stages.entries()) {
+    end += stage.moves.length;
+    const atBoundary = end === sequence.index;
+    $("checkpoints").children[index].setAttribute("aria-current", atBoundary ? "step" : "false");
+    if (!currentStage || sequence.index >= end) currentStage = { stage, end };
+  }
+  if (currentStage) {
+    const { stage, end } = currentStage;
+    const receipt = stage.receipt;
+    const checks = receipt ? [receipt.centersSolved ? "Centers solved" : "Centers in progress",
+      receipt.edgesPaired ? "12 edges paired" : "Edges in progress",
+      ...(receipt.reducedLegal ? ["Legal 3x3"] : receipt.edgesPaired ? [
+        ...(receipt.ollParity ? ["OLL parity remains"] : []), ...(receipt.pllParity ? ["PLL parity remains"] : [])] : [])].join(" · ") : stage.cases.join(" + ");
+    $("checkpoint-state").textContent = `${stage.name} · ${sequence.index === end ? "checkpoint" : `boundary at move ${end}`} · ${checks}`;
+  }
   sequence.highlighted = sequence.index;
   updateControls();
 }
@@ -184,12 +204,17 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
       if (index % 32 === 31) await new Promise(requestAnimationFrame);
     }
     if (expected && frames.at(-1).cfen !== expected) throw new Error("Sequence did not reach its verified checkpoint.");
+    historyPositions = history.map(() => -1);
+    historyPositions[historyIndex] = 0;
     sequence = { moves, frames, index: 0, historyStart: historyIndex, kind, title, stages, buttons: [], highlighted: -1 };
     $("sequence-kind").textContent = kind;
     $("sequence-title").textContent = title;
     $("sequence-count").textContent = `${moves.length} moves`;
     $("scrubber").max = moves.length;
     $("sequence-moves").replaceChildren();
+    $("checkpoints").replaceChildren();
+    $("checkpoints").hidden = stages.length === 0;
+    $("checkpoint-state").hidden = stages.length === 0;
     $("sequence-moves").classList.toggle("grouped", stages.length > 0);
     const appendMove = (parent, move, index) => {
       const button = document.createElement("button");
@@ -203,6 +228,16 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
       if (stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" ")) throw new Error("Stage moves differ from the verified solution.");
       let index = 0;
       for (const stage of stages) {
+        const start = index, end = start + stage.moves.length;
+        if (stage.after?.cfen && stage.after.cfen !== frames[end].cfen) throw new Error("Stage did not reach its verified checkpoint.");
+        const checkpoint = document.createElement("button");
+        checkpoint.type = "button";
+        checkpoint.textContent = `${stage.name}${start === end ? " · skip" : ""}`;
+        checkpoint.dataset.index = end;
+        checkpoint.dataset.stage = stage.name;
+        checkpoint.title = `Jump to ${stage.name} complete · move ${end}`;
+        checkpoint.addEventListener("click", () => jump(end));
+        $("checkpoints").append(checkpoint);
         const group = document.createElement("section");
         group.className = "sequence-stage";
         group.dataset.stage = stage.name;
@@ -496,6 +531,7 @@ async function restoreHash(text) {
     if (moves.length || params.has("index")) {
       await prepareSequence(moves, kind, title, null, stages);
       history = sequence.frames.slice(0, index + 1);
+      historyPositions = history.map((_, position) => position);
       historyIndex = index;
       sequence.index = index;
       showState(current);
@@ -524,7 +560,7 @@ function persistHash() {
     params.set("index", sequence.index);
     params.set("kind", sequence.kind);
     params.set("title", sequence.title);
-    if (sequence.stages.length) params.set("stages", JSON.stringify(sequence.stages));
+    if (sequence.stages.length) params.set("stages", JSON.stringify(sequence.stages.map(stage => ({ ...stage, after: stage.after ? { cfen: stage.after.cfen } : undefined }))));
   }
   const hash = `#${params}`;
   if (location.hash !== hash) historyReplace(hash);
@@ -605,8 +641,19 @@ $("step").addEventListener("click", () => safe(stepSequence));
 $("back-step").addEventListener("click", () => jump(sequence.index - 1));
 $("scrubber").addEventListener("input", event => jump(Number(event.target.value)));
 $("reset").addEventListener("click", () => { freshState(initial); notice("Cube reset to solved."); });
-$("undo").addEventListener("click", () => { clearSequence(); showState(history[--historyIndex]); notice("Last move undone."); });
-$("redo").addEventListener("click", () => { clearSequence(); showState(history[++historyIndex]); notice("Move redone."); });
+function restoreHistory(delta) {
+  running = false;
+  historyIndex += delta;
+  const position = historyPositions[historyIndex];
+  if (sequence && position >= 0 && sequence.frames[position]?.cfen === history[historyIndex].cfen) {
+    sequence.index = position;
+  } else clearSequence();
+  showState(history[historyIndex]);
+  if (sequence) refreshPlayback();
+  notice(delta < 0 ? "Last move undone." : "Move redone.");
+}
+$("undo").addEventListener("click", () => restoreHistory(-1));
+$("redo").addEventListener("click", () => restoreHistory(1));
 $("home-view").addEventListener("click", () => view.center());
 for (const mode of ["3d", "net"]) $(`view-${mode}`).addEventListener("click", () => {
   view.cancelDrag();
