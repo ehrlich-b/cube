@@ -57,7 +57,11 @@ func nxnReceipt(c *Cube) *ReductionReceipt {
 }
 
 func nxnStage(name string, moves []Move, after *Cube) SolveStage {
-	part := nxnOptimizeMoves(moves, after.Size)
+	return nxnPackedStage(name, nxnOptimizeMoves(moves, after.Size), after)
+}
+
+// nxnPackedStage records moves that have already been packed for playback.
+func nxnPackedStage(name string, part []Move, after *Cube) SolveStage {
 	description := map[string]string{
 		"Centers":      "Six center blocks in their solved color frame",
 		"Edge pairing": "All twelve edge groups paired",
@@ -83,4 +87,13 @@ func nxnSolvedStages(c *Cube, moves []Move) []SolveStage {
 		moves = nil
 	}
 	return stages
+}
+
+// nxnStageMoves joins already packed stages without erasing checkpoints.
+func nxnStageMoves(stages []SolveStage) []Move {
+	var moves []Move
+	for _, stage := range stages {
+		moves = append(moves, stage.Moves...)
+	}
+	return moves
 }

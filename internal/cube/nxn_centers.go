@@ -621,7 +621,7 @@ func nxnColorCycles(c *Cube, t *reductionTables, o *reductionOrbit, faces []Face
 // Compare local center orders before the common 3x3 finish. Center
 // insertion changes the wings, so the shortest center stage alone can leave
 // more pairing work. Score complete reductions in the printed turn metric.
-func nxnReduceOrdered(c *Cube, t *reductionTables, checkpoint func(string, []Move)) ([]Move, *Cube, error) {
+func nxnReduceOrdered(c *Cube, t *reductionTables, checkpoint func(string, []Move), initial ...Move) ([]Move, *Cube, error) {
 	var buffers centerSearchBuffers
 	common := c.clone()
 	prefix, err := nxnCenterBlocksOrdered(common, t, [][]Face{{Up, Down}}, &buffers, false)
@@ -650,14 +650,17 @@ func nxnReduceOrdered(c *Cube, t *reductionTables, checkpoint func(string, []Mov
 			return nil, nil, err
 		}
 		centers = append(centers, part...)
-		candidateStages := []SolveStage{nxnStage("Centers", centers, work)}
-		edges, reduced, err := nxnPairWings(work, t, func(name string, part []Move) {
+		centerMoves := append(append([]Move(nil), initial...), centers...)
+		candidateStages := []SolveStage{nxnStage("Centers", centerMoves, work)}
+		_, reduced, err := nxnPairWings(work, t, func(name string, part []Move) {
 			candidateStages = append(candidateStages, nxnStage(name, part, work))
 		})
 		if err != nil {
 			return nil, nil, err
 		}
-		moves := nxnOptimizeMoves(append(centers, edges...), c.Size)
+		// Rank exactly the stage-packed moves that playback will emit.
+		// Cross-stage cancellation would reward turns we must retain.
+		moves := nxnStageMoves(candidateStages)
 		if bestCube == nil || len(moves) < len(best) {
 			best, bestCube, bestReduced = moves, work, reduced
 			bestStages = candidateStages

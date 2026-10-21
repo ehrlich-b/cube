@@ -78,7 +78,9 @@ turns on one physical axis are canceled and packed into wide blocks.
 
 On 4×4, three center orders are compared through the end of edge pairing:
 U/D then L/R, U/D then F/B, and the original single-face-first order. The
-shortest complete reduction proceeds to the common 3×3 finish. Packed wing
+shortest complete reduction proceeds to the common 3×3 finish. Candidates count
+the emitted moves packed within each stage, including parity correction; turns
+cannot cancel across checkpoint boundaries. Packed wing
 pair scores keep that comparison inexpensive. On 5×5, two side-center orders
 share a joint U/D prefix. That first search prioritizes correctly placed
 centers and charges for path length before the constructive finish. Side
@@ -127,7 +129,10 @@ For a terminal playback of uniform fixture 24, build the CLI and run
 sequence alongside the candidate. Without `--interactive`, it prints five cube
 nets suitable for a terminal capture. Use size 4 for the smaller cube.
 
-Build the untouched reference separately, then compare both executables with
+The historical README comparison measures source `7d64b34`, which packed
+across stage boundaries. Current 4×4/5×5 output preserves checkpoints and needs
+a fresh comparison. Build the untouched reference separately, then compare both
+executables with
 `make test-paired-reduction BASELINE_BINARY=../baseline/dist/cube`. The paired
 gate uses the unchanged oracle's 100 uniform states and 100 scrambles for each
 of sizes 2/4/5/6/7. It alternates executable order, warms table caches before
