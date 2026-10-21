@@ -7,7 +7,7 @@ export function stickerAddress(face, row, col, size = 3) {
 }
 
 export function turnGeometry(token, size = 3) {
-  const match = /^([1-7])?([URFDLB]w?|[MESxyz])('|2)?$/.exec(token);
+  const match = /^([1-9]|1[0-9]|20)?([URFDLB]w?|[MESxyz])('|2)?$/.exec(token);
   if (!match) throw new Error(`Invalid move ${token}`);
   const [, number, base, suffix] = match;
   const h = (size - 1) / 2;

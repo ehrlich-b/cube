@@ -23,7 +23,7 @@
         <div><p class="eyebrow">MAKE YOUR NEXT MOVE</p><h1>Your cube. Every move.</h1><p class="lede">Explore a sequence, find a solution, or learn one turn at a time.</p></div>
         <span class="engine-label"><i></i> Ready to explore</span>
       </div>
-      <div class="size-picker"><label for="size">Cube size</label><select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select><span id="size-note" hidden>Lessons, CFOP and Search are available on 3 × 3.</span></div>
+      <div class="size-picker"><label for="size">Cube size</label><select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option><option value="9">9 × 9</option><option value="10">10 × 10</option><option value="11">11 × 11</option><option value="12">12 × 12</option><option value="13">13 × 13</option><option value="14">14 × 14</option><option value="15">15 × 15</option><option value="16">16 × 16</option><option value="17">17 × 17</option><option value="18">18 × 18</option><option value="19">19 × 19</option><option value="20">20 × 20</option></select><span id="size-note" hidden>Explore 2–20. Solve 2–7. Lessons and Search: 3 × 3.</span></div>
       <div class="workspace">
         <section class="cube-card" aria-label="Interactive cube">
           <div class="card-top"><span id="state-label" class="state-badge">Loading engine…</span><div class="view-toggle" aria-label="Cube view"><button id="view-3d" aria-pressed="true">3D cube</button><button id="view-net" aria-pressed="false">2D net</button></div></div>
@@ -47,7 +47,7 @@
             <div id="move-buttons" class="move-grid"></div>
             <div class="notation"><span><b>R</b> clockwise</span><span><b>R′</b> counterclockwise</span><span><b>R2</b> half turn</span></div>
             <label class="field-label" for="algorithm">PLAY AN ALGORITHM</label>
-            <textarea id="algorithm" rows="3" spellcheck="false" placeholder="R U R' U'"></textarea>
+            <textarea id="algorithm" maxlength="65536" rows="3" spellcheck="false" placeholder="R U R' U'"></textarea>
             <div class="algorithm-actions"><span class="muted">Faces, slices, wide moves & rotations</span><button id="run-algorithm" class="primary" disabled>Play →</button></div>
             <details class="advanced"><summary>More moves</summary><div id="extra-moves" class="extra-grid"></div></details>
           </div>
@@ -72,8 +72,8 @@
         <output id="checkpoint-state" class="checkpoint-state" aria-live="polite" hidden></output>
         <div id="sequence-moves" class="sequence-moves" aria-label="Moves; click to jump to a position"></div>
       </section>
-      <section class="state-card"><div><p class="eyebrow">TAKE YOUR CUBE WITH YOU</p><h2>Save or restore a state.</h2><p class="muted">CFEN records every sticker, including rotated grips.</p></div><div class="state-input"><label class="sr-only" for="cfen">Cube state in CFEN</label><input id="cfen" spellcheck="false" placeholder="YB|Y9/R9/B9/W9/O9/G9"><div><button id="import" class="secondary" disabled>Import</button><button id="export" class="secondary" disabled>Copy CFEN</button></div></div></section>
-      <div class="session-actions"><button id="save-session" class="secondary">Save session</button><label class="file-action secondary">Open session<input id="open-session" type="file" accept="application/json" aria-label="Open session"></label><span id="session-file-note" hidden>Too long for a link. Save a session file before leaving.</span></div>
+      <section class="state-card"><div><p class="eyebrow">TAKE YOUR CUBE WITH YOU</p><h2>Save or restore a state.</h2><p class="muted">CFEN records every sticker, including rotated grips.</p></div><div class="state-input"><label class="sr-only" for="cfen">Cube state in CFEN</label><input id="cfen" spellcheck="false" placeholder="YB|Y9/R9/B9/W9/O9/G9"><div><button id="save-session" class="secondary" disabled>Save session</button><button id="open-session" class="secondary" disabled>Open session</button><input id="session-file" type="file" accept=".json,application/json" hidden><button id="import" class="secondary" disabled>Import</button><button id="export" class="secondary" disabled>Copy CFEN</button></div></div></section>
+      <p id="session-file-note" hidden>Too long for a link. Save a session file before leaving.</p>
       <p id="notice" class="notice" role="status" aria-live="polite">Loading the cube engine…</p>
     </main>
     <footer><span>Six faces. Endless possibilities.</span><span>WCA notation · No account needed</span></footer>

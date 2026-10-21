@@ -1,6 +1,9 @@
 package webapi
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 func ValidMoveToken(token string) bool {
 	if len(token) == 0 {
@@ -15,8 +18,16 @@ func ValidMoveToken(token string) bool {
 	if strings.HasSuffix(token, "w") {
 		token = token[:len(token)-1]
 	}
-	if len(token) == 2 && token[0] >= '1' && token[0] <= '7' {
-		token = token[1:]
+	digits := 0
+	for digits < len(token) && token[digits] >= '0' && token[digits] <= '9' {
+		digits++
+	}
+	if digits > 0 {
+		n, err := strconv.Atoi(token[:digits])
+		if err != nil || token[0] == '0' || n < 1 || n > 20 {
+			return false
+		}
+		token = token[digits:]
 	}
 	return len(token) == 1 && strings.ContainsRune("URFDLB", rune(token[0]))
 }
@@ -32,7 +43,7 @@ func FaceStickerCount(face string) (int, bool) {
 		if i < len(face) && face[i] >= '1' && face[i] <= '9' {
 			n = int(face[i] - '0')
 			i++
-			if i < len(face) && face[i] >= '0' && face[i] <= '9' {
+			for digits := 1; digits < 3 && i < len(face) && face[i] >= '0' && face[i] <= '9'; digits++ {
 				n = n*10 + int(face[i]-'0')
 				i++
 			}

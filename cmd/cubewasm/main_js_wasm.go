@@ -39,8 +39,8 @@ func parseMoves(text string) ([]cube.Move, error) {
 
 // Bound numeric runs before using the general NxN parser, just like cube learn.
 func parseCFEN(text string, pattern bool) (*cfen.CFENState, error) {
-	if len(text) > 600 || !strings.HasPrefix(text, "YB|") {
-		return nil, fmt.Errorf("use 2x2 through 7x7 CFEN in YB storage order: U/R/F/D/L/B")
+	if len(text) > 4808 || !strings.HasPrefix(text, "YB|") {
+		return nil, fmt.Errorf("use 2x2 through 20x20 CFEN in YB storage order: U/R/F/D/L/B")
 	}
 	faces := strings.Split(strings.TrimPrefix(text, "YB|"), "/")
 	if len(faces) != 6 {
@@ -49,18 +49,18 @@ func parseCFEN(text string, pattern bool) (*cfen.CFENState, error) {
 	for _, face := range faces {
 		count, valid := webapi.FaceStickerCount(face)
 		if !valid || (!pattern && strings.Contains(face, "?")) {
-			return nil, fmt.Errorf("use colors W Y R O G B and runs 1–49; ? is only allowed in search targets")
+			return nil, fmt.Errorf("use colors W Y R O G B and runs 1–400; ? is only allowed in search targets")
 		}
-		if count > 49 {
-			return nil, fmt.Errorf("CFEN runs must total at most 49 stickers per face")
+		if count > 400 {
+			return nil, fmt.Errorf("CFEN runs must total at most 400 stickers per face")
 		}
 	}
 	state, err := cfen.ParseCFEN(text)
 	if err != nil {
 		return nil, err
 	}
-	if state.Dimension < 2 || state.Dimension > 7 {
-		return nil, fmt.Errorf("the website supports 2x2 through 7x7 cubes")
+	if state.Dimension < 2 || state.Dimension > 20 {
+		return nil, fmt.Errorf("the website supports 2x2 through 20x20 cubes")
 	}
 	return state, nil
 }
@@ -96,8 +96,8 @@ func dispatch(req request) (any, error) {
 	if size == 0 {
 		size = 3
 	}
-	if size < 2 || size > 7 {
-		return nil, fmt.Errorf("cube size must be between 2 and 7")
+	if size < 2 || size > 20 {
+		return nil, fmt.Errorf("cube size must be between 2 and 20")
 	}
 	c := cube.NewCube(size)
 	if req.CFEN != "" {
@@ -158,6 +158,9 @@ func dispatch(req request) (any, error) {
 	case "state", "twist":
 		return map[string]any{"state": view(c), "moves": tokens(moves)}, nil
 	case "solve":
+		if c.Size > 7 {
+			return nil, fmt.Errorf("solving supports 2x2 through 7x7 cubes")
+		}
 		method := req.Method
 		if c.Size != 3 {
 			if method != "" && method != "auto" && method != "reduction" {

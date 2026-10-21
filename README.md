@@ -555,9 +555,10 @@ IDA* path, including its sticker BFS fallback, without a separate JavaScript
 solver or searcher.
 
 Import/export uses concrete CFEN in YB storage order (`U/R/F/D/L/B`); actual
-center colors preserve rotated grips. Share copies a URL hash containing the
-scramble and algorithm, or an imported/manual starting state. Opening a link
-restores the starting cube and prepares its algorithm for playback.
+center colors preserve rotated grips. [Portable sessions](docs/explorer-sessions.md)
+preserve the full undo/redo history, cursor, draft and playback on sizes 2–20.
+Share uses an 8 KiB link limit with a session-file fallback; Save session and
+Open session also work directly. Solving remains available on sizes 2–7.
 
 ```bash
 taskpolicy -b nice -n 15 make test-web

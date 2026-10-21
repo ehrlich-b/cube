@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "style.css", "icon.svg", "app.js", "cube-view.js", "explorer-view.js", "puzzle-adapter.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "explorer-view.js", "puzzle-adapter.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();

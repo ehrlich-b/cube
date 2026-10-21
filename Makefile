@@ -182,3 +182,9 @@ test-paired-reduction: build
 	@test -n "$(BASELINE_BINARY)" || (echo "Set BASELINE_BINARY to the untouched executable"; exit 1)
 	python3 -m unittest discover -s test -p 'paired_reduction_gate_test.py'
 	python3 test/paired_reduction_gate.py --baseline "$(BASELINE_BINARY)" --output "$(PAIRED_OUTPUT)"
+
+# Independent known-state browser sessions, bounded imports and worker revisions.
+.PHONY: test-explorer-p0-sessions
+test-explorer-p0-sessions: web
+	python3 test/explorer_session_fixtures.py --check
+	node web/test/explorer-p0-sessions.mjs

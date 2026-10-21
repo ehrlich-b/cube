@@ -250,10 +250,10 @@ function rejects(request, pattern) {
   rejects({ op: "twist", moves: "R garbage U" }, /invalid/);
   rejects({ op: "twist", moves: "999Rw" }, /invalid/);
   rejects({ op: "twist", moves: "R ".repeat(32769) }, /exceeds/);
-  rejects({ op: "state", cfen: "YB|Y999999999/R9/B9/W9/O9/G9" }, /runs 1–49/);
-  rejects({ op: "state", cfen: "YB|Y99/R49/B49/W49/O49/G49" }, /at most 49/);
-  rejects({ op: "state", cfen: "YB|" + Array(6).fill("Y49Y49").join("/") }, /at most 49/);
-  rejects({ op: "state", size: 8 }, /between 2 and 7/);
+  rejects({ op: "state", cfen: "YB|Y999999999/R9/B9/W9/O9/G9" }, /runs 1–400/);
+  rejects({ op: "state", cfen: "YB|Y401/R400/B400/W400/O400/G400" }, /at most 400/);
+  rejects({ op: "state", cfen: "YB|" + Array(6).fill("Y400Y400").join("/") }, /at most 400/);
+  rejects({ op: "state", size: 21 }, /between 2 and 20/);
   rejects({ op: "state", size: 4, cfen: solved.cfen }, /does not match/);
   rejects({ op: "state", cfen: "YB|?9/R9/B9/W9/O9/G9" }, /only allowed/);
   rejects({ op: "state", cfen: "YB|W9/R9/B9/W9/O9/G9" }, /color|sticker|center/i);

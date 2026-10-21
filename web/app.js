@@ -1,24 +1,26 @@
 import { loadEngine } from "./engine.js";
 import { ExplorerView } from "./explorer-view.js";
-import { PuzzleAdapter, practiceMix, sessionFits } from "./puzzle-adapter.js";
+import { PuzzleAdapter, practiceMix } from "./puzzle-adapter.js";
+import { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash } from "./session.js";
 import { solverAssets } from "./solver-assets.js";
 
 const $ = id => document.getElementById(id);
 const view = new ExplorerView($("cube"), $("net"), $("camera"), $("stage"));
 const adapter = new PuzzleAdapter();
-let sessionHash = "";
 let historyLabels = ["Start"];
 let engine, state, initial, history = [], historyPositions = [], historyIndex = 0, busy = false, running = false, sequence = null, job = null;
+let historyMoves = [null], revision = 0, requestID = 0;
+const LOCAL_SESSION = "cube-session-v1";
 let scramble = "", baseCFEN = "", currentMode = "practice";
 let restoring = true;
-let size = 3, saved3x3Method = "kociemba", scrambledCache;
+let size = 3, saved3x3Method = "kociemba";
 let computeWorker;
 // At most one compressed copy of each manifest asset (<4.6 MB total). Expanded
 // tables stay in the active worker and are released on size changes/cancel.
 const solverAssetBytes = new Map();
 const pendingHash = location.hash.slice(1);
 const buildVersion = new URL(import.meta.url).pathname.match(/\/app\.([a-f0-9]{16})\.js$/)?.[1];
-const primaryControls = ["scramble", "solve", "solve-method", "size", "turn-layer", "turn-width", "reset", "run-algorithm", "start-lesson", "find", "import", "export"];
+const primaryControls = ["scramble", "solve", "solve-method", "size", "turn-layer", "turn-width", "reset", "run-algorithm", "start-lesson", "find", "import", "export", "save-session", "open-session"];
 
 function notice(message, error = false) {
   $("notice").textContent = message;
@@ -26,23 +28,28 @@ function notice(message, error = false) {
 }
 
 function updateControls() {
-  const locked = !engine || busy || !!job;
-  for (const id of primaryControls) $(id).disabled = locked;
+  const locked = !engine || busy;
+  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || (size > 7 && ["solve", "solve-method"].includes(id));
   for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
-  for (const id of ["tab-lesson", "tab-search", "start-lesson", "find"]) $(id).disabled = locked || size !== 3;
+  for (const id of ["tab-lesson", "tab-search", "start-lesson", "find"]) $(id).disabled = locked || !!job || size !== 3;
   $("undo").disabled = locked || historyIndex === 0;
   $("redo").disabled = locked || historyIndex === history.length - 1;
-  $("back-step").disabled = locked || !sequence || sequence.index === 0;
-  $("step").disabled = locked || !sequence || sequence.index === sequence.moves.length;
+  $("back-step").disabled = locked || !!job || !sequence || sequence.index === 0;
+  $("step").disabled = locked || !!job || !sequence || sequence.index === sequence.moves.length;
   $("play").disabled = !engine || !!job || !sequence || (busy && !running) || (!running && sequence.index === sequence.moves.length);
-  $("scrubber").disabled = locked;
-  $("sequence-moves").inert = locked;
-  $("checkpoints").inert = locked;
+  $("scrubber").disabled = locked || !!job;
+  $("sequence-moves").inert = locked || !!job;
+  $("checkpoints").inert = locked || !!job;
   $("play").textContent = running ? "Pause" : "Play";
   $("cancel-task").hidden = !job;
   $("reload").disabled = busy || !!job || (restoring && !!state);
   if (engine && state) renderLog();
   if (engine && state && !busy && !job && !restoring) persistHash();
+}
+
+function invalidateInput() {
+  revision++;
+  job?.cancel("The cube changed. Start again from this position.");
 }
 
 function showState(next) {
@@ -61,6 +68,7 @@ function showState(next) {
 function configureSize(nextSize) {
   // Reduction tables are sizable. Reuse them for this size, without keeping
   // several dimensions' caches alive when a phone switches cube sizes.
+  if (nextSize !== size) invalidateInput();
   if (nextSize !== size && computeWorker) {
     computeWorker.terminate();
     computeWorker = null;
@@ -108,7 +116,11 @@ function updateViewHint() {
     `Drags use Layer ${$("turn-layer").value} · ${$("turn-width").value === "wide" ? "Wide" : "Single"}; background orbits`;
 }
 
-function record(next, label = "Move") {
+function record(next, move = null, label = move || "Move") {
+  if (historyIndex + 1 >= HISTORY_LIMIT) throw new Error("History is full. Save this session before starting another.");
+  invalidateInput();
+  historyMoves = historyMoves.slice(0, historyIndex + 1);
+  historyMoves.push(move);
   historyLabels = historyLabels.slice(0, historyIndex + 1);
   historyLabels.push(label);
   history = history.slice(0, historyIndex + 1);
@@ -128,6 +140,8 @@ function clearSequence() {
 }
 
 function freshState(next, newScramble = "", newBase = "") {
+  invalidateInput();
+  historyMoves = [null];
   clearSequence();
   historyLabels = ["Start"];
   history = [next];
@@ -147,11 +161,13 @@ async function turn(token, duration = Number($("speed").value), settle = null, n
 }
 
 async function manualTurn(token, settle = null) {
-  if (!settle && (!engine || busy || job)) return;
+  if (!settle && (!engine || busy)) return;
   busy = true;
   updateControls();
   try {
     if (token) {
+      if (historyIndex + 1 >= HISTORY_LIMIT) throw new Error("History is full. Save this session before starting another.");
+      invalidateInput();
       // Validate before discarding playback or changing undoable state.
       const next = engine({ op: "twist", cfen: state.cfen, moves: token }).state;
       clearSequence();
@@ -165,7 +181,7 @@ async function manualTurn(token, settle = null) {
 
 view.selectMove = selectedMove;
 view.onTurnStart = () => {
-  if (!engine || busy || job || running) return false;
+  if (!engine || busy || running) return false;
   busy = true;
   updateControls();
   return true;
@@ -227,12 +243,15 @@ async function sequenceFrames(moves, stages, expected, preparedFrames, start = s
 }
 
 async function prepareSequence(moves, kind, title, expected, stages = [], preparedFrames) {
+  if (moves.length > MOVE_LIMIT) throw new Error("Sequences allow at most 4096 moves.");
+  const inputRevision = revision;
   const wasBusy = busy;
   busy = true;
   updateControls();
   try {
     // Validate the complete candidate before replacing playback or history.
     const frames = await sequenceFrames(moves, stages, expected, preparedFrames);
+    if (revision !== inputRevision) throw new Error("The cube changed. Start again from this position.");
     historyPositions = history.map(() => -1);
     historyPositions[historyIndex] = 0;
     sequence = { moves, frames, index: 0, historyStart: historyIndex, kind, title, stages, selectedStage: null, buttons: [], highlighted: -1 };
@@ -286,6 +305,19 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
       }
       $("sequence-moves").append(fragment);
     }
+    if (sequence.buttons.length > 64) {
+      let visible = 64;
+      const more = document.createElement("button");
+      more.dataset.more = "";
+      const reveal = () => {
+        sequence.buttons.forEach((button, index) => { button.hidden = index >= visible; });
+        more.textContent = `+${Math.max(0, sequence.buttons.length - visible)} more`;
+        more.hidden = visible >= sequence.buttons.length;
+      };
+      more.addEventListener("click", () => { visible += 64; reveal(); });
+      reveal();
+      $("sequence-moves").append(more);
+    }
     $("playback").hidden = false;
     refreshPlayback();
   } finally { busy = wasBusy; updateControls(); }
@@ -296,7 +328,8 @@ function jump(index, selectedStage = null) {
   running = false;
   index = Math.max(0, Math.min(sequence.moves.length, index));
   // A scrub is one undoable state change, rather than invented physical turns.
-  record(sequence.frames[index], `Step ${index}`);
+  if (historyIndex + 1 >= HISTORY_LIMIT) { notice("History is full. Save this session before starting another.", true); return; }
+  record(sequence.frames[index], null, `Step ${index}`);
   sequence.index = index;
   sequence.selectedStage = selectedStage;
   showState(sequence.frames[index]);
@@ -335,6 +368,7 @@ async function playSequence() {
 }
 
 function compute(request, label) {
+  const inputRevision = revision, id = ++requestID;
   if (job) throw new Error("Another task is already running.");
   running = false;
   const requestedRevision = adapter.revision;
@@ -355,6 +389,7 @@ function compute(request, label) {
     const ticker = setInterval(progress, 250);
     const finish = (error, result) => {
       if (finished) return;
+      if (!error && revision !== inputRevision) error = new Error("The cube changed. Start again from this position.");
       finished = true;
       clearTimeout(timer);
       clearInterval(ticker);
@@ -363,7 +398,7 @@ function compute(request, label) {
         worker.terminate();
         if (worker === computeWorker) computeWorker = null;
       }
-      worker.onmessage = worker.onerror = null;
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
       job = null;
       $("cancel-search").hidden = true;
       $("find").hidden = false;
@@ -373,9 +408,10 @@ function compute(request, label) {
     };
     const timeout = request.op === "solve" && size !== 3 ? 120000 : 30000;
     const timer = setTimeout(() => finish(new Error(request.op === "find" ? "The search took more than 30 seconds. Try a smaller depth or a more flexible target." : "The solver reached its time limit. Try again or use a simpler state.")), timeout);
-    job = { cancel: () => finish(new Error(`${request.op === "find" ? "Search" : "Computation"} canceled.`)) };
+    job = { cancel: message => finish(new Error(message || `${request.op === "find" ? "Search" : "Computation"} canceled.`)) };
     updateControls();
     worker.onmessage = ({ data }) => {
+      if (finished || data.id !== id || data.revision !== inputRevision || revision !== inputRevision) return;
       if (data.type === "asset") {
         if (Object.hasOwn(solverAssets, data.key) && data.bytes instanceof Uint8Array && data.bytes.length === solverAssets[data.key].bytes) {
           solverAssetBytes.set(data.key, data.bytes);
@@ -389,11 +425,14 @@ function compute(request, label) {
       } else finish(data.ok ? null : Object.assign(new Error(data.error), { code: data.code }), data.data);
     };
     worker.onerror = event => {
+      if (finished || revision !== inputRevision) return;
       event.preventDefault();
       finish(Object.assign(new Error(event.message || "The cube worker could not start. Check your connection and try again."), { code: "asset-load" }));
     };
     const assets = [...solverAssetBytes].filter(([key]) => key === "coordinates" || key === `nxn-${size}`);
-    worker.postMessage({ request, module: engine.module, assets });
+    worker.onmessageerror = () => finish(new Error("The cube worker could not return its result. Try again."));
+    try { worker.postMessage({ id, revision: inputRevision, request, module: engine.module, assets }); }
+    catch (error) { finish(error); }
   });
 }
 
@@ -408,17 +447,10 @@ function setMode(mode) {
 }
 
 async function computeSequence(request, label) {
-  try {
-    const result = await compute(request, label);
-    clearSequence();
-    updateControls();
-    return result;
-  } catch (error) {
-    // Deployment failures retain playback for a safe reload; cancellation and
-    // other computation failures keep the existing behavior of clearing it.
-    if (error.code !== "asset-load") { clearSequence(); updateControls(); }
-    throw error;
-  }
+  const inputRevision = revision;
+  const result = await compute(request, label);
+  if (revision !== inputRevision) throw new Error("The cube changed. Start again from this position.");
+  return result;
 }
 
 async function solve() {
@@ -508,18 +540,28 @@ async function algorithm() {
   await playSequence();
 }
 
-async function restoreHash(text, allowLarge = false) {
-  if (!allowLarge && !sessionFits(new URL(location.pathname + location.search + "#" + text, location.origin).href)) throw new Error("Link exceeds 8 KiB. Open the session file instead.");
+async function restoreHash(text) {
+  if (byteLength(`${location.href.split("#")[0]}#${text}`) > LINK_BYTES) throw new Error("This link is too large. Open a session file instead.");
+  if (text === "file-required") throw new Error("Open your saved session file to restore this cube.");
+  if (text === "local") {
+    const source = sessionStorage.getItem(LOCAL_SESSION);
+    if (!source) throw new Error("Open your saved session file to restore this cube.");
+    return restoreSession(source);
+  }
+  const portable = new URLSearchParams(text);
+  if (portable.has("session")) return restoreSession(portable.get("session"));
   const params = new URLSearchParams(text);
-  const newBase = params.get("state") || "";
+  let newBase = params.get("state") || "";
   const newScramble = params.get("scramble") || "";
   const alg = params.get("alg") || "";
   const sizeText = params.get("size") || "3";
-  if (!/^[2-7]$/.test(sizeText)) throw new Error("Invalid cube size in this link.");
+  if (!/^(?:[2-9]|1[0-9]|20)$/.test(sizeText)) throw new Error("Invalid cube size in this link.");
   const nextSize = Number(sizeText);
   // Validate the entire link before changing any visible state.
   const next = engine({ op: "state", size: nextSize, cfen: newBase, moves: newScramble }).state;
+  if (newBase) newBase = engine({ op: "state", size: nextSize, cfen: newBase }).state.cfen;
   const moves = engine({ op: "twist", size: nextSize, moves: alg }).moves;
+  if (moves.length >= HISTORY_LIMIT) throw new Error("Too many moves in this link.");
   const indexText = params.get("index") || "0";
   if (!/^\d+$/.test(indexText) || Number(indexText) > moves.length) throw new Error("Invalid playback position in this link.");
   const index = Number(indexText);
@@ -531,8 +573,9 @@ async function restoreHash(text, allowLarge = false) {
   if (nextSize !== 3 && ["CHECKPOINT", "SEARCH RESULT"].includes(kind)) throw new Error("Lessons and search are 3x3-only.");
   if (!["ALGORITHM", "SOLUTION", "CHECKPOINT", "SEARCH RESULT"].includes(kind)) throw new Error("Invalid sequence kind in this link.");
   const title = params.get("title") || "Shared sequence";
+  if (title.length > 256) throw new Error("The sequence title is too long.");
   const stages = JSON.parse(params.get("stages") || "[]");
-  if (!Array.isArray(stages) || stages.some(stage => !stage || typeof stage.name !== "string" || !Number.isInteger(stage.turns) || !Array.isArray(stage.cases) || stage.cases.some(name => typeof name !== "string") || !Array.isArray(stage.moves) || stage.moves.some(move => typeof move !== "string")) || (stages.length && stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" "))) {
+  if (!Array.isArray(stages) || stages.length > 32 || stages.some(stage => !stage || typeof stage.name !== "string" || stage.name.length > 256 || !Number.isInteger(stage.turns) || !Array.isArray(stage.cases) || stage.cases.length > 64 || stage.cases.some(name => typeof name !== "string" || name.length > 256) || !Array.isArray(stage.moves) || stage.moves.some(move => typeof move !== "string")) || (stages.length && stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" "))) {
     throw new Error("Invalid playback stages in this link.");
   }
   const explorer = params.has("explorer") ? JSON.parse(params.get("explorer")) : null;
@@ -549,6 +592,7 @@ async function restoreHash(text, allowLarge = false) {
   updateControls();
   try {
     const frames = await sequenceFrames(moves, stages, null, null, next);
+    if (kind === "SOLUTION" && !frames.at(-1).solved) throw new Error("The saved solution does not finish solved.");
     // Rebuild teaching text from the sequence's starting cube, including links
     // saved before lessons carried their instructions through a reload.
     let lesson;
@@ -564,8 +608,9 @@ async function restoreHash(text, allowLarge = false) {
     if (lesson) { showLesson(lesson); setMode("lesson"); }
     if (moves.length || params.has("index")) {
       await prepareSequence(moves, kind, title, null, stages, frames);
-      historyLabels = ["Start", ...sequence.moves.slice(0, index)];
-      history = sequence.frames.slice(0, index + 1);
+      historyLabels = ["Start", ...moves];
+      history = sequence.frames.slice();
+      historyMoves = [null, ...moves];
       historyPositions = history.map((_, position) => position);
       historyIndex = index;
       sequence.index = index;
@@ -573,7 +618,7 @@ async function restoreHash(text, allowLarge = false) {
       refreshPlayback();
     }
     if (explorer) {
-      history = savedHistory; historyLabels = explorer.labels; historyIndex = explorer.index;
+      history = savedHistory; historyMoves = savedHistory.map(() => null); historyLabels = explorer.labels; historyIndex = explorer.index;
       historyPositions = explorer.positions || history.map(frame => sequence ? sequence.frames.findIndex(candidate => candidate.cfen === frame.cfen) : -1);
       $("mix-seed").value = explorer.seed;
       [view.pitch, view.yaw] = explorer.camera;
@@ -584,32 +629,76 @@ async function restoreHash(text, allowLarge = false) {
   notice(moves.length ? "Saved cube loaded. Press Play to continue its sequence." : "Saved cube loaded.");
 }
 
+function sessionData() {
+  return { version: 1, size, history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
+    cursor: historyIndex, draft: $("algorithm").value, scramble, base: baseCFEN,
+    explorer: { seed: $("mix-seed").value, labels: historyLabels, camera: [view.pitch, view.yaw] },
+     sequence: sequence ? { base: sequence.frames[0].cfen, moves: sequence.moves, index: sequence.index, kind: sequence.kind,
+      title: sequence.title, selectedStage: sequence.selectedStage,
+      stages: sequence.stages.map(stage => ({ ...stage, after: stage.after ? { cfen: stage.after.cfen } : undefined })) } : null };
+}
+
 function persistHash() {
-  const params = new URLSearchParams();
-  const key = `${size}:${baseCFEN}:${scramble}`;
-  if (scrambledCache?.key !== key) scrambledCache = { key, state: engine({ op: "state", size, cfen: baseCFEN, moves: scramble }).state };
-  const scrambled = scrambledCache.state;
-  if (size !== 3) params.set("size", size);
-  const start = sequence ? sequence.frames[0] : state;
-  if (start.cfen !== scrambled.cfen) params.set("state", start.cfen);
-  else { if (baseCFEN) params.set("state", baseCFEN); if (scramble) params.set("scramble", scramble); }
-  params.set("current", state.cfen);
-  // The editor is independent of prepared playback. Keep even empty or
-  // incomplete text verbatim without treating it as executable notation.
-  params.set("draft", $("algorithm").value);
-  if (sequence) {
-    params.set("alg", sequence.moves.join(" "));
-    params.set("index", sequence.index);
-    params.set("kind", sequence.kind);
-    params.set("title", sequence.title);
-    if (sequence.stages.length) params.set("stages", JSON.stringify(sequence.stages.map(stage => ({ ...stage, after: stage.after ? { cfen: stage.after.cfen } : undefined }))));
+  const source = encodeSession(sessionData());
+  const hash = sessionHash(source);
+  const fits = byteLength(location.href.split("#")[0] + hash) <= LINK_BYTES;
+  $("session-file-note").hidden = fits;
+  // A full local copy allows reload even when the share link cannot hold it.
+  try { sessionStorage.setItem(LOCAL_SESSION, source); }
+  catch {
+    if (!fits) { historyReplace("#file-required"); notice("Save a session file before reloading; this cube is too large for a link.", true); return false; }
   }
-  if (size === 3) params.set("explorer", JSON.stringify({version:1,seed:$("mix-seed").value,history:history.map(frame=>frame.cfen),labels:historyLabels,positions:historyPositions,index:historyIndex,camera:[view.pitch,view.yaw]}));
-  sessionHash = `#${params}`;
-  const url = new URL(location.pathname + location.search + sessionHash, location.origin).href;
-  $("session-file-note").hidden = sessionFits(url);
-  const hash = sessionFits(url) ? sessionHash : '#session-file';
-  if (location.hash !== hash) historyReplace(hash);
+      historyLabels = ["Start", ...moves];
+  if (location.hash !== (fits ? hash : "#local")) historyReplace(fits ? hash : "#local");
+}
+
+async function restoreSession(source) {
+  const prepared = parseSession(source, engine);
+  const { data, sequence: saved } = prepared;
+  const wasBusy = busy;
+  restoring = true;
+  busy = true;
+  try {
+    let lesson;
+    if (saved?.kind === "CHECKPOINT") {
+      const result = await compute({ op: "learn", cfen: saved.base }, "Restoring your beginner checkpoint…");
+      lesson = result.steps[0];
+      if (!lesson || lesson.moves.join(" ") !== saved.moves.join(" ") || lesson.after.cfen !== saved.frames.at(-1).cfen) {
+        throw new Error("The saved moves do not match this beginner checkpoint.");
+      }
+    }
+    freshState(prepared.history[data.cursor], data.scramble, data.base);
+    $("algorithm").value = data.draft;
+    if (lesson) { showLesson(lesson); setMode("lesson"); }
+    if (saved) {
+      await prepareSequence(saved.moves, saved.kind, saved.title, null, saved.stages, saved.frames);
+      sequence.index = saved.index;
+      sequence.selectedStage = saved.selectedStage;
+    }
+    history = prepared.history;
+    historyMoves = data.history.map(entry => entry.move);
+    historyPositions = data.history.map(entry => entry.position);
+    historyIndex = data.cursor;
+    historyLabels = data.explorer?.labels || data.history.map((entry, index) => index ? entry.move || "Move" : "Start");
+    if (data.explorer) {
+      $("mix-seed").value = data.explorer.seed;
+      [view.pitch, view.yaw] = data.explorer.camera;
+      view.orient();
+    }
+    showState(history[historyIndex]);
+    if (sequence) refreshPlayback();
+    notice("Session opened. Every move is ready.");
+  } finally { restoring = false; busy = wasBusy; updateControls(); }
+}
+
+function saveSession() {
+  const source = encodeSession(sessionData());
+  const url = URL.createObjectURL(new Blob([source], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "cube-session.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function copy(text, message) {
@@ -689,6 +778,8 @@ $("scrubber").addEventListener("input", event => jump(Number(event.target.value)
 $("reset").addEventListener("click", () => { freshState(initial); notice("Cube reset to solved."); });
 function restoreHistory(delta) {
   running = false;
+  if (busy || historyIndex + delta < 0 || historyIndex + delta >= history.length) return;
+  invalidateInput();
   historyIndex += delta;
   const position = historyPositions[historyIndex];
   if (sequence && position >= 0 && sequence.frames[position]?.cfen === history[historyIndex].cfen) {
@@ -718,19 +809,37 @@ $("import").addEventListener("click", () => safe(() => {
   notice("Physical cube state imported.");
 }));
 $("export").addEventListener("click", () => { $("cfen").value = state.cfen; $("cfen").select(); safe(() => copy(state.cfen, "CFEN copied. Paste it here later to restore your cube.")); });
+$("save-session").addEventListener("click", () => safe(() => { saveSession(); notice("Session saved."); }));
+$("open-session").addEventListener("click", () => $("session-file").click());
+$("session-file").addEventListener("change", () => safe(async () => {
+  const file = $("session-file").files[0];
+  $("session-file").value = "";
+  if (!file) return;
+  if (file.size > FILE_BYTES) throw new Error("Session files must be 16 MiB or smaller.");
+  const inputRevision = revision;
+  const source = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+  if (inputRevision !== revision || busy) throw new Error("The cube changed. Open the file again.");
+  await restoreSession(source);
+}));
 $("share").addEventListener("click", () => safe(async () => {
   if (!engine || busy || job) return;
+  const source = encodeSession(sessionData());
+  const link = location.href.split("#")[0] + sessionHash(source);
+  if (byteLength(link) > LINK_BYTES) {
+    saveSession();
+    notice("Too large for a link. Share the saved session file.");
+    return;
+  }
   persistHash();
-  if (!sessionFits(new URL(location.pathname + location.search + sessionHash, location.origin).href)) { saveSession(); notice("Saved session file. This experiment is too long for a link."); return; }
-  await copy(location.href, "Link copied. It includes the current cube, algorithm draft, sequence and playback position.");
+  await copy(link, "Link copied. Every move and playback position is included.");
 }));
 function historyReplace(hash) { window.history.replaceState(null, "", hash || location.pathname); }
 $("reload").addEventListener("click", () => safe(() => {
   if (busy || job || (restoring && state)) return;
-  if (engine && state) persistHash();
+  if (engine && state && persistHash() === false) return;
   location.reload();
 }));
-window.addEventListener("hashchange", () => { if (engine && !busy && !job) safe(() => restoreHash(location.hash.slice(1))); });
+window.addEventListener("hashchange", () => { if (engine && !busy) safe(() => restoreHash(location.hash.slice(1))); });
 window.addEventListener("keydown", event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.target.closest("input,textarea,select,[contenteditable]")) return;
   if (event.key === "?") { event.preventDefault(); $("keyboard-help").togglePopover(); return; }
@@ -774,16 +883,4 @@ function renderLog() {
   }
   if(end<history.length) {const more=document.createElement("span");more.textContent=`+${history.length-end} more`;log.append(more);}
 }
-function saveSession() {
-  persistHash();
-  const blob=new Blob([JSON.stringify({version:1,hash:sessionHash})],{type:"application/json"});
-  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="cube-session.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-$("save-session").onclick=()=>safe(saveSession);
-$("open-session").onchange=event=>safe(async()=>{
-  const file=event.target.files[0]; if(!file)return;
-  const session=JSON.parse(await file.text());
-  if(session.version!==1 || typeof session.hash!=="string" || !session.hash.startsWith("#"))throw new Error("Invalid session file.");
-  await restoreHash(session.hash.slice(1), true);
-});
 globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},rendered:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
