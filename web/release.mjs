@@ -1,10 +1,10 @@
-import {readFile,writeFile,readdir,copyFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,readdir,copyFile,mkdir,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-const root=process.cwd(),dist=path.join(root,'dist/web'),out=path.resolve(root,'../evidence');
+const root=process.cwd(),dist=path.join(root,'dist/web'),out=path.resolve(process.env.CUBE_EVIDENCE_DIR || path.join(root,'.scratch/explorer'));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const command=(name,args)=>execFileSync(name,args,{encoding:'utf8'}).trim();
 const source=command('git',['rev-parse','HEAD']);
@@ -32,6 +32,7 @@ if(process.argv.includes('--check')) {
  await writeFile(path.join(dist,'SHA256SUMS'),checksums);
  await writeFile(path.join(out,'release.json'),JSON.stringify(release,null,2)+'\n');
  await writeFile(path.join(out,'SHA256SUMS'),checksums);
+ await rm(path.join(out,'dist-web'),{recursive:true,force:true});
  await mkdir(path.join(out,'dist-web'),{recursive:true});
  for(const name of [...names,'release.json','SHA256SUMS'])await copyFile(path.join(dist,name),path.join(out,'dist-web',name));
  console.log(`Release ${source}: ${initialGzipBytes} initial gzip bytes, ${assets.length} assets`);

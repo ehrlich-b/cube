@@ -5,8 +5,8 @@ from pathlib import Path
 from nxn_oracle import Geometry
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT.parent/'evidence'
-OUT.mkdir(exist_ok=True)
+OUT=Path(os.environ.get('CUBE_EVIDENCE_DIR',ROOT/'.scratch/explorer'))
+OUT.mkdir(parents=True,exist_ok=True)
 g=Geometry(3)
 home=list(range(54))
 inverse=lambda m: m if m.endswith('2') else m[:-1] if m.endswith("'") else m+"'"
@@ -38,16 +38,17 @@ if __name__=='__main__':
  expected=[g.replay(home,a) if a not in invalid else home for a in algorithms]
  for name,command in [('native',[str(OUT/'permutation-native')]),('wasm',['nice','-n','10','node','web/test/permutations.cjs'])]:
   results=run(command)
+  observed={a:r['stickers'] for a,r in zip(algorithms,results)}
   assert len(results)==len(expected)
   for a,result,want in zip(algorithms,results,expected):
    assert bool(result['error'])==(a in invalid),(name,a,result)
    check(result['stickers'],want)
   print(f'PASS {name}: {len(algorithms)} complete 54-sticker permutations, inverses, fourth powers, grips, atomic rejection')
- # Prove checker rejects the precise failure classes it is intended to detect.
- for name,actual,want in [('wrong-sign',g.replay(home,"R'"),g.replay(home,'R')),('wrong-layer',g.replay(home,'2R'),g.replay(home,'R')),('partial-mutation',g.replay(home,'R'),home)]:
-  try: check(actual,want)
-  except AssertionError: print('PASS negative control rejected:',name)
-  else: raise AssertionError('checker accepted '+name)
+  # Feed observed engine faults to the same full-permutation checker.
+  for fault,actual,want in [('wrong-sign',observed["R'"],g.replay(home,'R')),('wrong-layer',observed['2R'],g.replay(home,'R')),('partial-mutation',observed['R'],home)]:
+   try: check(actual,want)
+   except AssertionError: print(f'PASS {name} negative control rejected:',fault)
+   else: raise AssertionError('checker accepted '+fault)
  fixtures={a:{f:g.replay(g.home,a)[i*9:(i+1)*9] for i,f in enumerate('FBLRUD')} for a in ['', 'R','R U','R U F',"R U F2 L' D B'", 'R U F2 L\' D B\' R U']}
  (OUT/'oracle-fixtures.json').write_text(json.dumps(fixtures,indent=2)+'\n')
  (OUT/'permutations.json').write_text(json.dumps({'algorithms':algorithms,'expected':expected,'controls':['wrong-sign','wrong-layer','partial-mutation']})+'\n')

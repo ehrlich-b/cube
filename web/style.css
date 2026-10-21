@@ -32,8 +32,9 @@ input[type=range]{color:#37553b}
 .move-log [aria-current="step"] { background:#264c3c; color:white; }
 .move-log span { font-size:12px; color:#526257; }
 .session-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:16px 0; }
-.file-action { display:flex; align-items:center; gap:8px; min-height:44px; font-size:13px; }
-.file-action input { max-width:200px; }
+.file-action { position:relative; display:flex; align-items:center; padding:0 12px; min-height:44px; font-size:13px; border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+.file-action input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+.file-action:focus-within { outline:2px solid #264c3c; outline-offset:2px; }
 button, select, input:not([type=range]), summary { min-height:44px; }
 button { min-width:44px; }
 .net-face span { position:relative; }

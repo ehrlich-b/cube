@@ -26,6 +26,7 @@
       <div class="workspace">
         <section class="cube-card" aria-label="Interactive cube">
           <div class="card-top"><span id="state-label" class="state-badge">Loading engine…</span><div class="view-toggle" aria-label="Cube view"><button id="view-3d" aria-pressed="true">3D cube</button><button id="view-net" aria-pressed="false">2D net</button></div></div>
+          <p id="renderer-note" class="muted" role="status" hidden>3D unavailable. You can still turn and solve the cube here.</p>
           <div id="stage" class="stage" aria-label="3D cube; drag stickers to turn layers, or the background to orbit" aria-describedby="view-hint" tabindex="0"><div class="cube-shadow"></div><div id="camera" class="camera"><div id="cube" class="cube"></div></div></div>
           <div id="net" class="net" hidden aria-label="Unfolded cube net"></div>
           <div class="viewer-foot"><span id="view-hint">Drags use Layer / Wide; background orbits</span><button id="home-view" class="text-button">Center view ↺</button></div>
@@ -71,7 +72,7 @@
         <div id="sequence-moves" class="sequence-moves" aria-label="Moves; click to jump to a position"></div>
       </section>
       <section class="state-card"><div><p class="eyebrow">TAKE YOUR CUBE WITH YOU</p><h2>Save or restore a state.</h2><p class="muted">CFEN records every sticker, including rotated grips.</p></div><div class="state-input"><label class="sr-only" for="cfen">Cube state in CFEN</label><input id="cfen" spellcheck="false" placeholder="YB|Y9/R9/B9/W9/O9/G9"><div><button id="import" class="secondary" disabled>Import</button><button id="export" class="secondary" disabled>Copy CFEN</button></div></div></section>
-      <div class="session-actions"><button id="save-session">Save session</button><label class="file-action">Open session<input id="open-session" type="file" accept="application/json"></label><span id="session-file-note" hidden>Too long for a link. Save a session file.</span></div>
+      <div class="session-actions"><button id="save-session" class="secondary">Save session</button><label class="file-action secondary">Open session<input id="open-session" type="file" accept="application/json" aria-label="Open session"></label><span id="session-file-note" hidden>Too long for a link. Save a session file before leaving.</span></div>
       <p id="notice" class="notice" role="status" aria-live="polite">Loading the cube engine…</p>
     </main>
     <footer><span>Six faces. Endless possibilities.</span><span>WCA notation · No account needed</span></footer>

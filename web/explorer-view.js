@@ -6,7 +6,23 @@ import { CubeView, stickerAddress, turnGeometry, colors } from './cube-view.js';
 export class ExplorerView extends CubeView {
   constructor(...args) {
     super(...args);
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  }
+  initializeGL() {
+    if (this.glAttempted) return;
+    this.glAttempted = true;
+    try {
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('webgl2', {antialias:true, alpha:true});
+      if (!context) throw new Error('WebGL2 unavailable');
+      this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+      this.buildGL();
+    } catch {
+      this.renderer?.dispose();
+      this.renderer?.domElement.remove();
+      this.renderer = null;
+    }
+  }
+  buildGL() {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.domElement.className = 'explorer-canvas';
     this.renderer.domElement.setAttribute('aria-label', 'Three dimensional 3 by 3 cube; use the labeled net for sticker colors');
@@ -39,7 +55,7 @@ export class ExplorerView extends CubeView {
     new ResizeObserver(()=>this.drawGL()).observe(this.stage);
   }
   hitSticker(event) {
-    if(this.size!==3) return null;
+    if(this.size!==3 || !this.renderer) return null;
     const box=this.renderer.domElement.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2((event.clientX-box.left)/box.width*2-1,1-(event.clientY-box.top)/box.height*2),this.glCamera);
     const hit=this.ray.intersectObjects(this.glStickers)[0]?.object;
@@ -57,7 +73,10 @@ export class ExplorerView extends CubeView {
   }
   orient() { super.orient(); this.drawGL(); }
   render(state) {
+    if(state.size===3) this.initializeGL();
     super.render(state);
+    document.getElementById('renderer-note').hidden = state.size!==3 || !!this.renderer;
+    if(!this.renderer) return;
     this.renderer.domElement.hidden=state.size!==3;
     this.camera.style.visibility=state.size===3?'hidden':'';
     if(state.size!==3) return;
@@ -72,10 +91,41 @@ export class ExplorerView extends CubeView {
     this.drawGL();
   }
   committedFaces() {
-    return Object.fromEntries([...'URFDLB'].map(face=>[face,this.glStickers.filter(t=>t.userData.face===face).map(t=>Object.keys(colors).find(color=>new THREE.Color(colors[color]).equals(t.material.color)))]));
+    if(!this.renderer) return Object.fromEntries([...'URFDLB'].map(face=>[face,[...this.root.querySelectorAll(`.sticker[data-face="${face}"]`)].sort((a,b)=>Number(a.dataset.index)-Number(b.dataset.index)).map(tile=>tile.dataset.color)]));
+    // Read actual rasterized sticker centers from six canonical viewpoints.
+    // No sticker metadata or source face arrays participate in the readback.
+    const target = new THREE.WebGLRenderTarget(300,300);
+    target.texture.colorSpace=THREE.SRGBColorSpace;
+    const camera = new THREE.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,20);
+    const rotation=this.model.rotation.clone(),pixel=new Uint8Array(4),result={};
+    const viewpoints={F:[0,0,8],B:[0,0,-8],R:[8,0,0],L:[-8,0,0],U:[0,8,0],D:[0,-8,0]};
+    const palette=Object.entries(colors).map(([name,value])=>[name,new THREE.Color(value)]);
+    const previous=this.renderer.getRenderTarget();
+    try {
+      this.model.rotation.set(0,0,0);
+      this.renderer.setRenderTarget(target);
+      for(const [face,position] of Object.entries(viewpoints)) {
+        camera.position.fromArray(position);
+        camera.up.set(0,1,0);
+        if(face==='U') camera.up.set(0,0,-1);
+        if(face==='D') camera.up.set(0,0,1);
+        camera.lookAt(0,0,0);camera.updateMatrixWorld();
+        this.renderer.render(this.scene,camera);
+        result[face]=[];
+        for(let row=0;row<3;row++) for(let col=0;col<3;col++) {
+          this.renderer.readRenderTargetPixels(target,col*100+50,(2-row)*100+50,1,1,pixel);
+          const color=new THREE.Color().setRGB(pixel[0]/255,pixel[1]/255,pixel[2]/255,THREE.SRGBColorSpace);
+          const match=palette.find(([,value])=>Math.max(Math.abs(value.r-color.r),Math.abs(value.g-color.g),Math.abs(value.b-color.b))<.015);
+          result[face].push(match?.[0] || `pixel:${[...pixel]}`);
+        }
+      }
+      return result;
+    } finally {
+      this.model.rotation.copy(rotation);this.renderer.setRenderTarget(previous);target.dispose();this.drawGL();
+    }
   }
   dragCandidates(sticker) {
-    if(this.size!==3) return super.dragCandidates(sticker);
+    if(this.size!==3 || !this.renderer) return super.dragCandidates(sticker);
     const face=sticker.dataset.face,index=Number(sticker.dataset.index);
     const p=new THREE.Vector3(...stickerAddress(face,Math.floor(index/3),index%3));
     const normal={R:[1,0,0],L:[-1,0,0],U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1]}[face];
@@ -92,7 +142,7 @@ export class ExplorerView extends CubeView {
     });
   }
   makeLayer(selected,axis) {
-    if(this.size!==3) return super.makeLayer(selected,axis);
+    if(this.size!==3 || !this.renderer) return super.makeLayer(selected,axis);
     for(const cubie of this.cubies) if(selected(cubie.userData.home)) this.slab.add(cubie);
     const view=this;
     return {style:{set transform(value) {

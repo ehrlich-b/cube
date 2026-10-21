@@ -34,15 +34,7 @@ type snapshot struct {
 }
 
 func parseMoves(text string) ([]cube.Move, error) {
-	if len(text) > 65536 {
-		return nil, fmt.Errorf("move input exceeds 65536 characters")
-	}
-	for _, token := range strings.Fields(text) {
-		if !webapi.ValidMoveToken(token) {
-			return nil, fmt.Errorf("invalid move %q; separate WCA moves with spaces", token)
-		}
-	}
-	return cube.ParseMoves(text)
+	return webapi.ParseMoves(text)
 }
 
 // Bound numeric runs before using the general NxN parser, just like cube learn.

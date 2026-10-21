@@ -10,14 +10,14 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const scratch = path.join(root, ".scratch");
+const scratch = process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "smoke") : path.join(root, ".scratch");
 const screens = path.join(scratch, "screens");
 await mkdir(screens, { recursive: true });
 // Playwright's throwaway profile, downloads and temporary artifacts stay here.
 process.env.TMPDIR = scratch;
 process.env.TMP = scratch;
 process.env.TEMP = scratch;
-const profile = await mkdtemp(path.join(scratch, "playwright-profile-"));
+const profile = await mkdtemp(path.join(scratch, "p-"));
 
 async function cachedChromium() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
@@ -254,6 +254,7 @@ async function savedStateRegressions(page, baseURL, solved) {
 
 async function stickerPoint(page, face, index) {
   const sticker = page.locator(`#cube .sticker[data-face="${face}"][data-index="${index}"]`);
+  await page.locator("#stage").scrollIntoViewIfNeeded(); // Keep gesture coordinates in view.
   const box = await sticker.boundingBox();
   assert.ok(box, `${face}${index} has a projected box`);
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -1078,6 +1079,7 @@ try {
     await dragSticker(page, drag);
     if (!drag.move) assert.equal(await page.locator("#undo").isDisabled(), true, "cancellation adds no history");
   }
+  await page.locator("#stage").scrollIntoViewIfNeeded(); // Keep gesture coordinates in view.
   const stage = await page.locator("#stage").boundingBox();
   const background = { x: stage.x + 12, y: stage.y + 12 };
   assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).id, background), "stage");

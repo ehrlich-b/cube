@@ -1,10 +1,6 @@
 package webapi
 
-import (
-	"fmt"
-	"github.com/ehrlich-b/cube/internal/cube"
-	"strings"
-)
+import "github.com/ehrlich-b/cube/internal/cube"
 
 // PermutationReceipt labels every sticker uniquely, then uses the real engine.
 // It is diagnostic data, not an expected permutation or a solver operation.
@@ -19,19 +15,9 @@ func PermutationReceipt(text string) map[string]any {
 			}
 		}
 	}
-	var err error
-	for _, token := range strings.Fields(text) {
-		if !ValidMoveToken(token) {
-			err = fmt.Errorf("invalid move %q", token)
-			break
-		}
-	}
+	moves, err := ParseMoves(text)
 	if err == nil {
-		var moves []cube.Move
-		moves, err = cube.ParseMoves(text)
-		if err == nil {
-			err = c.ApplyMoves(moves)
-		}
+		err = c.ApplyMoves(moves)
 	}
 	stickers := []int{}
 	for f := range c.Faces {

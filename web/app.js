@@ -121,6 +121,7 @@ function record(next, label = "Move") {
 function clearSequence() {
   running = false;
   sequence = null;
+  historyPositions = history.map(() => -1);
   $("playback").hidden = true;
   $("lesson-content").replaceChildren();
   $("search-result").replaceChildren();
@@ -607,7 +608,8 @@ function persistHash() {
   sessionHash = `#${params}`;
   const url = new URL(location.pathname + location.search + sessionHash, location.origin).href;
   $("session-file-note").hidden = sessionFits(url);
-  if (sessionFits(url) && location.hash !== sessionHash) historyReplace(sessionHash);
+  const hash = sessionFits(url) ? sessionHash : '#session-file';
+  if (location.hash !== hash) historyReplace(hash);
 }
 
 async function copy(text, message) {
@@ -748,7 +750,8 @@ safe(async () => {
   configureSize(3);
   freshState(initial);
   try {
-    if (pendingHash) {
+    if (pendingHash === 'session-file') notice('Open your saved session file to continue.', true);
+    else if (pendingHash) {
       if (!sessionFits(location.href)) throw new Error("Link exceeds 8 KiB. Open the session file instead.");
       await restoreHash(pendingHash);
     }

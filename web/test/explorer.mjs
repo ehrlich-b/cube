@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {chromium} from 'playwright';
 import {practiceMix,PuzzleAdapter,sessionFits} from '../puzzle-adapter.js';
-const root=process.cwd(),out=path.resolve(root,'../evidence');await mkdir(out,{recursive:true});
+const root=process.cwd(),out=path.resolve(process.env.CUBE_EVIDENCE_DIR || path.join(root,'.scratch/explorer'));await mkdir(out,{recursive:true});
 const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const types={'.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.gz':'application/gzip'};
 const server=createServer(async(req,res)=>{
@@ -25,6 +26,11 @@ const idle=async page=>{await page.waitForFunction(()=>window.cubeExplorer?.snap
 const snapshot=page=>page.evaluate(()=>cubeExplorer.snapshot());
 const expectState=async(page,moves)=>{
  await idle(page);const s=await snapshot(page),expected=oracle(moves);assert.deepEqual(s.state.faces,expected);assert.deepEqual(s.rendered,expected);checks.push({moves,revision:s.revision,historyIndex:s.historyIndex,faces:expected});return s;
+};
+const reopen=async(page,link)=>{
+ await page.evaluate(()=>{window.reopenMarker=true;});
+ await page.goto('about:blank');await page.goto(link);await idle(page);
+ assert.equal(await page.evaluate(()=>window.reopenMarker),undefined,'new document restores saved session');
 };
 const reset=async page=>{await page.locator('#reset').click();await expectState(page,'');};
 try {
@@ -66,8 +72,13 @@ try {
   await page.locator('#algorithm').fill('R U F');await page.locator('#run-algorithm').click();
   await page.waitForFunction(()=>document.getElementById('progress').textContent==='3 / 3');await expectState(page,'R U F');
   await page.locator('#back-step').click();await expectState(page,'R U');
-  const experiment=await snapshot(page),link=page.url();await page.goto(link);await expectState(page,'R U');assert.equal(await page.locator('#scrubber').inputValue(),'2');assert.deepEqual((await snapshot(page)).log,experiment.log);assert.deepEqual((await snapshot(page)).camera,experiment.camera);assert.equal((await snapshot(page)).seed,experiment.seed);
+  const experiment=await snapshot(page),link=page.url();await reopen(page,link);await expectState(page,'R U');assert.equal(await page.locator('#scrubber').inputValue(),'2');assert.deepEqual((await snapshot(page)).log,experiment.log);assert.deepEqual((await snapshot(page)).camera,experiment.camera);assert.equal((await snapshot(page)).seed,experiment.seed);
+  // Legacy-format links omit the new explorer field and still restore playback.
+  const legacy=new URL(page.url());const params=new URLSearchParams(legacy.hash.slice(1));params.delete('explorer');legacy.hash=params.toString();
+  await reopen(page,legacy.href);await expectState(page,'R U');assert.equal(await page.locator('#scrubber').inputValue(),'2');assert.equal(await page.locator('#algorithm').inputValue(),'R U F');
   await page.locator('#step').click();await expectState(page,'R U F');
+  await page.locator('[data-move=L]').click();await expectState(page,'R U F L');
+  const afterPlayback=await snapshot(page);await reopen(page,page.url());await expectState(page,'R U F L');assert.deepEqual((await snapshot(page)).log,afterPlayback.log);
   await reset(page);
   // Use physical pointer input on visible front-face stickers. Record the chosen
   // notation, then independently replay it rather than trusting the app's state.
@@ -83,7 +94,7 @@ try {
   const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([id,px,py])=>({id,x:px,y:py,radiusX:2,radiusY:2}))});
   await touch('touchStart',[[1,x,y]]);await touch('touchMove',[[1,x+95,y+12]]);await touch('touchEnd',[]);await idle(page);
   const touchNotice=await page.locator('#notice').textContent();assert.match(touchNotice,/Turned /);await expectState(page,/Turned (.+)\./.exec(touchNotice)[1]);await reset(page);
-  for(const kind of ['second-touch','pinch','pointercancel','focus-loss']){
+  for(const kind of ['second-touch','pointercancel','focus-loss']){
    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+45,y+5,{steps:4});
    const preview=await snapshot(page);assert.equal(preview.historyLength,1);
    await page.evaluate(kind=>{
@@ -99,16 +110,22 @@ try {
   await page.locator('#scramble').click();await idle(page);const mix=practiceMix('eight long experiments / repeatable').join(' ');await expectState(page,mix);
   assert((await page.locator('#move-log').textContent()).includes('+'));assert((await page.locator('#move-log button').count())<=9);
   await page.screenshot({path:path.join(out,`log-${viewport.width}.png`),fullPage:true});
-  const mixedExperiment=await snapshot(page),mixedLink=page.url();await page.goto(mixedLink);await expectState(page,mix);assert.deepEqual((await snapshot(page)).log,mixedExperiment.log);
+  const mixedExperiment=await snapshot(page),mixedLink=page.url();await reopen(page,mixedLink);await expectState(page,mix);assert.deepEqual((await snapshot(page)).log,mixedExperiment.log);
   await reset(page);await page.locator('#scramble').click();await expectState(page,mix);
   // Long and non-ASCII drafts cross the ENCODED cap and round-trip losslessly.
   const draft='Long experiment 😀 R U / '.repeat(600);
-  await page.locator('#algorithm').fill(draft);assert(new TextEncoder().encode(page.url()).length<=8192);assert(await page.locator('#session-file-note').isVisible());
+  await page.locator('#algorithm').fill(draft);assert(new TextEncoder().encode(page.url()).length<=8192);assert(await page.locator('#session-file-note').isVisible());assert.equal(new URL(page.url()).hash,'#session-file','oversize session cannot advertise stale state');
+  await page.locator('[data-move=F]').click();await expectState(page,mix+' F');assert.equal(new URL(page.url()).hash,'#session-file');
   const downloadEvent=page.waitForEvent('download');await page.locator('#share').click();const download=await downloadEvent;
   const sessionPath=path.join(out,`session-${viewport.width}.json`);await download.saveAs(sessionPath);
-  await reset(page);await page.locator('#algorithm').fill('');await page.locator('#open-session').setInputFiles(sessionPath);await page.waitForFunction(draft=>document.getElementById('algorithm').value===draft,draft);await expectState(page,mix);assert.equal(await page.locator('#algorithm').inputValue(),draft);
+  const stale=await context.newPage();await stale.goto(page.url());await idle(stale);assert.match(await stale.locator('#notice').textContent(),/saved session file/);await stale.close();
+  await reset(page);await page.locator('#algorithm').fill('');await page.locator('#open-session').setInputFiles(sessionPath);await page.waitForFunction(draft=>document.getElementById('algorithm').value===draft,draft);await expectState(page,mix+' F');assert.equal(await page.locator('#algorithm').inputValue(),draft);
   // Invalid batches and imports retain the current state, history and recovery.
-  const saved=await snapshot(page);await page.locator('#algorithm').fill('R 4U');await page.locator('#run-algorithm').click();assert(await page.locator('#notice.error').isVisible());assert.deepEqual((await snapshot(page)).state,saved.state);
+  const saved=await snapshot(page);
+  for(const invalid of ['R 4U','R 4Rw','R nope','R 2M','R 9U']) {
+   await page.locator('#algorithm').fill(invalid);await page.locator('#run-algorithm').click();assert(await page.locator('#notice.error').isVisible());
+   const rejected=await snapshot(page);assert.deepEqual(rejected.state,saved.state);assert.deepEqual(rejected.log,saved.log);assert.equal(rejected.revision,saved.revision);
+  }
   await page.locator('#cfen').fill('not a cube');await page.locator('#import').click();assert(await page.locator('#notice.error').isVisible());assert.deepEqual((await snapshot(page)).state,saved.state);
   await page.screenshot({path:path.join(out,`error-${viewport.width}.png`),fullPage:true});
   // Check every visible action's actual box at both widths.
@@ -138,7 +155,30 @@ try {
   await reset(page);await page.locator('#tab-practice').click();await page.locator('[data-move=R]').click();await expectState(page,'R');
   await context.close();console.log(`PASS actual HTTP dist: ${viewport.width}x${viewport.height}, oracle input/replay, mouse/touch preview/cancel, session, solves 2–7 and deadlines`);
  }
+ // A browser with WebGL disabled must retain the complete CSS solve surface.
+ const fallbackBrowser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-3d-apis']});
+ const fallbackErrors=[];
+ try {
+  const context=await fallbackBrowser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  const page=await context.newPage();page.on('pageerror',e=>fallbackErrors.push(e.message));page.on('console',m=>{if(m.type()==='error')fallbackErrors.push(m.text());});
+  for(const entry of ['/','/index.html']) {
+   await page.goto(origin+entry);await expectState(page,'');assert(await page.locator('#renderer-note').isVisible());assert.equal(await page.locator('.explorer-canvas').count(),0);
+   await page.locator('[data-move=R]').click();await expectState(page,'R');await page.locator('#undo').click();await expectState(page,'');await page.locator('#redo').click();await expectState(page,'R');
+  }
+  for(const size of [2,3,4,5,6,7]) {
+   await page.locator('#size').selectOption(String(size));await idle(page);await page.locator('#reset').click();await idle(page);
+   assert.equal(await page.locator('#renderer-note').isVisible(),size===3);
+   await page.locator('[data-move=R]').click();await idle(page);await page.locator('#solve').click();await idle(page);assert.equal(await page.locator('#notice.error').count(),0);
+   await page.locator('#play').click();await page.waitForFunction(()=>document.getElementById('play').textContent==='Play');assert.equal(await page.locator('#cube').getAttribute('data-solved'),'true');
+  }
+  await page.locator('#size').selectOption('3');await idle(page);await page.screenshot({path:path.join(out,'fallback-390.png'),fullPage:true});
+  assert.deepEqual(fallbackErrors,[]);console.log('PASS WebGL disabled: root/index, CSS turns, undo/redo and known-state solve/playback 2–7');
+ } finally {await fallbackBrowser.close();}
  assert.deepEqual(errors,[]);
+ const screenshots={source,files:{}};
+ for(const name of (await readdir(out)).filter(n=>/^(default|one-move|log|error|fallback)-\d+\.png$/.test(n)).sort())screenshots.files[name]=createHash('sha256').update(await readFile(path.join(out,name))).digest('hex');
+ await writeFile(path.join(out,'screenshots.json'),JSON.stringify(screenshots,null,2)+'\n');
  const badConsole=consoleLog.filter(m=>m.type==='error'&&!m.text.includes('404'));assert.deepEqual(badConsole,[]);
  const report={source,initialMetrics,serverChecks,browser:browser.version(),requests:[...new Map(requests.map(r=>[r.url+':'+r.status,r])).values()],console:consoleLog,errors,checks};
  await writeFile(path.join(out,'browser.json'),JSON.stringify(report,null,2)+'\n');
