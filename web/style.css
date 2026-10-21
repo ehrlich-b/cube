@@ -23,3 +23,20 @@ button:focus{outline:3px solid #42663b;outline-offset:3px}
 .checkpoints{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.checkpoints button{background:#edf1e4;color:#365c3d;border:1px solid #ccd8be;border-radius:7px;padding:10px 12px;font-size:12px;min-height:40px}.checkpoints button[aria-current=step]{background:#29563c;color:white}.checkpoint-state{display:block;color:#52664c;font-size:12px;line-height:1.6;margin:8px 0 12px}
 
 input[type=range]{color:#37553b}
+
+.explorer-canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+.seed-field { display:flex; align-items:center; gap:12px; padding:0 24px 12px; font-size:13px; }
+.seed-field input { min-width:0; width:150px; }
+.move-log { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:12px 24px; border-top:1px solid var(--line); }
+.move-log button { padding:4px 10px; font-size:12px; }
+.move-log [aria-current="step"] { background:#264c3c; color:white; }
+.move-log span { font-size:12px; color:#526257; }
+.session-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:16px 0; }
+.file-action { display:flex; align-items:center; gap:8px; min-height:44px; font-size:13px; }
+.file-action input { max-width:200px; }
+button, select, input:not([type=range]), summary { min-height:44px; }
+button { min-width:44px; }
+.net-face span { position:relative; }
+.net-face::before { content:attr(data-face); position:absolute; font-weight:700; color:#16231e; text-shadow:0 1px white; z-index:1; pointer-events:none; }
+.net-face { position:relative; }
+button.primary, button.secondary, .algorithm-actions button, .checkpoints button { min-height:44px; }

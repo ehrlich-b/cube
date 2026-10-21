@@ -43,3 +43,7 @@ web/wasm_exec.js
 web/solver-assets.js
 web/*.bin.gz
 web/node_modules/
+
+web/three.module.js
+web/three.core.js
+web/THREE-LICENSE.txt

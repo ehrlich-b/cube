@@ -37,8 +37,9 @@ export class CubeView {
     this.yaw = -33;
     this.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     stage.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || !event.isPrimary || this.drag) return;
-      const sticker = event.target.closest(".sticker");
+      if (!event.isPrimary || this.drag) { this.cancelDrag(); return; }
+      if (event.button !== 0) return;
+      const sticker = this.hitSticker?.(event) ?? event.target.closest(".sticker");
       if (sticker && !this.onTurnStart?.()) return;
       this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: this.yaw, pitch: this.pitch,
         candidates: sticker ? this.dragCandidates(sticker) : null };
@@ -55,6 +56,8 @@ export class CubeView {
     stage.addEventListener("pointercancel", event => this.endDrag(event, true));
     stage.addEventListener("lostpointercapture", event => this.endDrag(event, true));
     window.addEventListener("blur", () => this.cancelDrag());
+    stage.addEventListener("blur", () => this.cancelDrag());
+    document.addEventListener("visibilitychange", () => { if(document.hidden) this.cancelDrag(); });
     stage.addEventListener("keydown", event => {
       if (event.key === "Escape" && this.drag) { event.preventDefault(); this.cancelDrag(); return; }
       if (!event.key.startsWith("Arrow")) return;
@@ -386,6 +389,7 @@ export class CubeView {
           if (this.size > 3) sticker.style.fill = colors[color];
           sticker.dataset.color = color;
           this.tiles.get(`${face}:${index}`).style.background = colors[color];
+          this.tiles.get(`${face}:${index}`).setAttribute("aria-label", `${face} row ${Math.floor(index / size) + 1} column ${index % size + 1}: ${color}`);
         }
       });
       this.netFaces.get(face).setAttribute("aria-label", `${face} face: ${stickers.join(" ")}`);
@@ -441,6 +445,8 @@ export class CubeView {
       const netFace = document.createElement("div");
       netFace.className = `net-face ${face}`;
       netFace.dataset.face = face;
+      netFace.setAttribute("role", "group");
+      netFace.setAttribute("aria-label", `${face} face`);
       for (let index = 0; index < size * size; index++) {
         const position = stickerAddress(face, Math.floor(index / size), index % size, size);
         let sticker;
@@ -464,6 +470,7 @@ export class CubeView {
         sticker.dataset.face = face;
         sticker.dataset.index = index;
         const tile = document.createElement("span");
+        tile.setAttribute("role", "img");
         netFace.append(tile);
         this.stickers.set(`${face}:${index}`, sticker);
         this.tiles.set(`${face}:${index}`, tile);

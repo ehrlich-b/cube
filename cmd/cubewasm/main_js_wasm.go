@@ -97,6 +97,9 @@ func tokens(moves []cube.Move) []string {
 }
 
 func dispatch(req request) (any, error) {
+	if req.Op == "permutation" {
+		return webapi.PermutationReceipt(req.Moves), nil
+	}
 	size := req.Size
 	if size == 0 {
 		size = 3

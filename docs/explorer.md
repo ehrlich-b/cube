@@ -1,0 +1,36 @@
+# Cube explorer preview
+
+The default 3×3 answers “what happens if I make this turn?” Drag a sticker to
+preview a layer and release to commit it; drag the background or use arrow keys
+to orbit. Layer and Wide choose the same moves for drags, buttons and keys.
+A second touch, a canceled pointer, Escape or lost focus cancels the preview.
+Use the labeled net for a flat view of every sticker.
+
+Practice seed repeats a 20-move mix. Undo, redo and the compact move log restore
+committed positions. The log shows up to nine positions with an inline remainder.
+An algorithm adds verified playback; size 2–7 known-state solving, lessons,
+search, cancellation and saved links remain available in the existing controls.
+Only the 3×3 surface uses Three.js 0.180.0 and WebGL2.
+
+Share saves the current cube, editor draft, prepared sequence and playhead,
+plus the 3×3 seed, log and camera using optional legacy-compatible link fields.
+The limit is 8 KiB of encoded URL bytes. A longer experiment downloads a lossless
+JSON session instead; Save session and Open session are always available.
+The engine validates a whole imported experiment before replacing the current
+one. Sessions are local files, with no remote solver or storage service.
+
+PuzzleAdapter publishes capabilities, a copied state snapshot and a monotonic
+revision. Committed state or puzzle changes increment the revision. Camera and
+preview changes do not. Solver results must match the revision that requested
+them; state changes cancel the pending computation.
+
+Build with `make web-pages` (Go, Node and npm are required). It installs the
+locked local renderer dependency when needed and exports a static `dist/web`.
+Serve that directory with an ordinary HTTP server. The HTTP acceptance fixture
+is `web/test/explorer.mjs`; the independent geometry fixture is the retained
+`test/nxn_oracle.py`, exercised by `test/explorer_oracle.py` against both native
+and real Wasm. `web/release.mjs` binds release metadata and checksums to the
+current committed source after the HTTP run records its runtime requests.
+
+This is a playable static preview. Desktop Chromium and a 390×844 touch viewport
+are automated checks; physical-device and full release qualification remain open.

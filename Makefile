@@ -28,7 +28,13 @@ run:
 	go run -p 2 ./cmd/cube
 
 # Static website; no JavaScript bundler or npm build step.
-web:
+web/node_modules/three/build/three.module.js: web/package-lock.json
+	npm ci --prefix web
+
+web: web/node_modules/three/build/three.module.js
+	cp web/node_modules/three/build/three.module.js web/three.module.js
+	cp web/node_modules/three/build/three.core.js web/three.core.js
+	cp web/node_modules/three/LICENSE web/THREE-LICENSE.txt
 	mkdir -p .scratch
 	GOOS=js GOARCH=wasm go build -p 2 -trimpath -ldflags="-s -w" -o web/cube.wasm ./cmd/cubewasm
 	node web/optimize-wasm.mjs

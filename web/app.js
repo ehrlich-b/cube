@@ -1,9 +1,13 @@
 import { loadEngine } from "./engine.js";
-import { CubeView } from "./cube-view.js";
+import { ExplorerView } from "./explorer-view.js";
+import { PuzzleAdapter, practiceMix, sessionFits } from "./puzzle-adapter.js";
 import { solverAssets } from "./solver-assets.js";
 
 const $ = id => document.getElementById(id);
-const view = new CubeView($("cube"), $("net"), $("camera"), $("stage"));
+const view = new ExplorerView($("cube"), $("net"), $("camera"), $("stage"));
+const adapter = new PuzzleAdapter();
+let sessionHash = "";
+let historyLabels = ["Start"];
 let engine, state, initial, history = [], historyPositions = [], historyIndex = 0, busy = false, running = false, sequence = null, job = null;
 let scramble = "", baseCFEN = "", currentMode = "practice";
 let restoring = true;
@@ -37,13 +41,17 @@ function updateControls() {
   $("play").textContent = running ? "Pause" : "Play";
   $("cancel-task").hidden = !job;
   $("reload").disabled = busy || !!job || (restoring && !!state);
+  if (engine && state) renderLog();
   if (engine && state && !busy && !job && !restoring) persistHash();
 }
 
 function showState(next) {
   if (size !== next.size) configureSize(next.size);
+  if (state && (state.cfen !== next.cfen || state.size !== next.size)) job?.cancel();
   state = next;
+  adapter.commit(next);
   view.render(state);
+  renderLog();
   $("state-label").textContent = state.solved ? "● Solved" : "● Mixed";
   $("state-label").classList.toggle("mixed", !state.solved);
   $("cfen").value = state.cfen;
@@ -100,7 +108,9 @@ function updateViewHint() {
     `Drags use Layer ${$("turn-layer").value} · ${$("turn-width").value === "wide" ? "Wide" : "Single"}; background orbits`;
 }
 
-function record(next) {
+function record(next, label = "Move") {
+  historyLabels = historyLabels.slice(0, historyIndex + 1);
+  historyLabels.push(label);
   history = history.slice(0, historyIndex + 1);
   history.push(next);
   historyPositions = historyPositions.slice(0, historyIndex + 1);
@@ -118,6 +128,7 @@ function clearSequence() {
 
 function freshState(next, newScramble = "", newBase = "") {
   clearSequence();
+  historyLabels = ["Start"];
   history = [next];
   historyPositions = [-1];
   historyIndex = 0;
@@ -130,7 +141,7 @@ function freshState(next, newScramble = "", newBase = "") {
 async function turn(token, duration = Number($("speed").value), settle = null, next = null) {
   next ??= engine({ op: "twist", cfen: state.cfen, moves: token }).state;
   await (settle ? settle() : view.animate(token, duration));
-  record(next);
+  record(next, token);
   showState(next);
 }
 
@@ -284,7 +295,7 @@ function jump(index, selectedStage = null) {
   running = false;
   index = Math.max(0, Math.min(sequence.moves.length, index));
   // A scrub is one undoable state change, rather than invented physical turns.
-  record(sequence.frames[index]);
+  record(sequence.frames[index], `Step ${index}`);
   sequence.index = index;
   sequence.selectedStage = selectedStage;
   showState(sequence.frames[index]);
@@ -325,6 +336,7 @@ async function playSequence() {
 function compute(request, label) {
   if (job) throw new Error("Another task is already running.");
   running = false;
+  const requestedRevision = adapter.revision;
   const retainWorker = size !== 3;
   const worker = retainWorker ? (computeWorker ??= new Worker(new URL("./worker.js", import.meta.url), { type: "module" })) :
     new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
@@ -355,6 +367,7 @@ function compute(request, label) {
       $("cancel-search").hidden = true;
       $("find").hidden = false;
       updateControls();
+      if (!error && !adapter.accepts(requestedRevision)) error = new Error("Cube changed. Solve again.");
       if (error) reject(error); else resolve({ ...result, ...(frames ? { frames } : {}), computedWallMs: computedWallMs ?? performance.now() - started });
     };
     const timeout = request.op === "solve" && size !== 3 ? 120000 : 30000;
@@ -467,16 +480,7 @@ async function find() {
 }
 
 function randomScramble() {
-  const faces = "RULDFB", suffixes = ["", "'", "2"], moves = [];
-  let last;
-  for (let i = 0; i < 20; i++) {
-    let face;
-    do { face = faces[crypto.getRandomValues(new Uint32Array(1))[0] % 6]; } while (face === last);
-    const depth = size > 3 ? 1 + crypto.getRandomValues(new Uint32Array(1))[0] % Math.floor(size / 2) : 1;
-    moves.push((depth === 1 ? "" : depth) + face + suffixes[crypto.getRandomValues(new Uint32Array(1))[0] % 3]);
-    last = face;
-  }
-  return moves;
+  return practiceMix($("mix-seed").value || "practice", size);
 }
 
 async function mix() {
@@ -503,7 +507,8 @@ async function algorithm() {
   await playSequence();
 }
 
-async function restoreHash(text) {
+async function restoreHash(text, allowLarge = false) {
+  if (!allowLarge && !sessionFits(new URL(location.pathname + location.search + "#" + text, location.origin).href)) throw new Error("Link exceeds 8 KiB. Open the session file instead.");
   const params = new URLSearchParams(text);
   const newBase = params.get("state") || "";
   const newScramble = params.get("scramble") || "";
@@ -529,6 +534,14 @@ async function restoreHash(text) {
   if (!Array.isArray(stages) || stages.some(stage => !stage || typeof stage.name !== "string" || !Number.isInteger(stage.turns) || !Array.isArray(stage.cases) || stage.cases.some(name => typeof name !== "string") || !Array.isArray(stage.moves) || stage.moves.some(move => typeof move !== "string")) || (stages.length && stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" "))) {
     throw new Error("Invalid playback stages in this link.");
   }
+  const explorer = params.has("explorer") ? JSON.parse(params.get("explorer")) : null;
+  let savedHistory;
+  if (explorer) {
+    if (nextSize !== 3 || explorer.version !== 1 || typeof explorer.seed !== "string" || explorer.seed.length > 100 || !Array.isArray(explorer.history) || !explorer.history.length || !Array.isArray(explorer.labels) || explorer.labels.length !== explorer.history.length || explorer.labels.some(label => typeof label !== "string") || !Number.isInteger(explorer.index) || explorer.index < 0 || explorer.index >= explorer.history.length || !Array.isArray(explorer.camera) || explorer.camera.length !== 2 || explorer.camera.some(value => !Number.isFinite(value) || Math.abs(value) > 36000)) throw new Error("Invalid explorer session.");
+    savedHistory = explorer.history.map(cfen => engine({op:"state",size:3,cfen}).state);
+    if (explorer.positions && (!Array.isArray(explorer.positions) || explorer.positions.length !== savedHistory.length || explorer.positions.some((position, i) => !Number.isInteger(position) || position < -1 || position > moves.length || (position >= 0 && engine({op:"twist",cfen:next.cfen,moves:moves.slice(0,position).join(" ")}).state.cfen !== savedHistory[i].cfen)))) throw new Error("Invalid saved log positions.");
+    if (savedHistory[explorer.index].cfen !== current.cfen) throw new Error("Saved log does not match the current cube.");
+  }
   const wasBusy = busy;
   restoring = true;
   busy = true;
@@ -550,12 +563,20 @@ async function restoreHash(text) {
     if (lesson) { showLesson(lesson); setMode("lesson"); }
     if (moves.length || params.has("index")) {
       await prepareSequence(moves, kind, title, null, stages, frames);
+      historyLabels = ["Start", ...sequence.moves.slice(0, index)];
       history = sequence.frames.slice(0, index + 1);
       historyPositions = history.map((_, position) => position);
       historyIndex = index;
       sequence.index = index;
       showState(current);
       refreshPlayback();
+    }
+    if (explorer) {
+      history = savedHistory; historyLabels = explorer.labels; historyIndex = explorer.index;
+      historyPositions = explorer.positions || history.map(frame => sequence ? sequence.frames.findIndex(candidate => candidate.cfen === frame.cfen) : -1);
+      $("mix-seed").value = explorer.seed;
+      [view.pitch, view.yaw] = explorer.camera;
+      view.orient(); renderLog();
     }
   } finally { restoring = false; busy = wasBusy; updateControls(); }
   updateControls();
@@ -582,8 +603,11 @@ function persistHash() {
     params.set("title", sequence.title);
     if (sequence.stages.length) params.set("stages", JSON.stringify(sequence.stages.map(stage => ({ ...stage, after: stage.after ? { cfen: stage.after.cfen } : undefined }))));
   }
-  const hash = `#${params}`;
-  if (location.hash !== hash) historyReplace(hash);
+  if (size === 3) params.set("explorer", JSON.stringify({version:1,seed:$("mix-seed").value,history:history.map(frame=>frame.cfen),labels:historyLabels,positions:historyPositions,index:historyIndex,camera:[view.pitch,view.yaw]}));
+  sessionHash = `#${params}`;
+  const url = new URL(location.pathname + location.search + sessionHash, location.origin).href;
+  $("session-file-note").hidden = sessionFits(url);
+  if (sessionFits(url) && location.hash !== sessionHash) historyReplace(sessionHash);
 }
 
 async function copy(text, message) {
@@ -695,6 +719,7 @@ $("export").addEventListener("click", () => { $("cfen").value = state.cfen; $("c
 $("share").addEventListener("click", () => safe(async () => {
   if (!engine || busy || job) return;
   persistHash();
+  if (!sessionFits(new URL(location.pathname + location.search + sessionHash, location.origin).href)) { saveSession(); notice("Saved session file. This experiment is too long for a link."); return; }
   await copy(location.href, "Link copied. It includes the current cube, algorithm draft, sequence and playback position.");
 }));
 function historyReplace(hash) { window.history.replaceState(null, "", hash || location.pathname); }
@@ -723,8 +748,39 @@ safe(async () => {
   configureSize(3);
   freshState(initial);
   try {
-    if (pendingHash) await restoreHash(pendingHash);
+    if (pendingHash) {
+      if (!sessionFits(location.href)) throw new Error("Link exceeds 8 KiB. Open the session file instead.");
+      await restoreHash(pendingHash);
+    }
     else notice("Ready when you are. Turn a face or start with a scramble.");
   } finally { restoring = false; }
   updateControls();
 });
+
+function renderLog() {
+  const log = $("move-log");
+  const start = Math.max(0, historyIndex - 7), end = Math.min(history.length, start + 9);
+  log.replaceChildren();
+  if (start) { const more=document.createElement("span"); more.textContent=`+${start} more`;log.append(more); }
+  for(let i=start;i<end;i++) {
+    const button=document.createElement("button"); button.textContent=`${i} · ${historyLabels[i] || "Step"}`;
+    button.setAttribute("aria-label",`Restore move ${i}: ${historyLabels[i] || "Step"}`);
+    button.setAttribute("aria-current",i===historyIndex?"step":"false");
+    button.disabled=busy || !!job;
+    button.onclick=()=>restoreHistory(i-historyIndex);log.append(button);
+  }
+  if(end<history.length) {const more=document.createElement("span");more.textContent=`+${history.length-end} more`;log.append(more);}
+}
+function saveSession() {
+  persistHash();
+  const blob=new Blob([JSON.stringify({version:1,hash:sessionHash})],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="cube-session.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$("save-session").onclick=()=>safe(saveSession);
+$("open-session").onchange=event=>safe(async()=>{
+  const file=event.target.files[0]; if(!file)return;
+  const session=JSON.parse(await file.text());
+  if(session.version!==1 || typeof session.hash!=="string" || !session.hash.startsWith("#"))throw new Error("Invalid session file.");
+  await restoreHash(session.hash.slice(1), true);
+});
+globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},rendered:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
