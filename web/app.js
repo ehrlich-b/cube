@@ -78,7 +78,7 @@ function configureSize(nextSize) {
   initial = engine({ op: "state", size }).state;
   $("size").value = size;
   $("size-label").textContent = `${size} × ${size}`;
-  $("layer-max").textContent = size;
+  $("layer-max").textContent = Math.min(7, size);
   $("size-note").hidden = size === 3;
   for (const option of $("solve-method").options) {
     option.hidden = option.disabled = (option.value === "reduction") === (size === 3);

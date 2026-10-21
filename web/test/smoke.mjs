@@ -1381,8 +1381,9 @@ try {
   await idle(page);
   await page.waitForFunction(() => document.getElementById("cube").dataset.solved === "true");
   await page.locator("#share").click();
-  assert.match(page.url(), /scramble=R\+U/);
-  assert.match(page.url(), /alg=/);
+  const sharedExperiment = JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("session"));
+  assert.equal(sharedExperiment.scramble, "R U");
+  assert.deepEqual(sharedExperiment.sequence.moves, ["U\'", "R\'"]);
   assert.equal(await page.evaluate(() => globalThis.copiedText), page.url());
   console.log("PASS browser: relative-path hosting and shareable scramble/algorithm hash");
 
