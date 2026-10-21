@@ -112,7 +112,7 @@ try {
   await page.locator('#cfen').fill('not a cube');await page.locator('#import').click();assert(await page.locator('#notice.error').isVisible());assert.deepEqual((await snapshot(page)).state,saved.state);
   await page.screenshot({path:path.join(out,`error-${viewport.width}.png`),fullPage:true});
   // Check every visible action's actual box at both widths.
-  for(const target of await page.locator('button:visible,select:visible').all()){
+  for(const target of await page.locator('button:visible,select:visible,a:visible,summary:visible,input:visible:not([type=range]),textarea:visible').all()){
    const b=await target.boundingBox();assert(b.height>=44 && b.width>=44,`${await target.getAttribute('id')} touch target ${JSON.stringify(b)}`);
   }
   // Real quick solves, lazily loaded local data, independent final replay.

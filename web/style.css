@@ -40,3 +40,4 @@ button { min-width:44px; }
 .net-face::before { content:attr(data-face); position:absolute; font-weight:700; color:#16231e; text-shadow:0 1px white; z-index:1; pointer-events:none; }
 .net-face { position:relative; }
 button.primary, button.secondary, .algorithm-actions button, .checkpoints button { min-height:44px; }
+.brand { min-height:44px; }
