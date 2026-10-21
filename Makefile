@@ -31,6 +31,12 @@ run:
 web/node_modules/three/build/three.module.js: web/package-lock.json
 	npm ci --prefix web
 
+# Install the locked Playwright browser locally instead of relying on a user's cache.
+# Run browser fixtures with PLAYWRIGHT_BROWSERS_PATH=0 to use this installation.
+.PHONY: web-browser
+web-browser: web/node_modules/three/build/three.module.js
+	PLAYWRIGHT_BROWSERS_PATH=0 node web/node_modules/playwright/cli.js install chromium
+
 web: web/node_modules/three/build/three.module.js
 	cp web/node_modules/three/build/three.module.js web/three.module.js
 	cp web/node_modules/three/build/three.core.js web/three.core.js
