@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Independently replay Wasm receipts with integer 3D sticker geometry."""
 import json
+import os
 from collections import defaultdict
 from pathlib import Path
 from nxn_oracle import Geometry, CFEN_ORDER, parity
@@ -58,7 +59,8 @@ def properties(g, state):
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    receipts = json.loads((root / '.scratch/reduction-receipts.json').read_text())
+    evidence = Path(os.environ.get('WEB_EVIDENCE', root / '.scratch'))
+    receipts = json.loads((evidence / 'reduction-receipts.json').read_text())
     assert len(receipts) == 5
     summary = []
     for receipt in receipts:
@@ -90,7 +92,7 @@ def main():
         assert g.replay(state, inverse) == start
         summary.append(dict(name=receipt['name'], moves=offset, boundaries=boundaries))
         print(f"PASS independent geometry: {receipt['name']}, all five boundaries, parity, final CFEN and inverse replay")
-    (root / '.scratch/reduction-oracle.json').write_text(json.dumps(summary, indent=2) + '\n')
+    (evidence / 'reduction-oracle.json').write_text(json.dumps(summary, indent=2) + '\n')
 
 
 if __name__ == '__main__':

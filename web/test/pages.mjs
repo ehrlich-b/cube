@@ -9,7 +9,7 @@ import { chromium } from "playwright";
 import { exportPages, readRuntimeAssets } from "../build-pages.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const scratch = path.join(root, ".scratch");
+const scratch = process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "pages") : path.join(root, ".scratch");
 await mkdir(scratch, { recursive: true });
 process.env.TMPDIR = process.env.TMP = process.env.TEMP = scratch;
 const temporary = await mkdtemp(path.join(scratch, "pages-test-"));
@@ -587,13 +587,13 @@ try {
   await page.screenshot({ path: path.join(scratch, "pages-390x844.png"), fullPage: true });
   await context.close();
   context = null;
-  const wasmBuild = JSON.parse(await readFile(path.join(scratch, "wasm-build.json"), "utf8"));
+  const wasmBuild = JSON.parse(await readFile(path.join(root, ".scratch/wasm-build.json"), "utf8"));
   report.sizes = sizes(originalFiles, wasmBuild.optimized);
   assert.equal(report.sizes.wasm.raw, wasmBuild.raw, "The exported wasm matches the measured build");
   report.wasmBuild = wasmBuild;
   console.log(`Bytes: ${JSON.stringify({ ...report.sizes, firstLoadRaw })}; gzip level 9 / Brotli quality 11 estimates, per file`);
   await writeFile(path.join(scratch, "pages-readiness.json"), JSON.stringify(report, null, 2) + "\n");
-  console.log("PASS test-pages; report .scratch/pages-readiness.json, screenshot .scratch/pages-390x844.png");
+  console.log(`PASS test-pages; report ${path.join(scratch, "pages-readiness.json")}, screenshot ${path.join(scratch, "pages-390x844.png")}`);
 } finally {
   if (context) await context.close();
   await rm(temporary, { recursive: true, force: true });
