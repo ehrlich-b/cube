@@ -25,7 +25,7 @@ export async function exportPages(assets, destination) {
   for (const [name, bytes] of assets) {
     let body = bytes;
     if (/\.(html|css|js|svg)$/.test(name)) {
-      body = bytes.toString("utf8").replace(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz))\b/g, (reference, asset) => {
+      body = bytes.toString("utf8").replace(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g, (reference, asset) => {
         if (!names.has(asset)) throw new Error(`Unknown runtime asset ${asset} in ${name}`);
         return `./${names.get(asset)}`;
       });

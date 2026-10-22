@@ -206,7 +206,7 @@ try {
   // Tab through the actual DOM order, including the cube's keyboard surface.
   await page.evaluate(() => document.activeElement.blur());
   const focusOrder = [];
-  for (const expected of [".brand", "#help-toggle", "#share", "#size", "#view-3d", "#view-net", "#stage", "#home-view", "#scramble", "#solve-method", "#solve", "#reset", "#tab-practice"]) {
+  for (const expected of [".brand", "#help-toggle", "#share", "#size", "#view-3d", "#view-net", "#stage", "#home-view", "#mix-seed", "#scramble", "#solve-method", "#solve", "#reset", "#move-log button[aria-current=step]", "#tab-practice"]) {
     await page.keyboard.press("Tab");
     assert.ok(await page.locator(expected).evaluate(node => node === document.activeElement), `Keyboard focus follows DOM order: ${expected}`);
     focusOrder.push(expected);
