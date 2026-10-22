@@ -81,8 +81,9 @@ function rejects(request, pattern) {
     receipts.push({ ...fixture, start, ...solution });
     console.log(`PASS reduction checkpoints: ${fixture.name}, ${solution.moves.length} moves`);
   }
-  fs.mkdirSync(path.join(__dirname, "../../.scratch"), { recursive: true });
-  fs.writeFileSync(path.join(__dirname, "../../.scratch/reduction-receipts.json"), JSON.stringify(receipts, null, 2) + "\n");
+  const evidence = process.env.WEB_EVIDENCE || path.join(__dirname, "../../.scratch");
+  fs.mkdirSync(evidence, { recursive: true });
+  fs.writeFileSync(path.join(evidence, "reduction-receipts.json"), JSON.stringify(receipts, null, 2) + "\n");
 
   const solved = call({ op: "state" }).state;
   assert.equal(solved.cfen, "YB|Y9/R9/B9/W9/O9/G9");
