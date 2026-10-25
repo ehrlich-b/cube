@@ -59,6 +59,9 @@ func TestPermutationReceiptInvalidInputs(t *testing.T) {
 	first, _ := assertReceipt("")
 	first[0] = -1
 	second, errText := assertReceipt("")
+	if first[0] != -1 {
+		t.Errorf("second receipt overwrote first receipt sticker 0: got %d, want -1", first[0])
+	}
 	if errText != "" {
 		t.Errorf("second empty-input receipt error = %q, want empty", errText)
 	}
