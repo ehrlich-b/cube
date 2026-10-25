@@ -2,6 +2,64 @@ package cube
 
 import "testing"
 
+func TestNxnMoveInFrameMatchesRotationConjugation(t *testing.T) {
+	const n = 4
+	type frame struct {
+		moves []Move
+		faces [6]Face
+	}
+	var identity [6]Face
+	for f := range identity {
+		identity[f] = Face(f)
+	}
+	frames := []frame{{faces: identity}}
+	seen := map[[6]Face]bool{identity: true}
+	for head := 0; head < len(frames); head++ {
+		for _, rotation := range []RotationType{X_Rotation, Y_Rotation, Z_Rotation} {
+			moves := append(append([]Move(nil), frames[head].moves...), Move{Rotation: rotation, Clockwise: true})
+			p := nxnPermutation(n, moves)
+			var faces [6]Face
+			for f := range faces {
+				faces[f] = Face(p[f*n*n] / (n * n))
+			}
+			if !seen[faces] {
+				seen[faces] = true
+				frames = append(frames, frame{moves, faces})
+			}
+		}
+	}
+	if len(frames) != 24 {
+		t.Fatalf("generated %d frames, want 24", len(frames))
+	}
+	moves := []Move{
+		{Face: Right, Clockwise: true},
+		{Face: Left, Clockwise: false},
+		{Face: Up, Clockwise: true},
+		{Face: Down, Double: true},
+		{Face: Front, Clockwise: false},
+		{Face: Back, Double: true},
+		{Face: Right, Wide: true, WideDepth: 2},
+		{Face: Up, Layer: 2},
+		{Rotation: X_Rotation, Clockwise: true},
+		{Rotation: Y_Rotation, Clockwise: false},
+		{Rotation: Z_Rotation, Double: true},
+	}
+	for _, f := range frames {
+		for _, move := range moves {
+			transformed := nxnMoveInFrame(move, f.faces)
+			sequence := append(append(append([]Move(nil), f.moves...), transformed), nxnInverse(f.moves)...)
+			got := nxnPermutation(n, sequence)
+			want := nxnPermutation(n, []Move{move})
+			for i := range want {
+				if got[i] != want[i] {
+					t.Fatalf("frame %v move %s: conjugating %s moved sticker %d to %d, want %d",
+						f.faces, move, transformed, i, got[i], want[i])
+				}
+			}
+		}
+	}
+}
+
 func TestNxNFramedCenterCycles(t *testing.T) {
 	for _, n := range []int{4, 5} {
 		tables, err := nxnTables(n)
