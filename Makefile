@@ -65,6 +65,7 @@ test-web-smoke: web
 # Run only the documented CLI examples, plus output assertions and workflows.
 test-docs: build
 	python3 -m unittest discover -s test -p 'docs_check_test.py'
+	python3 -m unittest discover -s test -p 'reduction_metrics_test.py'
 	python3 test/docs_check.py
 
 # Install dependencies

@@ -324,21 +324,29 @@ headroom for busy machines; isolated maxima do not gate this mean budget.
 The former per-piece
 reduction averaged 371.87, 532.82, 1058.29 and 1378.36 moves on sizes 4–7.
 
-A same-run Linux comparison (2026-10-17, `GOMAXPROCS=2`, `nice -n 10`)
-uses the unchanged independent fixtures and an untouched
-`codex/cube-full-20261007` reference at `bb0bcbca`. Every solution runs in a
-fresh CLI with populated coordinate caches; executable order alternates.
-All 1,000 fixtures per executable physically replay, with isolated and combined
+A historical same-run Linux comparison (2026-10-17, `GOMAXPROCS=2`, `nice -n 10`)
+used the unchanged independent fixtures and an untouched
+`codex/cube-full-20261007` reference at `bb0bcbca` against source commit
+`7d64b34`, before integration of reduction playback. Every solution ran in a
+fresh CLI with populated coordinate caches; executable order alternated.
+All 1,000 fixtures per executable physically replayed, with isolated and combined
 OLL/PLL parity additionally replayed in all 24 grips. The 2×2/6×6/7×7 move and
 latency contracts remain in force. Each slice, wide turn, half turn and grip
 rotation counts once; the percentages below are reductions in printed turns.
 
-| Size | Combined moves, reference → current | Uniform moves, reference → current | Fresh CLI, reference → current |
+| Size | Combined moves, reference → 7d64b34 | Uniform moves, reference → 7d64b34 | Fresh CLI, reference → 7d64b34 |
 |---|---:|---:|---:|
 | 4×4 | 92.72 → 79.44 (14.33%) | 92.16 → 78.95 (14.33%) | 121.42 → 122.74 ms |
 | 5×5 | 192.65 → 171.96 (10.74%) | 193.19 → 170.71 (11.64%) | 112.15 → 115.13 ms |
 
-The preceding table retains the earlier Mac measurements. The paired gate
+These are historical source measurements, not measurements of the current
+solver. Source `7d64b34` packed the whole solution across reduction boundaries;
+current 4×4/5×5 playback packs within each stage to preserve checkpoints.
+Candidate ranking counts those same emitted stage moves, through parity
+correction, before the final 3×3 search. Cross-stage cancellations therefore
+cannot be credited to current printed lengths. Measure the current executable
+with the paired command below; the historical percentages do not certify it.
+The earlier five-size table retains the Mac measurements. The paired gate
 requires at least 10% improvement for both move means on both sizes and allows
 at most 10% fresh-CLI mean latency regression. Run
 `make test-paired-reduction BASELINE_BINARY=../baseline/dist/cube` after building

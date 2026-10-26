@@ -110,11 +110,10 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		var paired *Cube
 		if checkpoint != nil {
 			part, paired, err = nxnReduceOrdered(work, t, func(name string, part []Move) {
-				if name == "Centers" {
-					part = append(append([]Move(nil), moves...), part...)
-				}
-				checkpoint(name, part)
-			})
+				// Selection already packed these exact moves, including
+				// the initial grip in Centers. Do not pack them a second time.
+				stages = append(stages, nxnPackedStage(name, part, work))
+			}, moves...)
 		} else {
 			part, err = nxnCenterBlocks(work, t)
 			if err == nil {
@@ -146,10 +145,7 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		checkpoint("Final 3x3", finish.Solution)
 		// Keep real checkpoints reachable: packing may commute or cancel turns
 		// within a stage, but must not fold turns across a stage boundary.
-		moves = nil
-		for _, stage := range stages {
-			moves = append(moves, stage.Moves...)
-		}
+		moves = nxnStageMoves(stages)
 	} else {
 		moves = nxnOptimizeMoves(append(moves, finish.Solution...), c.Size)
 	}
