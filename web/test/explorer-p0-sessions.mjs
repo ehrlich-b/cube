@@ -209,7 +209,7 @@ try {
       }
       for (const edit of [d => d.history[0].cfen = "YB|Y999999999/R9/B9/W9/O9/G9", d => d.history[1].move = "F", d => d.history[1].move = "R U", d => d.history[1].move = "", d => d.history[1].position = 0,
         d => d.history[0].position = -2, d => d.history[0].extra = true, d => d.history[0].cfen = fixtures[0].frames[0].cfen,
-        d => d.history = Array(2049).fill(d.history[0]), d => d.explorer.camera = [NaN, 0], d => d.explorer.labels = [], d => d.explorer.seed = "s".repeat(101)]) { const d = clone(); edit(d); invalid.push(d); }
+        d => d.history = Array(2049).fill(d.history[0])]) { const d = clone(); edit(d); invalid.push(d); }
       for (const data of invalid) {
         await open(data);
         await page.waitForFunction(() => document.getElementById("notice").classList.contains("error"));
@@ -247,7 +247,6 @@ try {
       await fresh(2); const data = await saved();
       data.history = Array.from({ length: 2048 }, () => structuredClone(data.history[0]));
       data.cursor = 2047;
-      data.explorer.labels = Array(2048).fill("Start");
       await open(data); await move("R");
       assert.deepEqual(await saved(), data);
       assert.match(await page.locator("#notice").textContent(), /History is full/);

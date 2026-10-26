@@ -66,8 +66,3 @@ The browser test intercepts workers only for reproducible cancellation,
 failure, mismatched-request and late-result controls; solve/replay checks use
 real Go/Wasm workers. Set `EXPLORER_EVIDENCE` to store logs and screenshots in
 an external directory, and provision Chromium or set `CHROMIUM_PATH`.
-
-The WebGL explorer also carries its seed, camera orientation and move-log labels
-in the optional `explorer` field. These values are validated before an import
-replaces the open experiment. Files without that field use the existing view and
-labels derived from their moves. Earlier explorer links remain readable.

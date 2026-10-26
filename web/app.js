@@ -648,6 +648,7 @@ function persistHash() {
   catch {
     if (!fits) { historyReplace("#file-required"); notice("Save a session file before reloading; this cube is too large for a link.", true); return false; }
   }
+      historyLabels = ["Start", ...moves];
   if (location.hash !== (fits ? hash : "#local")) historyReplace(fits ? hash : "#local");
 }
 
@@ -860,7 +861,7 @@ safe(async () => {
   try {
     if (pendingHash === 'session-file') notice('Open your saved session file to continue.', true);
     else if (pendingHash) {
-      if (byteLength(location.href) > LINK_BYTES) throw new Error("Link exceeds 8 KiB. Open the session file instead.");
+      if (!sessionFits(location.href)) throw new Error("Link exceeds 8 KiB. Open the session file instead.");
       await restoreHash(pendingHash);
     }
     else notice("Ready when you are. Turn a face or start with a scramble.");

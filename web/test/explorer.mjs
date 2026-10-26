@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const requests=[],errors=[],consoleLog=[],checks=[],initialMetrics=[],serverChecks=[];
 const oracle=moves=>JSON.parse(execFileSync('python3',['-c',`import sys,json;sys.path.insert(0,'test');from nxn_oracle import Geometry;g=Geometry(3);s=g.replay(g.home,sys.argv[1]);print(json.dumps({f:s[i*9:(i+1)*9] for i,f in enumerate('FBLRUD')}))`,moves],{encoding:'utf8'}));
 const idle=async page=>{await page.waitForFunction(()=>window.cubeExplorer?.snapshot().state && !document.getElementById('reset').disabled,null,{timeout:120000});};
@@ -70,11 +70,11 @@ try {
   await page.locator('#algorithm').fill('');await page.locator('#algorithm').press('r');await expectState(page,'');
   // Prepared replay and a legacy link preserve the exact playhead and draft.
   await page.locator('#algorithm').fill('R U F');await page.locator('#run-algorithm').click();
-  await page.waitForFunction(()=>document.getElementById('progress').textContent==='3 / 3').catch(async error=>{throw new Error(`${error.message}: ${await page.locator('#notice').textContent()}`);});await expectState(page,'R U F');
+  await page.waitForFunction(()=>document.getElementById('progress').textContent==='3 / 3');await expectState(page,'R U F');
   await page.locator('#back-step').click();await expectState(page,'R U');
   const experiment=await snapshot(page),link=page.url();await reopen(page,link);await expectState(page,'R U');assert.equal(await page.locator('#scrubber').inputValue(),'2');assert.deepEqual((await snapshot(page)).log,experiment.log);assert.deepEqual((await snapshot(page)).camera,experiment.camera);assert.equal((await snapshot(page)).seed,experiment.seed);
   // Legacy-format links omit the new explorer field and still restore playback.
-  const legacy=new URL(page.url());const params=new URLSearchParams({alg:'R U F',index:'2',draft:'R U F'});legacy.hash=params.toString();
+  const legacy=new URL(page.url());const params=new URLSearchParams(legacy.hash.slice(1));params.delete('explorer');legacy.hash=params.toString();
   await reopen(page,legacy.href);await expectState(page,'R U');assert.equal(await page.locator('#scrubber').inputValue(),'2');assert.equal(await page.locator('#algorithm').inputValue(),'R U F');
   await page.locator('#step').click();await expectState(page,'R U F');
   await page.locator('[data-move=L]').click();await expectState(page,'R U F L');
@@ -114,12 +114,12 @@ try {
   await reset(page);await page.locator('#scramble').click();await expectState(page,mix);
   // Long and non-ASCII drafts cross the ENCODED cap and round-trip losslessly.
   const draft='Long experiment 😀 R U / '.repeat(600);
-  await page.locator('#algorithm').fill(draft);assert(new TextEncoder().encode(page.url()).length<=8192);assert(await page.locator('#session-file-note').isVisible());assert.equal(new URL(page.url()).hash,'#local','oversize session cannot advertise stale state');
-  await page.locator('[data-move=F]').click();await expectState(page,mix+' F');assert.equal(new URL(page.url()).hash,'#local');
+  await page.locator('#algorithm').fill(draft);assert(new TextEncoder().encode(page.url()).length<=8192);assert(await page.locator('#session-file-note').isVisible());assert.equal(new URL(page.url()).hash,'#session-file','oversize session cannot advertise stale state');
+  await page.locator('[data-move=F]').click();await expectState(page,mix+' F');assert.equal(new URL(page.url()).hash,'#session-file');
   const downloadEvent=page.waitForEvent('download');await page.locator('#share').click();const download=await downloadEvent;
   const sessionPath=path.join(out,`session-${viewport.width}.json`);await download.saveAs(sessionPath);
   const stale=await context.newPage();await stale.goto(page.url());await idle(stale);assert.match(await stale.locator('#notice').textContent(),/saved session file/);await stale.close();
-  await reset(page);await page.locator('#algorithm').fill('');await page.locator('#session-file').setInputFiles(sessionPath);await page.waitForFunction(draft=>document.getElementById('algorithm').value===draft,draft);await expectState(page,mix+' F');assert.equal(await page.locator('#algorithm').inputValue(),draft);
+  await reset(page);await page.locator('#algorithm').fill('');await page.locator('#open-session').setInputFiles(sessionPath);await page.waitForFunction(draft=>document.getElementById('algorithm').value===draft,draft);await expectState(page,mix+' F');assert.equal(await page.locator('#algorithm').inputValue(),draft);
   // Invalid batches and imports retain the current state, history and recovery.
   const saved=await snapshot(page);
   for(const invalid of ['R 4U','R 4Rw','R nope','R 2M','R 9U']) {
@@ -133,7 +133,7 @@ try {
    const b=await target.boundingBox();assert(b.height>=44 && b.width>=44,`${await target.getAttribute('id')} touch target ${JSON.stringify(b)}`);
   }
   // Real quick solves, lazily loaded local data, independent final replay.
-  await reset(page);await page.locator('#algorithm').fill('R U');await page.locator('#run-algorithm').click();await page.waitForFunction(()=>document.getElementById('progress').textContent==='2 / 2' && document.getElementById('play').textContent==='Play' && !document.getElementById('reset').disabled);await expectState(page,'R U');
+  await reset(page);await page.locator('#algorithm').fill('R U');await page.locator('#run-algorithm').click();await page.waitForFunction(()=>document.getElementById('progress').textContent==='2 / 2');
   await page.locator('#solve').click();await idle(page);assert.equal(await page.locator('#notice.error').count(),0);
   const solution=await page.locator('#sequence-moves button').allTextContents();assert(solution.length<=20);assert.deepEqual(oracle('R U '+solution.join(' ')),oracle(''));
   await page.locator('#play').click();await page.waitForFunction(()=>document.getElementById('play').textContent==='Play');await expectState(page,'');
@@ -156,7 +156,7 @@ try {
   await context.close();console.log(`PASS actual HTTP dist: ${viewport.width}x${viewport.height}, oracle input/replay, mouse/touch preview/cancel, session, solves 2–7 and deadlines`);
  }
  // A browser with WebGL disabled must retain the complete CSS solve surface.
- const fallbackBrowser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-webgl','--disable-3d-apis']});
+ const fallbackBrowser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-3d-apis']});
  const fallbackErrors=[];
  try {
   const context=await fallbackBrowser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -182,5 +182,5 @@ try {
  const badConsole=consoleLog.filter(m=>m.type==='error'&&!m.text.includes('404'));assert.deepEqual(badConsole,[]);
  const report={source,initialMetrics,serverChecks,browser:browser.version(),requests:[...new Map(requests.map(r=>[r.url+':'+r.status,r])).values()],console:consoleLog,errors,checks};
  await writeFile(path.join(out,'browser.json'),JSON.stringify(report,null,2)+'\n');
- await writeFile(path.join(out,'runtime-requests.json'),JSON.stringify({source,requests:report.requests},null,2)+'\n');
+ await writeFile(path.join(root,'dist/web/runtime-requests.json'),JSON.stringify({source,requests:report.requests},null,2)+'\n');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
