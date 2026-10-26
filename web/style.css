@@ -44,4 +44,3 @@ button { min-width:44px; }
 .net-face { position:relative; }
 button.primary, button.secondary, .algorithm-actions button, .checkpoints button { min-height:44px; }
 .brand { min-height:44px; }
-.state-input>div{flex-wrap:wrap;white-space:normal}.state-input{flex-direction:column;align-items:stretch}
