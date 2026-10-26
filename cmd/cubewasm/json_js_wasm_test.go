@@ -42,6 +42,9 @@ func TestBrowserJSONRequestBoundary(t *testing.T) {
 		`{"op":"twist","size":3,"moves":"R U'","profile":true}`,
 		`{"OP":"state","CFEN":"日本語 😀","unknown":42,"size":null}`,
 		`null`,
+		`{"op":"twist","moves":"R","moves":null}`,
+		`{"unknown":{"nested":[1, {"text":"},\""}]},"size":3}`,
+		`{"size":2,"SIZE":3}`,
 	} {
 		var want request
 		if err := json.Unmarshal([]byte(text), &want); err != nil {
@@ -52,7 +55,7 @@ func TestBrowserJSONRequestBoundary(t *testing.T) {
 			t.Fatalf("request %s: got %+v, %v; want %+v", text, got, err, want)
 		}
 	}
-	for _, text := range []string{`[]`, `42`, `{"size":1.5}`, `{"size":"3"}`, `{"size":2147483648}`, `{"profile":"yes"}`, `{"op":false}`} {
+	for _, text := range []string{`[]`, `42`, `{"size":1.5}`, `{"size":"3"}`, `{"size":2147483648}`, `{"profile":"yes"}`, `{"op":false}`, `{"size":3.0000000000000001}`, `{"size":3e0}`, `{"size":true,"size":3}`, `{"moves":false,"moves":"R"}`} {
 		if _, err := browserRequest(text); err == nil {
 			t.Fatalf("accepted invalid request %s", text)
 		}

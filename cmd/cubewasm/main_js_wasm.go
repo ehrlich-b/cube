@@ -5,8 +5,8 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall/js"
 
@@ -247,8 +247,8 @@ func dispatch(req request) (any, error) {
 	}
 }
 
-// browserRequest preserves the JSON request schema without shipping a second
-// JSON parser. Type and integer checks match the typed Go request boundary.
+// browserRequest validates syntax with the browser parser, then visits each raw
+// member in order so duplicates and the original integer spelling survive.
 func browserRequest(text string) (request, error) {
 	var req request
 	value := js.Global().Get("JSON").Call("parse", text)
@@ -258,46 +258,105 @@ func browserRequest(text string) (request, error) {
 	if value.Type() != js.TypeObject || js.Global().Get("Array").Call("isArray", value).Bool() {
 		return req, fmt.Errorf("pass a JSON request object")
 	}
-	keys := js.Global().Get("Object").Call("keys", value)
-	for i := 0; i < keys.Length(); i++ {
-		key := keys.Index(i).String()
-		v := value.Get(key)
-		if v.IsNull() {
+	text = strings.TrimSpace(text)
+	// JSON.parse has already validated the grammar. Split only at delimiters
+	// outside strings and nested containers; keys and values remain valid JSON.
+	i := 1
+	skip := func() {
+		for i < len(text) && (text[i] == ' ' || text[i] == '\n' || text[i] == '\r' || text[i] == '\t') {
+			i++
+		}
+	}
+	stringEnd := func() {
+		i++
+		for i < len(text) {
+			if text[i] == '\\' {
+				i += 2
+				continue
+			}
+			if text[i] == '"' {
+				i++
+				return
+			}
+			i++
+		}
+	}
+	for {
+		skip()
+		if text[i] == '}' {
+			break
+		}
+		start := i
+		stringEnd()
+		key := js.Global().Get("JSON").Call("parse", text[start:i]).String()
+		skip()
+		i++
+		skip()
+		start = i
+		depth := 0
+		for i < len(text) {
+			c := text[i]
+			if c == '"' {
+				stringEnd()
+				continue
+			}
+			if c == '{' || c == '[' {
+				depth++
+			}
+			if c == '}' || c == ']' {
+				if depth == 0 {
+					break
+				}
+				depth--
+			}
+			if c == ',' && depth == 0 {
+				break
+			}
+			i++
+		}
+		raw := strings.TrimSpace(text[start:i])
+		v := js.Global().Get("JSON").Call("parse", raw)
+		if !v.IsNull() {
+			var target *string
+			switch strings.ToLower(key) {
+			case "op":
+				target = &req.Op
+			case "cfen":
+				target = &req.CFEN
+			case "moves":
+				target = &req.Moves
+			case "method":
+				target = &req.Method
+			case "target":
+				target = &req.Target
+			case "size", "maxdepth":
+				n, err := strconv.ParseInt(raw, 10, 32)
+				if v.Type() != js.TypeNumber || err != nil {
+					return req, fmt.Errorf("%s must be an integer", key)
+				}
+				if strings.EqualFold(key, "size") {
+					req.Size = int(n)
+				} else {
+					req.MaxDepth = int(n)
+				}
+			case "profile":
+				if v.Type() != js.TypeBoolean {
+					return req, fmt.Errorf("profile must be a boolean")
+				}
+				req.Profile = v.Bool()
+			}
+			if target != nil {
+				if v.Type() != js.TypeString {
+					return req, fmt.Errorf("%s must be a string", key)
+				}
+				*target = v.String()
+			}
+		}
+		if text[i] == ',' {
+			i++
 			continue
 		}
-		var target *string
-		switch strings.ToLower(key) {
-		case "op":
-			target = &req.Op
-		case "cfen":
-			target = &req.CFEN
-		case "moves":
-			target = &req.Moves
-		case "method":
-			target = &req.Method
-		case "target":
-			target = &req.Target
-		case "size", "maxdepth":
-			if v.Type() != js.TypeNumber || math.Trunc(v.Float()) != v.Float() || v.Float() < -2147483648 || v.Float() > 2147483647 {
-				return req, fmt.Errorf("%s must be an integer", key)
-			}
-			if strings.EqualFold(key, "size") {
-				req.Size = v.Int()
-			} else {
-				req.MaxDepth = v.Int()
-			}
-		case "profile":
-			if v.Type() != js.TypeBoolean {
-				return req, fmt.Errorf("profile must be a boolean")
-			}
-			req.Profile = v.Bool()
-		}
-		if target != nil {
-			if v.Type() != js.TypeString {
-				return req, fmt.Errorf("%s must be a string", key)
-			}
-			*target = v.String()
-		}
+		break
 	}
 	return req, nil
 }

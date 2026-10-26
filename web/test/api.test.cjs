@@ -23,6 +23,13 @@ function rejects(request, pattern) {
   const go = new Go();
   const { instance } = await WebAssembly.instantiate(fs.readFileSync(path.join(__dirname, "../cube.wasm")), go.importObject);
   go.run(instance).catch(error => { console.error(error); process.exit(1); });
+  const repeated = JSON.parse(globalThis.cubeAPI('{"op":"twist","moves":"R","moves":null}'));
+  assert.equal(repeated.ok, true);
+  assert.deepEqual(repeated.data.moves, ["R"]);
+  assert.equal(repeated.data.state.solved, false);
+  for (const raw of ['{"op":"state","size":3.0000000000000001}', '{"op":"state","size":true,"size":3}']) {
+    assert.equal(JSON.parse(globalThis.cubeAPI(raw)).ok, false, raw);
+  }
   // Cold WASM has no embedded or installed tables. All 24 solved grips must
   // still work, including the rotated 2x2 synthetic-edge regression.
   for (const size of [2, 3, 4, 5, 6, 7]) {
