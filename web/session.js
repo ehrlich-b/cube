@@ -10,19 +10,6 @@ const text = (value, max) => typeof value === "string" && value.length <= max;
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const keys = (value, names) => value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every(key => names.includes(key));
 
-// Older downloads wrap the explorer's complete hash, including experiments
-// too large for a share link. Only files may bypass the URL byte limit.
-export function legacyFileHash(source) {
-  if (byteLength(source) > FILE_BYTES) throw new Error("Session files must be 16 MiB or smaller.");
-  const data = JSON.parse(source);
-  if (!data || !Object.hasOwn(data, "hash")) return null;
-  if (!keys(data, ["version", "hash"]) || data.version !== 1 || typeof data.hash !== "string" || !data.hash.startsWith("#")) fail();
-  const params = new URLSearchParams(data.hash.slice(1));
-  const allowed = ["size", "state", "scramble", "current", "draft", "alg", "index", "kind", "title", "stages", "explorer"];
-  if (![...params.keys()].length || [...params.keys()].some(key => !allowed.includes(key) || params.getAll(key).length !== 1)) fail();
-  return data.hash.slice(1);
-}
-
 export function parseSession(source, engine) {
   if (byteLength(source) > FILE_BYTES) throw new Error("Session files must be 16 MiB or smaller.");
   const data = JSON.parse(source);
