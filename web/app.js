@@ -1,7 +1,7 @@
 import { loadEngine } from "./engine.js";
 import { ExplorerView } from "./explorer-view.js";
 import { PuzzleAdapter, practiceMix } from "./puzzle-adapter.js";
-import { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash } from "./session.js";
+import { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, legacyFileHash, parseSession, encodeSession, sessionHash } from "./session.js";
 import { solverAssets } from "./solver-assets.js";
 
 const $ = id => document.getElementById(id);
@@ -540,8 +540,8 @@ async function algorithm() {
   await playSequence();
 }
 
-async function restoreHash(text) {
-  if (byteLength(`${location.href.split("#")[0]}#${text}`) > LINK_BYTES) throw new Error("This link is too large. Open a session file instead.");
+async function restoreHash(text, fromFile = false) {
+  if (!fromFile && byteLength(`${location.href.split("#")[0]}#${text}`) > LINK_BYTES) throw new Error("This link is too large. Open a session file instead.");
   if (text === "file-required") throw new Error("Open your saved session file to restore this cube.");
   if (text === "local") {
     const source = sessionStorage.getItem(LOCAL_SESSION);
@@ -554,6 +554,10 @@ async function restoreHash(text) {
   let newBase = params.get("state") || "";
   const newScramble = params.get("scramble") || "";
   const alg = params.get("alg") || "";
+  if (newBase.length > 4808 || (params.get("current") || "").length > 4808 || newScramble.length > 65536 ||
+      alg.length > 65536 || (params.get("draft") || "").length > 65536 || (params.get("stages") || "").length > 262144) {
+    throw new Error("Invalid session file.");
+  }
   const sizeText = params.get("size") || "3";
   if (!/^(?:[2-9]|1[0-9]|20)$/.test(sizeText)) throw new Error("Invalid cube size in this link.");
   const nextSize = Number(sizeText);
@@ -575,13 +579,13 @@ async function restoreHash(text) {
   const title = params.get("title") || "Shared sequence";
   if (title.length > 256) throw new Error("The sequence title is too long.");
   const stages = JSON.parse(params.get("stages") || "[]");
-  if (!Array.isArray(stages) || stages.length > 32 || stages.some(stage => !stage || typeof stage.name !== "string" || stage.name.length > 256 || !Number.isInteger(stage.turns) || !Array.isArray(stage.cases) || stage.cases.length > 64 || stage.cases.some(name => typeof name !== "string" || name.length > 256) || !Array.isArray(stage.moves) || stage.moves.some(move => typeof move !== "string")) || (stages.length && stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" "))) {
+  if (!Array.isArray(stages) || stages.length > 32 || stages.some(stage => !stage || typeof stage.name !== "string" || stage.name.length > 256 || !Number.isInteger(stage.turns) || stage.turns < 0 || stage.turns > MOVE_LIMIT || !Array.isArray(stage.cases) || stage.cases.length > 64 || stage.cases.some(name => typeof name !== "string" || name.length > 256) || !Array.isArray(stage.moves) || stage.moves.some(move => typeof move !== "string" || move.length > 8)) || (stages.length && stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" "))) {
     throw new Error("Invalid playback stages in this link.");
   }
   const explorer = params.has("explorer") ? JSON.parse(params.get("explorer")) : null;
   let savedHistory;
   if (explorer) {
-    if (nextSize !== 3 || explorer.version !== 1 || typeof explorer.seed !== "string" || explorer.seed.length > 100 || !Array.isArray(explorer.history) || !explorer.history.length || !Array.isArray(explorer.labels) || explorer.labels.length !== explorer.history.length || explorer.labels.some(label => typeof label !== "string") || !Number.isInteger(explorer.index) || explorer.index < 0 || explorer.index >= explorer.history.length || !Array.isArray(explorer.camera) || explorer.camera.length !== 2 || explorer.camera.some(value => !Number.isFinite(value) || Math.abs(value) > 36000)) throw new Error("Invalid explorer session.");
+    if (nextSize !== 3 || explorer.version !== 1 || typeof explorer.seed !== "string" || explorer.seed.length > 100 || !Array.isArray(explorer.history) || !explorer.history.length || explorer.history.length > HISTORY_LIMIT || explorer.history.some(cfen => typeof cfen !== "string" || cfen.length > 4808) || !Array.isArray(explorer.labels) || explorer.labels.length !== explorer.history.length || explorer.labels.some(label => typeof label !== "string" || label.length > 256) || !Number.isInteger(explorer.index) || explorer.index < 0 || explorer.index >= explorer.history.length || !Array.isArray(explorer.camera) || explorer.camera.length !== 2 || explorer.camera.some(value => !Number.isFinite(value) || Math.abs(value) > 36000)) throw new Error("Invalid explorer session.");
     savedHistory = explorer.history.map(cfen => engine({op:"state",size:3,cfen}).state);
     if (explorer.positions && (!Array.isArray(explorer.positions) || explorer.positions.length !== savedHistory.length || explorer.positions.some((position, i) => !Number.isInteger(position) || position < -1 || position > moves.length || (position >= 0 && engine({op:"twist",cfen:next.cfen,moves:moves.slice(0,position).join(" ")}).state.cfen !== savedHistory[i].cfen)))) throw new Error("Invalid saved log positions.");
     if (savedHistory[explorer.index].cfen !== current.cfen) throw new Error("Saved log does not match the current cube.");
@@ -597,6 +601,7 @@ async function restoreHash(text) {
     // saved before lessons carried their instructions through a reload.
     let lesson;
     if (kind === "CHECKPOINT") {
+      invalidateInput();
       const result = await compute({ op: "learn", cfen: next.cfen }, "Restoring your beginner checkpoint…");
       lesson = result.steps[0];
       if (!lesson || lesson.moves.join(" ") !== moves.join(" ")) throw new Error("The saved moves do not match this beginner checkpoint.");
@@ -660,6 +665,7 @@ async function restoreSession(source) {
   try {
     let lesson;
     if (saved?.kind === "CHECKPOINT") {
+      invalidateInput();
       const result = await compute({ op: "learn", cfen: saved.base }, "Restoring your beginner checkpoint…");
       lesson = result.steps[0];
       if (!lesson || lesson.moves.join(" ") !== saved.moves.join(" ") || lesson.after.cfen !== saved.frames.at(-1).cfen) {
@@ -818,7 +824,9 @@ $("session-file").addEventListener("change", () => safe(async () => {
   const inputRevision = revision;
   const source = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
   if (inputRevision !== revision || busy) throw new Error("The cube changed. Open the file again.");
-  await restoreSession(source);
+  const legacyHash = legacyFileHash(source);
+  if (legacyHash === null) await restoreSession(source);
+  else await restoreHash(legacyHash, true);
 }));
 $("share").addEventListener("click", () => safe(async () => {
   if (!engine || busy || job) return;

@@ -1,0 +1,107 @@
+--- a/web/test/api.test.cjs
++++ b/web/test/api.test.cjs
+@@ -252,4 +252,4 @@
+-  rejects({ op: "state", cfen: "YB|Y999999999/R9/B9/W9/O9/G9" }, /runs 1–49/);
+-  rejects({ op: "state", cfen: "YB|Y99/R49/B49/W49/O49/G49" }, /at most 49/);
+-  rejects({ op: "state", cfen: "YB|" + Array(6).fill("Y49Y49").join("/") }, /at most 49/);
+-  rejects({ op: "state", size: 8 }, /between 2 and 7/);
++  rejects({ op: "state", cfen: "YB|Y999999999/R9/B9/W9/O9/G9" }, /runs 1–400/);
++  rejects({ op: "state", cfen: "YB|Y401/R400/B400/W400/O400/G400" }, /at most 400/);
++  rejects({ op: "state", cfen: "YB|" + Array(6).fill("Y400Y400").join("/") }, /at most 400/);
++  rejects({ op: "state", size: 21 }, /between 2 and 20/);
+--- a/web/test/smoke.mjs
++++ b/web/test/smoke.mjs
+@@ -13 +13 @@
+-const scratch = path.join(root, ".scratch");
++const scratch = process.env.CUBE_WEB_EVIDENCE || (process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "smoke") : path.join(root, ".scratch"));
+@@ -17,4 +17,2 @@
+-process.env.TMPDIR = scratch;
+-process.env.TMP = scratch;
+-process.env.TEMP = scratch;
+-const profile = await mkdtemp(path.join(scratch, "playwright-profile-"));
++process.env.TMPDIR = process.env.TMP = process.env.TEMP = process.env.CUBE_BROWSER_TMP || scratch;
++const profile = await mkdtemp(path.join(scratch, "p-"));
+@@ -107 +105 @@
+-      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), ["F", "U"]);
++      assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), ["F", "U"]);
+@@ -128 +126 @@
+-        assert.equal(new URLSearchParams(new URL(shared).hash.slice(1)).get("draft"), draft, "share includes the exact visible draft");
++        assert.equal(JSON.parse(new URLSearchParams(new URL(shared).hash.slice(1)).get("session")).draft, draft, "share includes the exact visible draft");
+@@ -134 +132 @@
+-        assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), ["R", "U"]);
++        assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), ["R", "U"]);
+@@ -186 +184 @@
+-        assert.equal(new URLSearchParams(new URL(partial.url).hash.slice(1)).get("current"), partial.cfen, "the committed frame is saved while Scramble is busy");
++        assert.equal(JSON.parse(new URLSearchParams(new URL(partial.url).hash.slice(1)).get("session")).history.at(-1).cfen, partial.cfen, "the committed frame is saved while Scramble is busy");
+@@ -202 +200 @@
+-      const moves = await page.locator("#sequence-moves button").allTextContents();
++      const moves = await page.locator("#sequence-moves button:not([data-more])").allTextContents();
+@@ -256,0 +255 @@
++  await page.locator("#stage").scrollIntoViewIfNeeded(); // Keep gesture coordinates in view.
+@@ -369 +368 @@
+-        const moves = await page.locator("#sequence-moves button").allTextContents();
++        const moves = await page.locator("#sequence-moves button:not([data-more])").allTextContents();
+@@ -383 +382 @@
+-          assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves);
++          assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves);
+@@ -667,3 +666,2 @@
+-    const params = new URLSearchParams(new URL(page.url()).hash.slice(1));
+-    const stages = JSON.parse(params.get("stages"));
+-    const moves = (params.get("alg") || "").split(" ").filter(Boolean);
++    const portable = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cube-session-v1")));
++    const { stages, moves } = portable.sequence;
+@@ -698 +696 @@
+-      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves, "navigation preserves exact move sequence");
++      assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves, "navigation preserves exact move sequence");
+@@ -710 +708 @@
+-      const rejected = new URLSearchParams(new URL(page.url()).hash.slice(1));
++      const rejected = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cube-session-v1")));
+@@ -713,2 +711,2 @@
+-      rejected.set("stages", JSON.stringify(badStages));
+-      await page.evaluate(hash => { location.hash = hash; }, rejected.toString());
++      rejected.sequence.stages = badStages;
++      await page.locator("#session-file").setInputFiles({ name: "bad-stages.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(rejected)) });
+@@ -720 +718 @@
+-      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves);
++      assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves);
+@@ -738 +736 @@
+-    assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves, "reload preserves moves");
++    assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves, "reload preserves moves");
+@@ -885 +883 @@
+-      assert.equal(await page.locator("#playback").isVisible(), false, "canceled replay batches cannot publish a partial solution");
++      assert.equal(await page.locator("#playback").isVisible(), true, "cancellation retains the original algorithm, without publishing partial solver batches");
+@@ -917 +915 @@
+-  assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves.split(" "));
++  assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves.split(" "));
+@@ -997 +995 @@
+-  context = await chromium.launchPersistentContext(profile, { executablePath: await cachedChromium(), headless: true, viewport: { width: 1280, height: 800 }, args: ["--disable-gpu"], reducedMotion: "no-preference" });
++  context = await chromium.launchPersistentContext(profile, { executablePath: await cachedChromium(), headless: true, viewport: { width: 1280, height: 800 }, args: ["--disable-gpu", "--disable-webgl", "--disable-3d-apis"], reducedMotion: "no-preference" });
+@@ -1080,0 +1079 @@
++  await page.locator("#stage").scrollIntoViewIfNeeded(); // Keep gesture coordinates in view.
+@@ -1141 +1140 @@
+-    assert.ok((await page.locator("#sequence-moves button").count()) > 0);
++    assert.ok((await page.locator("#sequence-moves button:not([data-more])").count()) > 0);
+@@ -1148 +1147 @@
+-      const buttons = page.locator("#sequence-moves button");
++      const buttons = page.locator("#sequence-moves button:not([data-more])");
+@@ -1193 +1192 @@
+-  const coldMoves = await page.locator("#sequence-moves button").count();
++  const coldMoves = await page.locator("#sequence-moves button:not([data-more])").count();
+@@ -1301 +1300 @@
+-  assert.equal(await page.locator("#playback").isVisible(), false);
++  assert.equal(await page.locator("#playback").isVisible(), true, "cancellation retains the input sequence");
+@@ -1345,2 +1344,3 @@
+-  assert.equal(new URLSearchParams(savedParams).get("current"), playbackState);
+-  assert.equal(new URLSearchParams(savedParams).get("index"), "2");
++  const portablePlayback = JSON.parse(new URLSearchParams(savedParams).get("session"));
++  assert.equal(portablePlayback.history[portablePlayback.cursor].cfen, playbackState);
++  assert.equal(portablePlayback.sequence.index, 2);
+@@ -1350 +1350 @@
+-  assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), playbackMoves.split(" "));
++  assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), playbackMoves.split(" "));
+@@ -1382,2 +1382,3 @@
+-  assert.match(page.url(), /scramble=R\+U/);
+-  assert.match(page.url(), /alg=/);
++  const sharedExperiment = JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("session"));
++  assert.equal(sharedExperiment.scramble, "R U");
++  assert.deepEqual(sharedExperiment.sequence.moves, ["U\'", "R\'"]);

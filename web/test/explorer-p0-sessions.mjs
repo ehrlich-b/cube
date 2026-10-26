@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { execFileSync } from "node:child_process";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const evidence = process.env.EXPLORER_EVIDENCE || path.resolve(root, "../explorer-evidence");
@@ -13,12 +14,20 @@ const fixtures = JSON.parse(await readFile(path.join(root, "test/fixtures/explor
 const legacy = JSON.parse(await readFile(path.join(root, "test/fixtures/explorer-legacy-links.json")));
 const mode = process.argv.find(arg => arg.startsWith("--only="))?.slice(7) || "all";
 const run = name => mode === "all" || mode === name;
+const retained = "d7c4e784e2a6b27cc8ba8fc1479049a31ef250f9";
+const baselineFiles = new Set(execFileSync("git", ["ls-tree", "-r", "--name-only", retained, "web"], { cwd: root, encoding: "utf8" }).trim().split("\n"));
 const server = createServer(async (req, res) => {
-  const name = new URL(req.url, "http://localhost").pathname;
+  let name = new URL(req.url, "http://localhost").pathname;
+  const baseline = name.startsWith("/baseline/web/");
+  if (baseline) name = name.slice("/baseline".length);
   const file = path.join(root, name === "/web/" ? "web/index.html" : name);
   if (!file.startsWith(path.join(root, "web/"))) { res.writeHead(404).end(); return; }
   try {
-    const body = await readFile(file);
+    // Execute the retained exporter itself; only generated runtime assets
+    // (Wasm, Three.js and solver manifests) come from the local build.
+    const body = baseline && baselineFiles.has(path.relative(root, file))
+      ? execFileSync("git", ["show", `${retained}:${path.relative(root, file)}`], { cwd: root })
+      : await readFile(file);
     res.setHeader("Content-Type", ({ ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml" })[path.extname(file)] || "application/octet-stream");
     res.end(body);
   } catch { res.writeHead(404).end(); }
@@ -199,6 +208,82 @@ try {
     });
   }
   if (run("imports")) {
+    for (const width of [390, 1440]) for (const scenario of ["manual", "large manual", "large playback"]) {
+      await check(`retained baseline download imports at ${width}px: ${scenario}`, async () => {
+        await page.setViewportSize({ width, height: 1000 });
+        const old = await context.newPage();
+        await old.setViewportSize({ width, height: 1000 });
+        await old.goto(base.replace("/web/", "/baseline/web/")); await idle(old);
+        await old.locator("#speed").selectOption("70", { force: true });
+        if (scenario.includes("playback")) {
+          await old.locator("#algorithm").fill("R U F");
+          await old.locator("#run-algorithm").click(); await idle(old);
+          await old.locator("#back-step").click();
+        } else {
+          for (const token of ["R", "U"]) { await old.locator(`[data-move="${token}"]`).click(); await idle(old); }
+          await old.locator("#undo").click();
+        }
+        const draft = scenario.startsWith("large") ? "Unfinished draft ".repeat(600) : "R U ' unfinished";
+        await old.locator("#algorithm").fill(draft);
+        const before = await old.evaluate(() => cubeExplorer.snapshot());
+        const pending = old.waitForEvent("download");
+        await old.locator("#save-session").click();
+        const item = await pending, chunks = [];
+        for await (const chunk of await item.createReadStream()) chunks.push(chunk);
+        const bytes = Buffer.concat(chunks);
+        const envelope = JSON.parse(bytes);
+        assert.deepEqual(Object.keys(envelope).sort(), ["hash", "version"]);
+        assert.equal(envelope.version, 1);
+        if (scenario.startsWith("large")) assert.ok(Buffer.byteLength(envelope.hash) > 8192, "legacy file exceeds URL cap");
+        await writeFile(path.join(evidence, `baseline-${scenario.replaceAll(" ", "-")}-${width}.json`), bytes);
+        await old.close();
+        await fresh(2); await open(bytes.toString());
+        assert.equal(await page.locator("#notice.error").count(), 0);
+        const after = await page.evaluate(() => cubeExplorer.snapshot());
+        for (const key of ["state", "log", "camera", "seed", "historyIndex", "historyLength"]) assert.deepEqual(after[key], before[key], key);
+        assert.equal(await page.locator("#algorithm").inputValue(), draft);
+        const currentFrame = scenario.includes("playback") ? 2 : 1;
+        await expectFrame(fixtures[1].frames[currentFrame]);
+        const migrated = await saved();
+        if (scenario.includes("playback")) {
+          assert.equal(migrated.sequence.index, 2);
+          assert.deepEqual(migrated.sequence.moves, ["R", "U", "F"]);
+          await page.locator("#step").click(); await idle();
+          const f = await expectedLegacy({ start: "", moves: "R U F", cursor: 3 });
+          await expectFrame(f);
+        } else {
+          await page.locator("#redo").click(); await expectFrame(fixtures[1].frames[2]);
+        }
+        await page.locator("#undo").click(); await expectFrame(fixtures[1].frames[currentFrame]);
+        const restored = await saved();
+        await page.reload(); await idle();
+        assert.deepEqual(await saved(), restored);
+      });
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await check("invalid legacy file envelopes and bounded fields preserve state and redo", async () => {
+      await fresh(3); await move("R"); await move("U"); await page.locator("#undo").click();
+      const before = await saved();
+      const wrap = params => ({ version: 1, hash: `#${new URLSearchParams(params)}` });
+      const explorer = { version: 1, history: before.history.map(entry => entry.cfen), labels: before.explorer.labels,
+        index: before.cursor, seed: before.explorer.seed, camera: before.explorer.camera, positions: [-1, -1, -1] };
+      const params = { state: before.history[1].cfen, current: before.history[1].cfen, explorer: JSON.stringify(explorer) };
+      const invalid = [{ version: 2, hash: "#alg=R" }, { version: 1, hash: 3 }, { version: 1, hash: "alg=R" },
+        { version: 1, hash: "#local" }, { version: 1, hash: "#session={}" }, { ...wrap(params), extra: true },
+        { version: 1, hash: "#alg=R&alg=U" }, wrap({ draft: "a".repeat(65537) }), wrap({ alg: "R ".repeat(2048) }),
+        { version: 1, hash: "#draft=" + "a".repeat(16 * 1024 * 1024) }];
+      for (const edit of [e => e.history[1] = "bad", e => e.history = Array(2049).fill(e.history[0]),
+        e => e.labels[0] = "a".repeat(257), e => e.index = 3, e => e.positions[1] = 10, e => e.camera[0] = null]) {
+        const e = structuredClone(explorer); edit(e); invalid.push(wrap({ ...params, explorer: JSON.stringify(e) }));
+      }
+      for (const data of invalid) {
+        await open(data);
+        assert.equal(await page.locator("#notice.error").count(), 1);
+        assert.deepEqual(await saved(), before);
+        await expectFrame(fixtures[1].frames[1]);
+      }
+      await page.locator("#redo").click(); await expectFrame(fixtures[1].frames[2]);
+    });
     await check("malformed and oversized imports preserve the entire open session", async () => {
       await fresh(3); await move("R"); await move("U"); await page.locator("#undo").click();
       const before = await saved();
@@ -286,6 +371,36 @@ try {
     });
   }
   if (run("workers")) {
+    await check("checkpoint files cancel an active solve before rebuilding lesson text", async () => {
+      await fresh(3); await move("R"); await move("U");
+      await page.locator("#tab-lesson").click(); await page.locator("#start-lesson").click(); await idle();
+      const checkpoint = await saved();
+      assert.equal(checkpoint.sequence.kind, "CHECKPOINT");
+      const instructions = await page.locator("#lesson-content").textContent();
+      const s = checkpoint.sequence;
+      const legacyCheckpoint = { version: 1, hash: `#${new URLSearchParams({ state: s.base, alg: s.moves.join(" "), index: String(s.index), kind: s.kind, title: s.title })}` };
+      for (const file of [checkpoint, legacyCheckpoint]) {
+        await fresh(3); await page.locator("#tab-practice").click(); await move("F");
+        await page.evaluate(() => { holdWorkers = true; });
+        const count = await page.evaluate(() => workerMessages.length);
+        await page.locator("#solve").click();
+        await page.waitForFunction(count => workerMessages.length > count, count);
+        // Keep the old callback but let the replacement learn job run for real.
+        await page.evaluate(() => { holdWorkers = false; });
+        await open(file);
+        assert.equal(await page.locator("#notice.error").count(), 0);
+        assert.equal(await page.locator("#lesson-content").textContent(), instructions);
+        const imported = await saved();
+        if (file === checkpoint) assert.deepEqual(imported, checkpoint);
+        else assert.deepEqual(imported.sequence.moves, s.moves);
+        await page.evaluate(() => {
+          const { message, receive } = workerMessages.at(-1);
+          receive({ data: { id: message.id, revision: message.revision, ok: true, data: { moves: [], state: { cfen: "YB|Y9/R9/B9/W9/O9/G9" } } } });
+        });
+        assert.deepEqual(await saved(), imported);
+      }
+      await page.locator("#tab-practice").click();
+    });
     await check("late/mismatched worker replies, cancellation and failure preserve input/history", async () => {
       await fresh(3);
       await page.locator("#algorithm").fill("R U"); await page.locator("#run-algorithm").click(); await idle();

@@ -17,6 +17,11 @@ A `#local` address refers to that tab's saved experiment; share the file
 with someone else. If browser storage is full or unavailable, save a file before
 reloading a large experiment. Original scramble/state/algorithm links remain
 readable within the same link cap.
+Open session also accepts the earlier `{version:1,hash:"#…"}` downloads,
+including files whose saved hash exceeds the link cap. They use the same
+16 MiB file limit and bounded history, draft and playback validation; their
+recorded log, redo cursor, seed, camera and draft are restored before the next
+save uses the current schema.
 
 ## Decoded file schema, version 1
 
