@@ -27,6 +27,22 @@ function rejects(request, pattern) {
   assert.equal(repeated.ok, true);
   assert.deepEqual(repeated.data.moves, ["R"]);
   assert.equal(repeated.data.state.solved, false);
+  for (const raw of [
+    '{"op":"twist","size":2147483648,"size":3,"moves":"R"}',
+    '{"op":"twist","size":9223372036854775807,"size":3,"moves":"R"}',
+    '{"op":"twist","maxDepth":-9223372036854775808,"maxDepth":1,"moves":"R"}',
+    '{"op":"twist","maxDepth":2147483648,"maxDepth":1,"moves":"R"}',
+  ]) {
+    const result = JSON.parse(globalThis.cubeAPI(raw));
+    assert.equal(result.ok, true, raw);
+    assert.deepEqual(result.data.moves, ["R"]);
+    assert.equal(result.data.state.solved, false);
+    assert.equal(result.data.state.size, 3);
+  }
+  for (const raw of [
+    '{"op":"twist","size":9223372036854775808,"size":3,"moves":"R"}',
+    '{"op":"twist","maxDepth":-9223372036854775809,"maxDepth":1,"moves":"R"}',
+  ]) assert.equal(JSON.parse(globalThis.cubeAPI(raw)).ok, false, raw);
   for (const raw of ['{"op":"state","size":3.0000000000000001}', '{"op":"state","size":true,"size":3}']) {
     assert.equal(JSON.parse(globalThis.cubeAPI(raw)).ok, false, raw);
   }

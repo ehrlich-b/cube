@@ -46,6 +46,8 @@ func TestBrowserJSONRequestBoundary(t *testing.T) {
 		`{"unknown":{"nested":[1, {"text":"},\""}]},"size":3}`,
 		`{"size":2,"SIZE":3}`,
 		`{"ſize":3}`,
+		`{"size":2147483648,"size":3,"maxDepth":-9223372036854775808,"maxDepth":1}`,
+		`{"size":9223372036854775807,"size":3,"maxDepth":2147483648,"maxDepth":1}`,
 	} {
 		var want request
 		if err := json.Unmarshal([]byte(text), &want); err != nil {
@@ -56,7 +58,7 @@ func TestBrowserJSONRequestBoundary(t *testing.T) {
 			t.Fatalf("request %s: got %+v, %v; want %+v", text, got, err, want)
 		}
 	}
-	for _, text := range []string{`[]`, `42`, `{"size":1.5}`, `{"size":"3"}`, `{"size":2147483648}`, `{"profile":"yes"}`, `{"op":false}`, `{"size":3.0000000000000001}`, `{"size":3e0}`, `{"size":true,"size":3}`, `{"moves":false,"moves":"R"}`} {
+	for _, text := range []string{`[]`, `42`, `{"size":1.5}`, `{"size":"3"}`, `{"size":9223372036854775808,"size":3}`, `{"maxDepth":-9223372036854775809,"maxDepth":1}`, `{"profile":"yes"}`, `{"op":false}`, `{"size":3.0000000000000001}`, `{"size":3e0}`, `{"size":true,"size":3}`, `{"moves":false,"moves":"R"}`} {
 		if _, err := browserRequest(text); err == nil {
 			t.Fatalf("accepted invalid request %s", text)
 		}

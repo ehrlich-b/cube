@@ -330,7 +330,7 @@ func browserRequest(text string) (request, error) {
 			case strings.EqualFold(key, "target"):
 				target = &req.Target
 			case strings.EqualFold(key, "size"), strings.EqualFold(key, "maxdepth"):
-				n, err := strconv.ParseInt(raw, 10, 32)
+				n, err := strconv.ParseInt(raw, 10, strconv.IntSize)
 				if v.Type() != js.TypeNumber || err != nil {
 					return req, fmt.Errorf("%s must be an integer", key)
 				}
