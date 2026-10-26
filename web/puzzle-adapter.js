@@ -2,7 +2,7 @@
 export class PuzzleAdapter {
   revision = 0;
   state = null;
-  get capabilities() { return Object.freeze({ explorer: this.state?.size === 3, knownStateSolve: true, minSize: 2, maxSize: 7 }); }
+  get capabilities() { return Object.freeze({ explorer: this.state?.size === 3, knownStateSolve: true, minSize: 2, maxSize: 20 }); }
   commit(state) {
     if (this.state?.cfen !== state.cfen || this.state?.size !== state.size) this.revision++;
     this.state = structuredClone(state);

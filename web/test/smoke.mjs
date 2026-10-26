@@ -14,9 +14,7 @@ const scratch = process.env.CUBE_WEB_EVIDENCE || (process.env.CUBE_EVIDENCE_DIR 
 const screens = path.join(scratch, "screens");
 await mkdir(screens, { recursive: true });
 // Playwright's throwaway profile, downloads and temporary artifacts stay here.
-process.env.TMPDIR = scratch;
-process.env.TMP = scratch;
-process.env.TEMP = scratch;
+process.env.TMPDIR = process.env.TMP = process.env.TEMP = process.env.CUBE_BROWSER_TMP || scratch;
 const profile = await mkdtemp(path.join(scratch, "p-"));
 
 async function cachedChromium() {
@@ -994,7 +992,7 @@ try {
     server.on("error", error => { clearTimeout(timer); reject(error); });
     server.on("exit", code => { clearTimeout(timer); reject(new Error(`HTTP server exited ${code}: ${serverLog}`)); });
   });
-  context = await chromium.launchPersistentContext(profile, { executablePath: await cachedChromium(), headless: true, viewport: { width: 1280, height: 800 }, args: ["--disable-gpu"], reducedMotion: "no-preference" });
+  context = await chromium.launchPersistentContext(profile, { executablePath: await cachedChromium(), headless: true, viewport: { width: 1280, height: 800 }, args: ["--disable-gpu", "--disable-webgl", "--disable-3d-apis"], reducedMotion: "no-preference" });
   // Exercise copy actions without changing Bryan's desktop clipboard.
   await context.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => { globalThis.copiedText = text; } } });
