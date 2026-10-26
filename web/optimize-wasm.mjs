@@ -11,6 +11,10 @@ async function available(file) {
 async function optimizer() {
   if (process.env.WASM_OPT === "off") return null;
   if (process.env.WASM_OPT) return process.env.WASM_OPT;
+  // The locked build dependency makes the release size reproducible without
+  // requiring a separately installed system optimizer.
+  const bundled = path.join(root, "web/node_modules/.bin/wasm-opt");
+  if (await available(bundled)) return bundled;
   for (const directory of (process.env.PATH || "").split(path.delimiter)) {
     const candidate = path.join(directory, "wasm-opt");
     if (await available(candidate)) return candidate;

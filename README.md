@@ -624,10 +624,17 @@ binary decoder instead of gob reflection. Native executables retain embedded
 tables and their existing cache format. A second NxN wasm would duplicate the
 Go runtime; the site shares compiled code and loads only data instead.
 
-`make web` strips symbols and uses `-trimpath`. It also runs `wasm-opt -Oz` if
-available on PATH or inside installed Emscripten. Set `WASM_OPT` to an explicit
-executable, or `WASM_OPT=off` to use just Go; no build installs tools. Both paths
-have size budgets in `test-pages`.
+`make web` strips symbols, uses `-trimpath`, and installs locked build tools
+with `npm ci` when needed. Esbuild bundles only the Three.js exports used by
+the explorer; the runtime graph and MIT attribution remain included. The
+browser uses its own JSON implementation for requests, responses and the same
+embedded algorithm database, avoiding a duplicate JSON runtime in Wasm.
+`nice -n 10 bash test/browser_json.sh` checks browser/native database and wire
+format parity, including nulls, Unicode, receipts and request type bounds.
+
+The locked Binaryen dependency supplies `wasm-opt -Oz`. Set `WASM_OPT` to an
+explicit executable, or `WASM_OPT=off` to use just Go. Both paths have unchanged
+size budgets in `test-pages`; no browser operation downloads build tools.
 
 The gate also checks console/runtime errors, copied share links, control names,
 DOM focus order, keyboard tab navigation, help, face/prime turns and playback,

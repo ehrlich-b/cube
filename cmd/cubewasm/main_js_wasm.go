@@ -4,8 +4,8 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
+	"math"
 	"runtime"
 	"strings"
 	"syscall/js"
@@ -247,10 +247,141 @@ func dispatch(req request) (any, error) {
 	}
 }
 
+// browserRequest preserves the JSON request schema without shipping a second
+// JSON parser. Type and integer checks match the typed Go request boundary.
+func browserRequest(text string) (request, error) {
+	var req request
+	value := js.Global().Get("JSON").Call("parse", text)
+	if value.IsNull() {
+		return req, nil
+	}
+	if value.Type() != js.TypeObject || js.Global().Get("Array").Call("isArray", value).Bool() {
+		return req, fmt.Errorf("pass a JSON request object")
+	}
+	keys := js.Global().Get("Object").Call("keys", value)
+	for i := 0; i < keys.Length(); i++ {
+		key := keys.Index(i).String()
+		v := value.Get(key)
+		if v.IsNull() {
+			continue
+		}
+		var target *string
+		switch strings.ToLower(key) {
+		case "op":
+			target = &req.Op
+		case "cfen":
+			target = &req.CFEN
+		case "moves":
+			target = &req.Moves
+		case "method":
+			target = &req.Method
+		case "target":
+			target = &req.Target
+		case "size", "maxdepth":
+			if v.Type() != js.TypeNumber || math.Trunc(v.Float()) != v.Float() || v.Float() < -2147483648 || v.Float() > 2147483647 {
+				return req, fmt.Errorf("%s must be an integer", key)
+			}
+			if strings.EqualFold(key, "size") {
+				req.Size = v.Int()
+			} else {
+				req.MaxDepth = v.Int()
+			}
+		case "profile":
+			if v.Type() != js.TypeBoolean {
+				return req, fmt.Errorf("profile must be a boolean")
+			}
+			req.Profile = v.Bool()
+		}
+		if target != nil {
+			if v.Type() != js.TypeString {
+				return req, fmt.Errorf("%s must be a string", key)
+			}
+			*target = v.String()
+		}
+	}
+	return req, nil
+}
+
+// browserValue converts the API's finite set of response types to JavaScript
+// values. The browser already supplies JSON serialization; linking a second
+// JSON encoder into Wasm duplicates those bytes on every initial download.
+func browserValue(value any) any {
+	switch v := value.(type) {
+	case nil, bool, string, int, float64:
+		return v
+	case uint64:
+		return float64(v)
+	case uint32:
+		return float64(v)
+	case map[string]any:
+		if v == nil {
+			return nil
+		}
+		out := make(map[string]any, len(v))
+		for key, item := range v {
+			out[key] = browserValue(item)
+		}
+		return out
+	case map[string][]string:
+		if v == nil {
+			return nil
+		}
+		out := make(map[string]any, len(v))
+		for key, item := range v {
+			out[key] = browserValue(item)
+		}
+		return out
+	case []any:
+		if v == nil {
+			return nil
+		}
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = browserValue(item)
+		}
+		return out
+	case []string:
+		if v == nil {
+			return nil
+		}
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = item
+		}
+		return out
+	case []int:
+		if v == nil {
+			return nil
+		}
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = item
+		}
+		return out
+	case []snapshot:
+		if v == nil {
+			return nil
+		}
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = browserValue(item)
+		}
+		return out
+	case snapshot:
+		return browserValue(map[string]any{"size": v.Size, "cfen": v.CFEN, "solved": v.Solved, "faces": v.Faces})
+	case *cube.ReductionReceipt:
+		if v == nil {
+			return nil
+		}
+		return map[string]any{"centersSolved": v.CentersSolved, "edgesPaired": v.EdgesPaired, "ollParity": v.OLLParity, "pllParity": v.PLLParity, "reducedLegal": v.ReducedLegal}
+	default:
+		panic(fmt.Sprintf("unsupported browser response type %T", value))
+	}
+}
+
 func invoke(_ js.Value, args []js.Value) (result any) {
 	encode := func(value any) string {
-		data, _ := json.Marshal(value)
-		return string(data)
+		return js.Global().Get("JSON").Call("stringify", browserValue(value)).String()
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -260,8 +391,8 @@ func invoke(_ js.Value, args []js.Value) (result any) {
 	if len(args) != 1 || args[0].Type() != js.TypeString || len(args[0].String()) > 131072 {
 		return encode(map[string]any{"ok": false, "error": "pass one JSON request of at most 131072 characters"})
 	}
-	var req request
-	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
+	req, err := browserRequest(args[0].String())
+	if err != nil {
 		return encode(map[string]any{"ok": false, "error": err.Error()})
 	}
 	var before, after runtime.MemStats
