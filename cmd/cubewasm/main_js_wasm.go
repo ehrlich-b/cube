@@ -318,18 +318,18 @@ func browserRequest(text string) (request, error) {
 		v := js.Global().Get("JSON").Call("parse", raw)
 		if !v.IsNull() {
 			var target *string
-			switch strings.ToLower(key) {
-			case "op":
+			switch {
+			case strings.EqualFold(key, "op"):
 				target = &req.Op
-			case "cfen":
+			case strings.EqualFold(key, "cfen"):
 				target = &req.CFEN
-			case "moves":
+			case strings.EqualFold(key, "moves"):
 				target = &req.Moves
-			case "method":
+			case strings.EqualFold(key, "method"):
 				target = &req.Method
-			case "target":
+			case strings.EqualFold(key, "target"):
 				target = &req.Target
-			case "size", "maxdepth":
+			case strings.EqualFold(key, "size"), strings.EqualFold(key, "maxdepth"):
 				n, err := strconv.ParseInt(raw, 10, 32)
 				if v.Type() != js.TypeNumber || err != nil {
 					return req, fmt.Errorf("%s must be an integer", key)
@@ -339,7 +339,7 @@ func browserRequest(text string) (request, error) {
 				} else {
 					req.MaxDepth = int(n)
 				}
-			case "profile":
+			case strings.EqualFold(key, "profile"):
 				if v.Type() != js.TypeBoolean {
 					return req, fmt.Errorf("profile must be a boolean")
 				}

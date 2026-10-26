@@ -45,6 +45,7 @@ func TestBrowserJSONRequestBoundary(t *testing.T) {
 		`{"op":"twist","moves":"R","moves":null}`,
 		`{"unknown":{"nested":[1, {"text":"},\""}]},"size":3}`,
 		`{"size":2,"SIZE":3}`,
+		`{"ſize":3}`,
 	} {
 		var want request
 		if err := json.Unmarshal([]byte(text), &want); err != nil {
