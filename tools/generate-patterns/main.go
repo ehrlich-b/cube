@@ -45,6 +45,9 @@ func generatePattern(moves string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := cube.ValidateMoves(parsedMoves, c.Size); err != nil {
+		return "", fmt.Errorf("invalid algorithm moves: %w", err)
+	}
 
 	// Apply the inverse so the supplied algorithm solves its recognition state.
 	for i := len(parsedMoves) - 1; i >= 0; i-- {
