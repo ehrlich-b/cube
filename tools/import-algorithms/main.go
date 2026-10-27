@@ -347,6 +347,7 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 		{Name: "Sexy Move", CaseID: "TRIG-1", Category: "Trigger", Moves: "R U R' U'", Dimension: 3, Description: "Most common trigger in cubing", Recognition: "F2L pair building/breaking trigger"},
 	}
 	keys := map[string]int{}
+	caseIDs := map[string]bool{}
 	key := func(a cube.Algorithm) string { return fmt.Sprintf("%d:%s", a.Dimension, a.Moves) }
 	for i := range db {
 		if err := prepare(&db[i]); err != nil {
@@ -354,6 +355,7 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 		}
 		db[i].Sources = []string{"builtin"}
 		keys[key(db[i])] = i
+		caseIDs[db[i].CaseID] = true
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "*.csv"))
 	if err != nil {
@@ -410,14 +412,14 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 				}
 				report.Merged++
 			} else {
-				// Case IDs may have alternative algorithms, so retain both under distinct IDs.
-				for _, old := range db {
-					if old.CaseID == a.CaseID {
-						a.Aliases = appendUnique(a.Aliases, a.CaseID)
+				// Existing IDs include builtins and input IDs already ending in -CSV.
+				if caseIDs[a.CaseID] {
+					a.Aliases = appendUnique(a.Aliases, a.CaseID)
+					for caseIDs[a.CaseID] {
 						a.CaseID += "-CSV"
-						break
 					}
 				}
+				caseIDs[a.CaseID] = true
 				keys[key(a)] = len(db)
 				db = append(db, a)
 			}
