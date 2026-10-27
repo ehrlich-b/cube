@@ -467,7 +467,7 @@ func writeJSON(name string, value any) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(name, append(data, '\n'), 0644)
+	return replaceJSON(name, append(data, '\n'), jsonFileOps{createTemp: defaultJSONTemp, rename: os.Rename})
 }
 
 func main() {
