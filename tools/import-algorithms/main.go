@@ -416,7 +416,7 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 			}
 			category := strings.TrimPrefix(clean(row[2]), "CFOP-")
 			dimension := 3
-			if len(category) >= 4 && category[1:3] == "x"+category[:1] {
+			if (len(category) >= 4 || (len(category) == 3 && category[0] >= '1' && category[0] <= '9')) && category[1:3] == "x"+category[:1] {
 				dimension, _ = strconv.Atoi(category[:1])
 			}
 			a := cube.Algorithm{CaseID: clean(row[0]), Name: clean(row[1]), Category: category, Moves: row[3], Dimension: dimension, Description: clean(row[4]), Recognition: clean(row[5]), Sources: []string{source}, References: []string{clean(row[6])}}
