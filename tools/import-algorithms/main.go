@@ -321,6 +321,7 @@ func relationships(db []cube.Algorithm) (int, int) {
 	inverses, mirrors := map[string]bool{}, map[string]bool{}
 	for i := range db {
 		a := &db[i]
+		a.InverseID, a.Mirror = "", ""
 		moves, _ := cube.ParseMoves(a.Moves)
 		pair := func(other int) string {
 			ids := []string{a.CaseID, db[other].CaseID}
