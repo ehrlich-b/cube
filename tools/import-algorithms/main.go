@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"unicode/utf8"
 
 	"github.com/ehrlich-b/cube/internal/cfen"
 	"github.com/ehrlich-b/cube/internal/cube"
@@ -392,6 +393,18 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 			source := fmt.Sprintf("%s:%d", filepath.Base(name), line)
 			if len(row) != 7 {
 				quarantine = append(quarantine, rejected{source, row, "expected seven CSV fields"})
+				continue
+			}
+			fields := [...]string{"case ID", "name", "category", "moves", "description", "recognition", "reference"}
+			invalid := false
+			for i, value := range row {
+				if !utf8.ValidString(value) {
+					quarantine = append(quarantine, rejected{source, row, fmt.Sprintf("invalid UTF-8 in field %d (%s)", i+1, fields[i])})
+					invalid = true
+					break
+				}
+			}
+			if invalid {
 				continue
 			}
 			category := strings.TrimPrefix(clean(row[2]), "CFOP-")
