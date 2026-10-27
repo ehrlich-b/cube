@@ -94,3 +94,88 @@ func TestImportCaseIDCollisions(t *testing.T) {
 		t.Fatalf("nondeterministic rerun: %v", err)
 	}
 }
+
+func TestImportPhysicalCaseIDCollisions(t *testing.T) {
+	dir := t.TempDir()
+	file, err := os.Create(filepath.Join(dir, "physical.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := csv.NewWriter(file)
+	rows := [][]string{}
+	for _, tc := range []struct{ id, category, moves string }{
+		{"OLL-27", "OLL", "R U R' U R U2 R'"},
+		{"PLL-T", "PLL", "R U R' U' R' F R2 U' R' U' R U R' F'"},
+		{"F2L-1", "F2L", "U R U' R'"},
+	} {
+		for i, suffix := range []string{"", " U", " U2", " U'"} {
+			id := tc.id
+			if i == 3 {
+				id += "-CSV"
+			}
+			rows = append(rows, []string{id, "alternative", tc.category, tc.moves + suffix, "", "", ""})
+		}
+	}
+	w.WriteAll(rows)
+	if err := w.Error(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, rejected, report, err := importFiles(dir)
+	if err != nil || len(rejected) != 0 {
+		t.Fatalf("import: %v; rejected: %+v", err, rejected)
+	}
+	if report.Imported != len(rows) || report.Merged != 2 {
+		t.Fatalf("accounting: %+v", report)
+	}
+	ids := map[string]bool{}
+	for _, a := range db {
+		if ids[a.CaseID] {
+			t.Fatalf("duplicate ID %s", a.CaseID)
+		}
+		ids[a.CaseID] = true
+	}
+	for _, id := range []string{"OLL-27-CSV-CSV", "PLL-T-CSV-CSV", "F2L-1-CSV-CSV"} {
+		if !ids[id] {
+			t.Errorf("missing %s", id)
+		}
+	}
+	for _, a := range db {
+		if a.InverseID != "" && !ids[a.InverseID] || a.Mirror != "" && !ids[a.Mirror] {
+			t.Errorf("invalid relationship: %+v", a)
+		}
+		if a.CaseID == "OLL-27-CSV-CSV-CSV" && !matches(a.Aliases, "OLL-27-CSV") {
+			t.Errorf("missing requested alias: %+v", a)
+		}
+	}
+	again, rejectedAgain, reportAgain, err := importFiles(dir)
+	if err != nil || !reflect.DeepEqual(db, again) || !reflect.DeepEqual(rejected, rejectedAgain) || !reflect.DeepEqual(report, reportAgain) {
+		t.Fatalf("nondeterministic rerun: %v", err)
+	}
+}
+
+func TestImportRejectsInvalidSuffixedPhysicalCases(t *testing.T) {
+	dir := t.TempDir()
+	file, err := os.Create(filepath.Join(dir, "invalid.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := csv.NewWriter(file)
+	w.WriteAll([][]string{
+		{"OLL-27-CSV-CSV", "wrong case", "OLL", "R U2 R' U' R U' R'", "", "", ""},
+		{"PLL-T-CSV-CSV", "wrong case", "PLL", "U", "", "", ""},
+		{"F2L-99-CSV-CSV", "unknown case", "F2L", "U R U' R'", "", "", ""},
+	})
+	if err := w.Error(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, rejected, report, err := importFiles(dir)
+	if err != nil || len(rejected) != 3 || report.Imported != 0 {
+		t.Fatalf("invalid cases accepted: report=%+v rejected=%+v err=%v", report, rejected, err)
+	}
+}
