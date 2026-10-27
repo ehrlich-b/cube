@@ -511,13 +511,11 @@ func main() {
 	flag.Parse()
 	db, quarantine, report, err := importFiles(*dir)
 	if err == nil {
-		err = writeJSON(*out, db)
-	}
-	if err == nil {
-		err = writeJSON(filepath.Join(*dir, "quarantine.json"), quarantine)
-	}
-	if err == nil {
-		err = writeJSON(filepath.Join(*dir, "import-report.json"), report)
+		err = publishJSON([]publicationOutput{
+			{*out, db},
+			{filepath.Join(*dir, "quarantine.json"), quarantine},
+			{filepath.Join(*dir, "import-report.json"), report},
+		}, defaultPublicationOps())
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
