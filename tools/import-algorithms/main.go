@@ -367,9 +367,15 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 		keys[key(db[i])] = i
 		caseIDs[db[i].CaseID] = true
 	}
-	files, err := filepath.Glob(filepath.Join(dir, "*.csv"))
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, nil, summary{}, err
+	}
+	var files []string
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".csv") {
+			files = append(files, filepath.Join(dir, entry.Name()))
+		}
 	}
 	report := summary{Files: len(files), Categories: map[string]int{}, PhysicalChecks: map[string]int{}}
 	var quarantine []rejected
