@@ -8,15 +8,22 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
 
+func makeFIFO(path string) error {
+	return exec.Command("mkfifo", "-m", "600", path).Run()
+}
+
 // Run the replacement in a subprocess: an accidentally blocking open must not
 // hang the parent test, even when there is no FIFO writer.
 func TestOpenedCSVReplacement(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("FIFOs are not supported on Windows")
+	}
 	if os.Getenv("CSV_REPLACEMENT_CHILD") == "1" {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "input.csv")
@@ -27,20 +34,24 @@ func TestOpenedCSVReplacement(t *testing.T) {
 			if err := os.Remove(path); err != nil {
 				return err
 			}
-			return syscall.Mkfifo(path, 0600)
+			return makeFIFO(path)
 		})
 		if err == nil || file != nil || !strings.Contains(err.Error(), "not a regular file") {
 			t.Fatalf("replacement: file=%v err=%v", file, err)
 		}
 		// The only live reference to the FIFO should have been closed on rejection.
-		entries, err := os.ReadDir("/proc/self/fd")
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, entry := range entries {
-			target, err := os.Readlink(filepath.Join("/proc/self/fd", entry.Name()))
-			if err == nil && target == path {
-				t.Fatal("rejected descriptor remains open")
+		// Linux exposes descriptor targets through procfs. Other platforms need
+		// not mount procfs, so the rejection test remains portable without it.
+		if runtime.GOOS == "linux" {
+			entries, err := os.ReadDir("/proc/self/fd")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				target, err := os.Readlink(filepath.Join("/proc/self/fd", entry.Name()))
+				if err == nil && target == path {
+					t.Fatal("rejected descriptor remains open")
+				}
 			}
 		}
 
@@ -76,17 +87,20 @@ func TestCSVSpecialInputsAndRetry(t *testing.T) {
 	sentinel := []byte("unchanged sentinel\n")
 	for _, kind := range []string{"fifo", "symlink-fifo", "directory", "socket"} {
 		t.Run(kind, func(t *testing.T) {
+			if runtime.GOOS == "windows" && kind != "directory" {
+				t.Skip("Unix special files are not supported on Windows")
+			}
 			dir := t.TempDir()
 			path := filepath.Join(dir, "input.csv")
 			var listener net.Listener
 			switch kind {
 			case "fifo":
-				if err := syscall.Mkfifo(path, 0600); err != nil {
+				if err := makeFIFO(path); err != nil {
 					t.Fatal(err)
 				}
 			case "symlink-fifo":
 				target := filepath.Join(dir, "pipe")
-				if err := syscall.Mkfifo(target, 0600); err != nil {
+				if err := makeFIFO(target); err != nil {
 					t.Fatal(err)
 				}
 				if err := os.Symlink(target, path); err != nil {
@@ -142,6 +156,9 @@ func TestCSVSpecialInputsAndRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := os.Symlink(target, path); err != nil {
+				if runtime.GOOS == "windows" {
+					t.Skipf("creating symlinks requires Windows privileges: %v", err)
+				}
 				t.Fatal(err)
 			}
 		} else if err := os.WriteFile(path, valid, 0600); err != nil {
