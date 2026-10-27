@@ -145,7 +145,9 @@ func verifyAlgorithm(algorithm cube.Algorithm, startCFEN, targetCFEN string, ver
 		return fmt.Errorf("parsing algorithm moves: %v", err)
 	}
 
-	c.ApplyMoves(moves)
+	if err := c.ApplyMoves(moves); err != nil {
+		return fmt.Errorf("applying algorithm moves: %w", err)
+	}
 
 	// Check if result matches target
 	matches, err := targetState.MatchesCube(c)
