@@ -248,31 +248,12 @@ func prepare(a *cube.Algorithm) error {
 	if err := prepareF2LText(a); err != nil {
 		return err
 	}
-	return cube.VerifyAlgorithmCases(physicalCaseView(*a))
-}
-
-// physicalCaseView removes importer identity suffixes only for physical checks.
-// The stored record and its requested aliases retain their original IDs.
-func physicalCaseView(a cube.Algorithm) cube.Algorithm {
-	physicalID := func(id string) string {
-		if strings.HasPrefix(id, "OLL-") || strings.HasPrefix(id, "PLL-") || strings.HasPrefix(id, "F2L-") {
-			for strings.HasSuffix(id, "-CSV") {
-				id = strings.TrimSuffix(id, "-CSV")
-			}
-		}
-		return id
-	}
-	a.CaseID = physicalID(a.CaseID)
-	a.Aliases = append([]string(nil), a.Aliases...)
-	for i := range a.Aliases {
-		a.Aliases[i] = physicalID(a.Aliases[i])
-	}
-	return a
+	return cube.VerifyAlgorithmCases(*a)
 }
 
 func prepareF2LText(a *cube.Algorithm) error {
 	if a.Dimension == 3 && a.HasCategory("F2L") {
-		description, recognition, err := cube.StandardF2LText(physicalCaseView(*a))
+		description, recognition, err := cube.StandardF2LText(*a)
 		if err != nil {
 			return err
 		}
@@ -451,7 +432,7 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 			return nil, nil, report, err
 		}
 		a := db[i]
-		if err := cube.VerifyAlgorithmCases(physicalCaseView(a)); err != nil {
+		if err := cube.VerifyAlgorithmCases(a); err != nil {
 			return nil, nil, report, fmt.Errorf("merged %s: %w", a.CaseID, err)
 		}
 		for _, category := range []string{"OLL", "PLL", "F2L"} {

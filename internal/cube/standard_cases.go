@@ -49,9 +49,16 @@ var standardF2L = [42]uint16{
 	0x2008, 0x1008, 0x2018, 0x1018, 0x0418, 0x1408, 0x2408, 0x1418, 0x2418,
 }
 
+func canonicalStandardID(id string) string {
+	for strings.HasSuffix(id, "-CSV") {
+		id = strings.TrimSuffix(id, "-CSV")
+	}
+	return id
+}
+
 func standardCaseState(id string) (cubie, string, error) {
 	s := identityCubie()
-	id = strings.TrimSuffix(id, "-CSV")
+	id = canonicalStandardID(id)
 	category, name, _ := strings.Cut(id, "-")
 	switch category {
 	case "PLL":
@@ -190,7 +197,7 @@ func StandardF2LText(a Algorithm) (description, recognition string, err error) {
 	var cases []string
 	seen := map[string]bool{}
 	for _, id := range append([]string{a.CaseID}, a.Aliases...) {
-		id = strings.TrimSuffix(id, "-CSV")
+		id = canonicalStandardID(id)
 		if !strings.HasPrefix(id, "F2L-") || seen[id] {
 			continue
 		}
