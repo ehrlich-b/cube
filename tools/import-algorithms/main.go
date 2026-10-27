@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/ehrlich-b/cube/internal/cfen"
 	"github.com/ehrlich-b/cube/internal/cube"
@@ -339,6 +340,13 @@ func relationships(db []cube.Algorithm) (int, int) {
 }
 
 func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return nil, nil, summary{}, fmt.Errorf("validate input directory: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, nil, summary{}, fmt.Errorf("validate input directory: %w", &os.PathError{Op: "stat", Path: dir, Err: syscall.ENOTDIR})
+	}
 	db := []cube.Algorithm{
 		{Name: "Sune", CaseID: "OLL-27", Category: "OLL", Moves: "R U R' U R U2 R'", Dimension: 3, Description: "Orient corners when one is correctly oriented", Recognition: "One corner oriented, headlights on left", Probability: 4.63},
 		{Name: "Anti-Sune", CaseID: "OLL-26", Category: "OLL", Moves: "R U2 R' U' R U' R'", Dimension: 3, Description: "Orient corners with the inverse of Sune", Recognition: "One corner oriented, headlights on right", Probability: 4.63},
