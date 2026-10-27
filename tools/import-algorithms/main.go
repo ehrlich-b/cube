@@ -344,6 +344,37 @@ func relationships(db []cube.Algorithm) (int, int) {
 	return len(inverses), len(mirrors)
 }
 
+// openCSV validates both the path and the object actually opened. The opener is
+// invoked between those operations to test replacement reliably.
+func openCSV(name string, beforeOpen func() error) (*os.File, error) {
+	info, err := os.Stat(name)
+	if err != nil {
+		return nil, fmt.Errorf("validate CSV input %s: %w", name, err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("validate CSV input %s: not a regular file", name)
+	}
+	if beforeOpen != nil {
+		if err := beforeOpen(); err != nil {
+			return nil, err
+		}
+	}
+	file, err := os.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err = file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, fmt.Errorf("validate opened CSV input %s: %w", name, err)
+	}
+	if !info.Mode().IsRegular() {
+		file.Close()
+		return nil, fmt.Errorf("validate opened CSV input %s: not a regular file", name)
+	}
+	return file, nil
+}
+
 func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
@@ -383,14 +414,7 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 	report := summary{Files: len(files), Categories: map[string]int{}, PhysicalChecks: map[string]int{}}
 	var quarantine []rejected
 	for _, name := range files {
-		info, err := os.Stat(name)
-		if err != nil {
-			return nil, nil, report, fmt.Errorf("validate CSV input %s: %w", name, err)
-		}
-		if !info.Mode().IsRegular() {
-			return nil, nil, report, fmt.Errorf("validate CSV input %s: not a regular file", name)
-		}
-		file, err := os.Open(name)
+		file, err := openCSV(name, nil)
 		if err != nil {
 			return nil, nil, report, err
 		}
