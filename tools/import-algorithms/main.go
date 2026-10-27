@@ -173,6 +173,9 @@ func f2lSolved(c *cube.Cube) bool {
 }
 
 func prepare(a *cube.Algorithm) error {
+	if a.Dimension <= 0 {
+		return fmt.Errorf("unsupported dimension %d", a.Dimension)
+	}
 	text, err := normalize(a.Moves)
 	if err != nil {
 		return err
@@ -380,6 +383,13 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 	report := summary{Files: len(files), Categories: map[string]int{}, PhysicalChecks: map[string]int{}}
 	var quarantine []rejected
 	for _, name := range files {
+		info, err := os.Stat(name)
+		if err != nil {
+			return nil, nil, report, fmt.Errorf("validate CSV input %s: %w", name, err)
+		}
+		if !info.Mode().IsRegular() {
+			return nil, nil, report, fmt.Errorf("validate CSV input %s: not a regular file", name)
+		}
 		file, err := os.Open(name)
 		if err != nil {
 			return nil, nil, report, err
@@ -412,6 +422,10 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 				}
 			}
 			if invalid {
+				continue
+			}
+			if clean(row[0]) == "" {
+				quarantine = append(quarantine, rejected{source, row, "empty case ID"})
 				continue
 			}
 			category := strings.TrimPrefix(clean(row[2]), "CFOP-")
