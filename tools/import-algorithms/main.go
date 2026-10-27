@@ -396,7 +396,8 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 				return nil, nil, report, fmt.Errorf("%s:%d: %w", name, line, err)
 			}
 			report.Rows++
-			source := fmt.Sprintf("%s:%d", filepath.Base(name), line)
+			physicalLine, _ := reader.FieldPos(0)
+			source := fmt.Sprintf("%s:%d", filepath.Base(name), physicalLine)
 			if len(row) != 7 {
 				quarantine = append(quarantine, rejected{source, row, "expected seven CSV fields"})
 				continue
