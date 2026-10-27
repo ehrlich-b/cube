@@ -9,6 +9,7 @@ import (
 
 type jsonTempFile interface {
 	Write([]byte) (int, error)
+	Sync() error
 	Close() error
 	Chmod(os.FileMode) error
 	Name() string
@@ -54,6 +55,10 @@ func replaceJSON(name string, data []byte, ops jsonFileOps) error {
 		return err
 	}
 	if err = f.Chmod(mode); err != nil {
+		f.Close()
+		return err
+	}
+	if err = f.Sync(); err != nil {
 		f.Close()
 		return err
 	}
