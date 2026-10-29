@@ -1,5 +1,7 @@
 package cube
 
+import "testing"
+
 // Active beginner solver tests are in full_lesson_test.go and invariants_test.go.
 // These commented legacy drafts are retained for future CFOP/Kociemba work.
 
@@ -152,3 +154,31 @@ func TestKociembaSolver4x4Rejection(t *testing.T) {
 // TODO: Test removed - copyCube method no longer exists in placeholder implementation
 
 // TODO: Test removed - countSolvedStickers method no longer exists in placeholder implementation
+
+func TestGetSolverNames(t *testing.T) {
+	tests := []struct {
+		algorithm string
+		wantName  string
+	}{
+		{"beginner", "Beginner"},
+		{"cfop", "CFOP"},
+		{"kociemba", "Kociemba"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.algorithm, func(t *testing.T) {
+			solver, err := GetSolver(tt.algorithm)
+			if err != nil {
+				t.Fatalf("GetSolver(%q) error = %v", tt.algorithm, err)
+			}
+			if got := solver.Name(); got != tt.wantName {
+				t.Errorf("GetSolver(%q).Name() = %q, want %q", tt.algorithm, got, tt.wantName)
+			}
+		})
+	}
+
+	for _, algorithm := range []string{"", "unknown"} {
+		if _, err := GetSolver(algorithm); err == nil {
+			t.Errorf("GetSolver(%q) error = nil, want error", algorithm)
+		}
+	}
+}
