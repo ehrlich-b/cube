@@ -194,3 +194,34 @@ func TestInvertMovePreservesNonModifierFields(t *testing.T) {
 		t.Errorf("invertMove(double+wide) = %+v, want unchanged %+v", back, db)
 	}
 }
+
+// TestEdgeUnrankInvertsEdgeRank verifies that edgeUnrank is the exact inverse
+// of edgeRank for every legal four-edge position and orientation mask. The
+// exhaustive walk also proves the rank encoding is collision-free.
+func TestEdgeUnrankInvertsEdgeRank(t *testing.T) {
+	for a := uint8(0); a < 12; a++ {
+		for b := uint8(0); b < 12; b++ {
+			if b == a {
+				continue
+			}
+			for c := uint8(0); c < 12; c++ {
+				if c == a || c == b {
+					continue
+				}
+				for d := uint8(0); d < 12; d++ {
+					if d == a || d == b || d == c {
+						continue
+					}
+					wantPos := [4]uint8{a, b, c, d}
+					for wantFlip := 0; wantFlip < 16; wantFlip++ {
+						rank := edgeRank(wantPos, wantFlip)
+						gotPos, gotFlip := edgeUnrank(rank)
+						if gotPos != wantPos || gotFlip != wantFlip {
+							t.Fatalf("edgeUnrank(edgeRank(%v, %d)) = %v, %d", wantPos, wantFlip, gotPos, gotFlip)
+						}
+					}
+				}
+			}
+		}
+	}
+}
