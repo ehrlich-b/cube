@@ -1,7 +1,6 @@
 package cube
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 )
@@ -79,27 +78,10 @@ func TestColorColoredString(t *testing.T) {
 	}
 }
 
-// TestGreyMonoStringPanics_KnownDefect pins a real, reachable defect:
-// MonoString's backing table only has 6 entries (White..Green) but Color has
-// 7 values including Grey (index 6, the pattern-matching wildcard). Calling
-// Grey.MonoString() therefore panics with "index out of range".
-func TestGreyMonoStringPanics_KnownDefect(t *testing.T) {
-	defer func() {
-		r := recover()
-		if r == nil {
-			t.Fatal("Grey.MonoString() did NOT panic; expected index out of range")
-		}
-		msg := fmt.Sprintf("%v", r)
-		if !strings.Contains(msg, "index out of range") {
-			t.Fatalf("Grey.MonoString() panicked with %q, want it to contain \"index out of range\"", msg)
-		}
-	}()
-	_ = Grey.MonoString()
-}
-
-func TestMonoStringNoPanicForValidColors(t *testing.T) {
-	// White through Green (indices 0..5) are backed by the 6-entry table.
-	for c := White; c <= Green; c++ {
+func TestMonoStringNoPanicForAllColors(t *testing.T) {
+	// Every Color value, including Grey (the pattern-matching wildcard), must
+	// be backed by MonoString's table.
+	for c := White; c <= Grey; c++ {
 		if got := c.MonoString(); got == "" {
 			t.Errorf("Color(%d).MonoString() returned empty string", c)
 		}

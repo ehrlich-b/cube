@@ -194,12 +194,13 @@ func (c *Cube) FormatSticker(color Color, useColor bool, useUnicode bool) string
 func (c Color) MonoString() string {
 	// Use colored █ (full block) which is guaranteed single-width
 	colors := []string{
-		"\033[47m█\033[0m", // White background
-		"\033[43m█\033[0m", // Yellow background
-		"\033[41m█\033[0m", // Red background
-		"\033[45m█\033[0m", // Magenta background (orange)
-		"\033[44m█\033[0m", // Blue background
-		"\033[42m█\033[0m", // Green background
+		"\033[47m█\033[0m",  // White background
+		"\033[43m█\033[0m",  // Yellow background
+		"\033[41m█\033[0m",  // Red background
+		"\033[45m█\033[0m",  // Magenta background (orange)
+		"\033[44m█\033[0m",  // Blue background
+		"\033[42m█\033[0m",  // Green background
+		"\033[100m█\033[0m", // Grey background (wildcard)
 	}
 	return colors[c]
 }
