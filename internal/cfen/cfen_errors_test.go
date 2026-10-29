@@ -78,6 +78,24 @@ func TestErrorPaths_ValidateCFENAcceptsSolved(t *testing.T) {
 	}
 }
 
+func TestErrorPaths_MatchesCubeRejectsNil(t *testing.T) {
+	state, err := ParseCFEN(solvedCanonicalCFEN)
+	if err != nil {
+		t.Fatalf("ParseCFEN(%q): unexpected error: %v", solvedCanonicalCFEN, err)
+	}
+
+	matched, err := state.MatchesCube(nil)
+	if err == nil {
+		t.Fatal("MatchesCube(nil): expected error, got nil")
+	}
+	if matched {
+		t.Error("MatchesCube(nil): matched = true, want false")
+	}
+	if !strings.Contains(err.Error(), "cube cannot be nil") {
+		t.Errorf("MatchesCube(nil) error %q: missing key phrase \"cube cannot be nil\"", err.Error())
+	}
+}
+
 func TestErrorPaths_ParseColorWildcard(t *testing.T) {
 	got, err := parseColor('?')
 	if err != nil {

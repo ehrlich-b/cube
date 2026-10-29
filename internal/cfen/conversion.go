@@ -112,6 +112,9 @@ func GenerateCFEN(c *cube.Cube) (string, error) {
 
 // MatchesPattern checks if the cube state matches a CFEN pattern with wildcards
 func (state *CFENState) MatchesCube(c *cube.Cube) (bool, error) {
+	if c == nil {
+		return false, fmt.Errorf("cube cannot be nil")
+	}
 	if c.Size != state.Dimension {
 		return false, fmt.Errorf("cube dimension %d doesn't match CFEN dimension %d", c.Size, state.Dimension)
 	}
