@@ -420,14 +420,14 @@ func importFiles(dir string) ([]cube.Algorithm, []rejected, summary, error) {
 		}
 		reader := csv.NewReader(file)
 		reader.FieldsPerRecord = -1
-		for line := 1; ; line++ {
+		for {
 			row, err := reader.Read()
 			if err == io.EOF {
 				break
 			}
 			if err != nil {
 				file.Close()
-				return nil, nil, report, fmt.Errorf("%s:%d: %w", name, line, err)
+				return nil, nil, report, fmt.Errorf("%s: %w", name, err)
 			}
 			report.Rows++
 			physicalLine, _ := reader.FieldPos(0)

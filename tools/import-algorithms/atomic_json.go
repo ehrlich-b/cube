@@ -31,6 +31,9 @@ func replaceJSON(name string, data []byte, ops jsonFileOps) error {
 		if info.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("refusing to replace symlink %s", name)
 		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("refusing to replace non-regular file %s", name)
+		}
 		mode = info.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky)
 	} else if !os.IsNotExist(err) {
 		return err
