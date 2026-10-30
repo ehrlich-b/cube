@@ -10,6 +10,16 @@ and shortest-sequence pattern search.
 > CFOP solves a complete 3×3 with named stage playback. **Dimensions 2–7 now solve
 > completely:** 4–7 use center/edge reduction with parity correction, then Kociemba.
 
+## Try it
+
+[Cube](https://cube.ehrlich.dev) will be live after deployment. The browser
+release lets you turn, scramble and solve cubes from 2×2 through 7×7,
+with step playback; the 3×3 also has an interactive 3D view.
+Sizes 8–20 and 4D are not in this release.
+
+To run it locally, build with `make web-pages`, then serve `dist/web` with a
+static file server, for example `python3 -m http.server 8000 --directory dist/web`.
+
 ## Status
 
 **Works today**
