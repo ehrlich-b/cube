@@ -995,7 +995,9 @@ try {
     server.on("error", error => { clearTimeout(timer); reject(error); });
     server.on("exit", code => { clearTimeout(timer); reject(new Error(`HTTP server exited ${code}: ${serverLog}`)); });
   });
-  context = await chromium.launchPersistentContext(profile, { executablePath: await cachedChromium(), headless: true, viewport: { width: 1280, height: 800 }, args: ["--disable-gpu"], reducedMotion: "no-preference" });
+  // These interaction checks exercise the CSS fallback's sticker surfaces.
+  // The WebGL renderer has its own pointer and touch coverage in explorer.mjs.
+  context = await chromium.launchPersistentContext(profile, { executablePath: await cachedChromium(), headless: true, viewport: { width: 1280, height: 800 }, args: ["--disable-gpu", "--disable-webgl", "--disable-3d-apis"], reducedMotion: "no-preference" });
   // Exercise copy actions without changing Bryan's desktop clipboard.
   await context.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => { globalThis.copiedText = text; } } });
