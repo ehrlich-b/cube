@@ -13,6 +13,7 @@ Copy the reviewed archive from forge to the Cube checkout on the Mac, replacing
 `<id>` with the release ID, then ship it:
 
 ```sh
+cd ~/repos/cube
 mkdir -p release
 scp forge:<path-to-archive>/cube-<id>.tar.gz release/
 bash scripts/deploy.sh ship release/cube-<id>.tar.gz

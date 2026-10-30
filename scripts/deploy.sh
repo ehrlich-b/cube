@@ -18,10 +18,12 @@ case "${1:-plan}" in
     output=${RELEASE_DIR:-release}; mkdir -p "$output"
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/cube-package.XXXXXXXX")
     trap 'rm -rf "$tmp"' EXIT
-    cp -R dist/web/. "$tmp/"
-    (cd "$tmp"; LC_ALL=C; export LC_ALL; for f in * .nojekyll; do [ -f "$f" ] || continue; hash_file "$f"; done | sort -k2 > MANIFEST)
+    mkdir -m 755 "$tmp/payload"
+    cp -R dist/web/. "$tmp/payload/"
+    (cd "$tmp/payload"; LC_ALL=C; export LC_ALL; for f in * .nojekyll; do [ -f "$f" ] || continue; hash_file "$f"; done | sort -k2 > "$tmp/MANIFEST")
     id=$(hash_file "$tmp/MANIFEST" | cut -d ' ' -f 1)
-    tar -C "$tmp" -czf "$output/cube-$id.tar.gz" .
+    mv "$tmp/MANIFEST" "$tmp/payload/MANIFEST"
+    tar -C "$tmp/payload" -czf "$output/cube-$id.tar.gz" .
     echo "$output/cube-$id.tar.gz"
     ;;
   ship)
