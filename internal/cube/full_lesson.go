@@ -9,12 +9,13 @@ type BeginnerLesson struct {
 	Final *Cube
 }
 
+// Moves returns the merged full solution without changing checkpoint actions.
 func (l *BeginnerLesson) Moves() []Move {
 	var moves []Move
 	for _, step := range l.Steps {
 		moves = append(moves, step.Moves()...)
 	}
-	return moves
+	return OptimizeMoves(moves)
 }
 
 // PlanBeginner completes a physical 3x3 using a beginner layer-by-layer method.

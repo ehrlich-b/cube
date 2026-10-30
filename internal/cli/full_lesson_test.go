@@ -137,3 +137,20 @@ func TestFullLessonDefaultAndSavedGoal(t *testing.T) {
 		}
 	}
 }
+
+func TestBeginnerMergedCLI(t *testing.T) {
+	const scramble = "R U R' U' R' F R2 U' R' U' R U R' F'"
+	const want = "U2 R U R' U R U2 R' U' R U R' U R U2 R' U R U' L' U R' U' L R' D' R D R' D' R D U2 R' D' R D R' D' R D R' D' R D R' D' R D U2"
+	out, err := executeSolve(scramble, "--method", "beginner", "--headless")
+	if err != nil || out != want {
+		t.Fatalf("headless: %q: %v", out, err)
+	}
+	out, err = executeSolve(scramble, "--method", "beginner")
+	if err != nil || !strings.Contains(out, "Solution: "+want+"\nSteps: 50\n") {
+		t.Fatalf("solve: %q: %v", out, err)
+	}
+	out, err = executeLearn("", scramble, "--goal", "full")
+	if err != nil || !strings.Contains(out, "Solution: "+want+"\n") {
+		t.Fatalf("learn: %q: %v", out, err)
+	}
+}

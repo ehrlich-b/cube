@@ -52,7 +52,18 @@ func TestBeginnerFullReplay(t *testing.T) {
 		if !allFacesByStickers(physical) || !facesEqual(physical, lesson.Final) {
 			t.Fatalf("trial %d not fully solved", trial)
 		}
-		n := len(lesson.Moves())
+		merged := lesson.Moves()
+		for i := 1; i < len(merged); i++ {
+			a, b := merged[i-1], merged[i]
+			if a.Rotation == NoRotation && b.Rotation == NoRotation && a.Slice == NoSlice && b.Slice == NoSlice && a.Face == b.Face && a.Layer == b.Layer && a.Wide == b.Wide && a.WideDepth == b.WideDepth {
+				t.Fatalf("trial %d: adjacent same-layer moves: %s", trial, FormatMoves(merged))
+			}
+		}
+		replay := c.clone()
+		if err := replay.ApplyMoves(merged); err != nil || !facesEqual(replay, lesson.Final) {
+			t.Fatalf("trial %d: merged replay differs from lesson final: %v", trial, err)
+		}
+		n := len(merged)
 		totalMoves += n
 		if n > maxMoves {
 			maxMoves = n
