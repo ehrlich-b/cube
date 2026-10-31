@@ -19,6 +19,11 @@ if [ "$1" = bash ]; then
   shift; bash "$@" <<< "$script"
 else
   command=${1//\/var\/www/$CUBE_TEST_ROOT}
+  if [ "${CUBE_INTERRUPT_SWITCH:-0}" = 1 ]; then
+    switch="mv -Tf $CUBE_TEST_ROOT/cube.new $CUBE_TEST_ROOT/cube"
+    [[ $command == *"$switch"* ]]
+    command=${command/"$switch"/"exit 77"}
+  fi
   bash -c "$command" < "$input"
 fi
 SH
@@ -46,8 +51,13 @@ rm "$tmp/server/cube-releases/$id/extra"
 [ "$(readlink "$tmp/server/cube")" = "$tmp/server/cube-releases/$id" ]
 bash scripts/deploy.sh ship "$archive"
 mkdir "$tmp/server/old"; ln -sfn "$tmp/server/old" "$tmp/server/cube-previous"
+# Interrupt after creating cube.new and before switching the live site.
+if CUBE_INTERRUPT_SWITCH=1 bash scripts/deploy.sh ship "$archive"; then exit 1; else [ "$?" -eq 77 ]; fi
+[ "$(readlink "$tmp/server/cube.new")" = "$tmp/server/cube-releases/$id" ]
 bash scripts/deploy.sh rollback
 [ "$(readlink "$tmp/server/cube")" = "$tmp/server/old" ]
+[ ! -e "$tmp/server/cube-releases/$id/old" ]
+[ ! -L "$tmp/server/cube.new" ]
 # A malformed line alongside a valid one must fail before any remote upload.
 printf 'unchecked\n' > "$tmp/payload/unchecked.js"
 printf '0 unchecked.js\n' >> "$tmp/payload/MANIFEST"

@@ -68,7 +68,7 @@ set -euo pipefail
 previous=$(readlink /var/www/cube-previous)
 [ -d "$previous" ]
 current=$(readlink /var/www/cube || true)
-ln -s "$previous" /var/www/cube.new
+ln -sfn "$previous" /var/www/cube.new
 mv -Tf /var/www/cube.new /var/www/cube
 if [ -n "$current" ]; then ln -sfn "$current" /var/www/cube-previous.new; mv -Tf /var/www/cube-previous.new /var/www/cube-previous; fi
 REMOTE
