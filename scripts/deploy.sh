@@ -35,7 +35,7 @@ case "${1:-plan}" in
     trap 'rm -rf "$tmp"' EXIT
     tar -xzf "$archive" -C "$tmp"
     [ "$(hash_file "$tmp/MANIFEST" | cut -d ' ' -f 1)" = "$id" ]
-    (cd "$tmp"; diff -u <(sed 's/^[0-9a-f]* [ *]//' MANIFEST | LC_ALL=C sort) <(find . -type f ! -name MANIFEST -printf '%P\n' | LC_ALL=C sort))
+    (cd "$tmp"; diff -u <(sed 's/^[0-9a-f]* [ *]//' MANIFEST | LC_ALL=C sort) <(find . -type f ! -name MANIFEST | sed 's|^./||' | LC_ALL=C sort))
     (cd "$tmp"; if command -v sha256sum >/dev/null; then sha256sum -c MANIFEST; else shasum -a 256 -c MANIFEST; fi)
     ssh "$remote" "bash -c '$(cat <<'REMOTE'
 set -euo pipefail
