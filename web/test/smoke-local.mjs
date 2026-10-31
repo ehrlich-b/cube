@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 const [port, evidence] = process.argv.slice(2);
-const browser = await chromium.launch({headless:true, args:['--no-sandbox','--disable-webgl']});
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,headless:true, args:['--no-sandbox','--disable-webgl']});
 try {
   for (const width of [390,1440]) for (const size of [3,7]) {
     const context = await browser.newContext({viewport:{width,height:width===390?844:900}, permissions:['clipboard-read','clipboard-write']});

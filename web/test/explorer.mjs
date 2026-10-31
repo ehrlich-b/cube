@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
-const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const requests=[],errors=[],consoleLog=[],checks=[],initialMetrics=[],serverChecks=[];
 const oracle=moves=>JSON.parse(execFileSync('python3',['-c',`import sys,json;sys.path.insert(0,'test');from nxn_oracle import Geometry;g=Geometry(3);s=g.replay(g.home,sys.argv[1]);print(json.dumps({f:s[i*9:(i+1)*9] for i,f in enumerate('FBLRUD')}))`,moves],{encoding:'utf8'}));
 const idle=async page=>{await page.waitForFunction(()=>window.cubeExplorer?.snapshot().state && !document.getElementById('reset').disabled,null,{timeout:120000});};
@@ -156,7 +156,7 @@ try {
   await context.close();console.log(`PASS actual HTTP dist: ${viewport.width}x${viewport.height}, oracle input/replay, mouse/touch preview/cancel, session, solves 2–7 and deadlines`);
  }
  // A browser with WebGL disabled must retain the complete CSS solve surface.
- const fallbackBrowser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-webgl','--disable-3d-apis']});
+ const fallbackBrowser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,headless:true,args:['--no-sandbox','--disable-webgl','--disable-3d-apis']});
  const fallbackErrors=[];
  try {
   const context=await fallbackBrowser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
