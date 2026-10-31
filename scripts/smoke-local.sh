@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 [ "$#" = 2 ] || { echo 'Usage: smoke-local.sh ARCHIVE EVIDENCE_DIR' >&2; exit 2; }
 archive=$(realpath "$1"); evidence=$(realpath "$2")
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/cube-smoke.XXXXXXXX")
-trap 'kill "${server:-0}" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+trap 'if [ -n "${server:-}" ]; then kill "$server" 2>/dev/null || true; fi; rm -rf "$tmp"' EXIT
 tar -xzf "$archive" -C "$tmp"
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$tmp" > "$tmp/server.log" 2>&1 & server=$!

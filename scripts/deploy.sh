@@ -35,6 +35,7 @@ case "${1:-plan}" in
     trap 'rm -rf "$tmp"' EXIT
     tar -xzf "$archive" -C "$tmp"
     [ "$(hash_file "$tmp/MANIFEST" | cut -d ' ' -f 1)" = "$id" ]
+    [ -z "$(find "$tmp" ! -type f ! -type d -print -quit)" ] || { echo "Unsupported archive entry" >&2; exit 1; }
     (cd "$tmp"; diff -u <(sed 's/^[0-9a-f]* [ *]//' MANIFEST | LC_ALL=C sort) <(find . -type f ! -path ./MANIFEST | sed 's|^./||' | LC_ALL=C sort))
     (cd "$tmp"; if command -v sha256sum >/dev/null; then sha256sum -c MANIFEST; else shasum -a 256 -c MANIFEST; fi)
     ssh "$remote" "bash -c '$(cat <<'REMOTE'
@@ -45,7 +46,7 @@ stage=$(mktemp -d "$releases/.stage-$id.XXXXXXXX")
 trap "rm -rf \"$stage\"" EXIT
 # Consume the stream even for an existing release, so upload errors are visible.
 tar -xzf - -C "$stage"
-verify() { (cd "$1"; [ "$(sha256sum MANIFEST | cut -d " " -f 1)" = "$id" ]; diff -u <(sed "s/^[0-9a-f]* [ *]//" MANIFEST | LC_ALL=C sort) <(find . -type f ! -path ./MANIFEST -printf "%P\n" | LC_ALL=C sort); sha256sum -c MANIFEST); }
+verify() { (cd "$1"; [ -z "$(find . ! -type f ! -type d -print -quit)" ] || { echo "Unsupported release entry" >&2; exit 1; }; [ "$(sha256sum MANIFEST | cut -d " " -f 1)" = "$id" ]; diff -u <(sed "s/^[0-9a-f]* [ *]//" MANIFEST | LC_ALL=C sort) <(find . -type f ! -path ./MANIFEST -printf "%P\n" | LC_ALL=C sort); sha256sum -c MANIFEST); }
 verify "$stage"
 if [ -e "$target" ]; then
   verify "$target"

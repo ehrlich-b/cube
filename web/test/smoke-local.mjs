@@ -22,6 +22,9 @@ try {
     const state=await page.locator('#cfen').inputValue();
     await page.locator('#export').click();
     const copied=await page.evaluate(()=>navigator.clipboard.readText()); assert.equal(copied,state);
+    await page.locator('#scramble').click(); await idle();
+    assert.notEqual(await page.locator('#cfen').inputValue(),state);
+    assert.equal(await page.locator('#cube').getAttribute('data-solved'),'false');
     await page.locator('#cfen').fill(copied); await page.locator('#import').click(); await idle();
     assert.equal(await page.locator('#cfen').inputValue(),state); assert.equal(await page.locator('#cube').getAttribute('data-solved'),'true');
     await page.locator('#stage').evaluate(e=>e.scrollIntoView({block:'center'}));
