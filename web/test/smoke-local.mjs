@@ -11,11 +11,11 @@ try {
     await page.goto(`http://127.0.0.1:${port}/`, {waitUntil:'load'});
     const idle=()=>page.waitForFunction(()=>!document.querySelector('#reset').disabled,{},{timeout:120000});
     await idle(); await page.locator('#size').selectOption(String(size)); await idle();
-    await page.locator('#speed').selectOption('70');
     await page.locator('#scramble').click(); await idle();
     assert.equal(await page.locator('#cube').getAttribute('data-solved'),'false');
     await page.locator('#solve').click(); await idle();
     const count=Number(await page.locator('#scrubber').getAttribute('max')); assert.ok(count>0);
+    await page.locator('#speed').selectOption('70');
     await page.locator('#play').click();
     await page.waitForFunction(()=>document.querySelector('#cube').dataset.solved==='true'&&!document.querySelector('#reset').disabled, null,{timeout:300000});
     assert.equal(await page.locator('#scrubber').inputValue(),String(count));
