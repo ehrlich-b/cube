@@ -48,4 +48,18 @@ bash scripts/deploy.sh ship "$archive"
 mkdir "$tmp/server/old"; ln -sfn "$tmp/server/old" "$tmp/server/cube-previous"
 bash scripts/deploy.sh rollback
 [ "$(readlink "$tmp/server/cube")" = "$tmp/server/old" ]
+# A malformed line alongside a valid one must fail before any remote upload.
+printf 'unchecked\n' > "$tmp/payload/unchecked.js"
+printf '0 unchecked.js\n' >> "$tmp/payload/MANIFEST"
+bad_id=$(sha256sum "$tmp/payload/MANIFEST" | cut -d ' ' -f 1)
+bad_archive="$tmp/cube-$bad_id.tar.gz"
+tar -C "$tmp/payload" -czf "$bad_archive" .
+if bash scripts/deploy.sh ship "$bad_archive"; then exit 1; fi
+[ ! -e "$tmp/server/cube-releases/$bad_id" ]
+# An existing release with malformed records must also be rejected remotely.
+printf '0 unchecked.js\n' >> "$tmp/server/cube-releases/$id/MANIFEST"
+if bash scripts/deploy.sh ship "$archive" > "$tmp/reship.log" 2>&1; then exit 1; fi
+grep -q 'Malformed MANIFEST' "$tmp/reship.log"
+[ -z "$(compgen -G "$tmp/server/cube-releases/.stage-*" || true)" ]
+echo 'PASS malformed manifests locally and remotely'
 echo 'PASS missing, corrupt, interrupted, symlink, retry, reship and rollback'
