@@ -31,25 +31,32 @@ case "${1:-plan}" in
     archive=$2
     name=${archive##*/}; id=${name#cube-}; id=${id%.tar.gz}
     [[ $name == "cube-$id.tar.gz" && $id =~ ^[0-9a-f]{64}$ ]] || { echo 'Invalid archive name' >&2; exit 1; }
-    ssh "$remote" bash -s -- "$id" <<'REMOTE'
-set -euo pipefail
-id=$1; releases=/var/www/cube-releases
-mkdir -p "$releases"
-[ ! -e "$releases/$id" ] || { echo 'Release already exists' >&2; exit 1; }
-mkdir "$releases/$id"
-REMOTE
-    ssh "$remote" "tar -xzf - -C '$releases/$id'" < "$archive"
-    ssh "$remote" bash -s -- "$id" <<'REMOTE'
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/cube-verify.XXXXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    tar -xzf "$archive" -C "$tmp"
+    [ "$(hash_file "$tmp/MANIFEST" | cut -d ' ' -f 1)" = "$id" ]
+    (cd "$tmp"; if command -v sha256sum >/dev/null; then sha256sum -c MANIFEST; else shasum -a 256 -c MANIFEST; fi)
+    ssh "$remote" "bash -c '$(cat <<'REMOTE'
 set -euo pipefail
 id=$1; releases=/var/www/cube-releases; target="$releases/$id"
-cd "$target"
-[ "$(sha256sum MANIFEST | cut -d ' ' -f 1)" = "$id" ]
-sha256sum -c MANIFEST
+mkdir -p "$releases"
+stage=$(mktemp -d "$releases/.stage-$id.XXXXXXXX")
+trap "rm -rf \"$stage\"" EXIT
+# Consume the stream even for an existing release, so upload errors are visible.
+tar -xzf - -C "$stage"
+verify() { (cd "$1"; [ "$(sha256sum MANIFEST | cut -d " " -f 1)" = "$id" ]; sha256sum -c MANIFEST); }
+verify "$stage"
+if [ -e "$target" ]; then
+  verify "$target"
+else
+  mv -T "$stage" "$target"
+fi
 old=$(readlink /var/www/cube || true)
-if [ -n "$old" ]; then ln -sfn "$old" /var/www/cube-previous.new; mv -Tf /var/www/cube-previous.new /var/www/cube-previous; fi
-ln -s "$target" /var/www/cube.new
+if [ -n "$old" ] && [ "$old" != "$target" ]; then ln -sfn "$old" /var/www/cube-previous.new; mv -Tf /var/www/cube-previous.new /var/www/cube-previous; fi
+ln -sfn "$target" /var/www/cube.new
 mv -Tf /var/www/cube.new /var/www/cube
 REMOTE
+)' _ '$id'" < "$archive"
     ;;
   rollback)
     [ "$#" -eq 1 ] || { echo 'Usage: deploy.sh rollback' >&2; exit 2; }
