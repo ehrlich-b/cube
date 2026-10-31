@@ -11,8 +11,7 @@ import { exportPages, readRuntimeAssets } from "../build-pages.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const scratch = process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "pages") : path.join(root, ".scratch");
 await mkdir(scratch, { recursive: true });
-process.env.TMPDIR = process.env.TMP = process.env.TEMP = scratch;
-const temporary = await mkdtemp(path.join(scratch, "pages-test-"));
+const temporary = await mkdtemp(path.join(os.tmpdir(), "cube-pages-"));
 const site = "https://ehrlich-b.github.io/cube/";
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".gz": "application/octet-stream" };
 

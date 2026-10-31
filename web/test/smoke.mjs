@@ -14,10 +14,7 @@ const scratch = process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EV
 const screens = path.join(scratch, "screens");
 await mkdir(screens, { recursive: true });
 // Playwright's throwaway profile, downloads and temporary artifacts stay here.
-process.env.TMPDIR = scratch;
-process.env.TMP = scratch;
-process.env.TEMP = scratch;
-const profile = await mkdtemp(path.join(scratch, "p-"));
+const profile = await mkdtemp(path.join(os.tmpdir(), "cube-smoke-"));
 
 async function cachedChromium() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
