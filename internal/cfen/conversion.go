@@ -6,10 +6,56 @@ import (
 	"github.com/ehrlich-b/cube/internal/cube"
 )
 
+// validateCFENState rejects states that ParseCFEN could not produce before
+// ToCube allocates a cube or indexes a face. Callers can build CFENState values
+// directly, so the receiver, dimension, face size and sticker count all need
+// independent checks.
+func validateCFENState(state *CFENState) error {
+	if state == nil {
+		return fmt.Errorf("CFEN state cannot be nil")
+	}
+	if state.Dimension < 2 {
+		return fmt.Errorf("CFEN dimension must be at least 2 (got %d)", state.Dimension)
+	}
+	for faceIdx, face := range state.Faces {
+		if face.Size != state.Dimension {
+			return fmt.Errorf("CFEN face %d size %d doesn't match dimension %d", faceIdx, face.Size, state.Dimension)
+		}
+		stickers := len(face.Stickers)
+		// Compare by division so a huge dimension cannot overflow when squaring.
+		if stickers%state.Dimension != 0 || stickers/state.Dimension != state.Dimension {
+			return fmt.Errorf("CFEN face %d has %d stickers, expected %dx%d", faceIdx, stickers, state.Dimension, state.Dimension)
+		}
+	}
+	return nil
+}
+
+// validateCubeGrid rejects cubes whose declared size or face grids are outside
+// the NxN shape FromCube indexes. There is intentionally no upper dimension.
+func validateCubeGrid(c *cube.Cube) error {
+	if c == nil {
+		return fmt.Errorf("cube cannot be nil")
+	}
+	if c.Size < 2 {
+		return fmt.Errorf("cube size must be at least 2 (got %d)", c.Size)
+	}
+	for face := range c.Faces {
+		if len(c.Faces[face]) != c.Size {
+			return fmt.Errorf("cube face %d has %d rows, expected %d", face, len(c.Faces[face]), c.Size)
+		}
+		for row := range c.Faces[face] {
+			if len(c.Faces[face][row]) != c.Size {
+				return fmt.Errorf("cube face %d row %d has %d stickers, expected %d", face, row, len(c.Faces[face][row]), c.Size)
+			}
+		}
+	}
+	return nil
+}
+
 // ToCube converts a CFENState to an internal Cube representation
 func (state *CFENState) ToCube() (*cube.Cube, error) {
-	if state.Dimension < 2 {
-		return nil, fmt.Errorf("CFEN dimension must be at least 2 (got %d)", state.Dimension)
+	if err := validateCFENState(state); err != nil {
+		return nil, err
 	}
 	rotations, err := orientationMoves(state.Orientation)
 	if err != nil {
@@ -44,8 +90,8 @@ func (state *CFENState) ToCube() (*cube.Cube, error) {
 
 // FromCube converts an internal Cube to CFENState
 func FromCube(c *cube.Cube, orientation CFENOrientation) (*CFENState, error) {
-	if c == nil {
-		return nil, fmt.Errorf("cube cannot be nil")
+	if err := validateCubeGrid(c); err != nil {
+		return nil, err
 	}
 
 	rotations, err := orientationMoves(orientation)
