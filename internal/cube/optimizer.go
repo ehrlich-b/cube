@@ -30,7 +30,7 @@ func OptimizeMoves(moves []Move) []Move {
 				lastMove.Rotation == NoRotation &&
 				currentMove.Rotation == NoRotation &&
 				lastMove.Wide == currentMove.Wide &&
-				lastMove.WideDepth == currentMove.WideDepth &&
+				sameWideDepth(*lastMove, currentMove) &&
 				lastMove.Layer == currentMove.Layer &&
 				lastMove.Slice == NoSlice && currentMove.Slice == NoSlice
 
@@ -52,6 +52,24 @@ func OptimizeMoves(moves []Move) []Move {
 	}
 
 	return optimized
+}
+
+// sameWideDepth compares the effective layer count of two adjacent turns.
+// An unnumbered wide turn (Rw) spans two layers, so it matches 2Rw; deeper
+// numbered wide turns remain distinct.
+func sameWideDepth(first, second Move) bool {
+	if first.Wide && second.Wide {
+		return effectiveWideDepth(first) == effectiveWideDepth(second)
+	}
+	return first.WideDepth == second.WideDepth
+}
+
+// effectiveWideDepth returns the number of layers a wide turn includes.
+func effectiveWideDepth(move Move) int {
+	if move.WideDepth <= 0 {
+		return 2
+	}
+	return move.WideDepth
 }
 
 // combineAdjacentMoves combines two turns of the same layer or rotation axis.
