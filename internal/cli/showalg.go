@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"bufio"
 	"fmt"
+	"io"
+	"os"
 
 	"github.com/ehrlich-b/cube/internal/cfen"
 	"github.com/ehrlich-b/cube/internal/cube"
@@ -47,7 +50,7 @@ var showAlgCmd = &cobra.Command{
 
 		// Show algorithm execution
 		if animate {
-			return showAlgorithmAnimated(alg, color)
+			return showAlgorithmAnimatedIO(alg, color, cmd.InOrStdin(), cmd.OutOrStdout())
 		}
 
 		// Parse and apply algorithm moves
@@ -83,8 +86,12 @@ var showAlgCmd = &cobra.Command{
 }
 
 func showAlgorithmAnimated(alg cube.Algorithm, color bool) error {
-	fmt.Println("🎬 ANIMATED ALGORITHM EXECUTION:")
-	fmt.Println("Press Enter between each step...")
+	return showAlgorithmAnimatedIO(alg, color, os.Stdin, os.Stdout)
+}
+
+func showAlgorithmAnimatedIO(alg cube.Algorithm, color bool, in io.Reader, out io.Writer) error {
+	fmt.Fprintln(out, "🎬 ANIMATED ALGORITHM EXECUTION:")
+	fmt.Fprintln(out, "Press Enter between each step...")
 
 	// Parse moves
 	moves, err := cube.ParseScramble(alg.Moves)
@@ -99,32 +106,35 @@ func showAlgorithmAnimated(alg cube.Algorithm, color bool) error {
 	if err := cube.ValidateMoves(moves, workingCube.Size); err != nil {
 		return err
 	}
-	fmt.Println("START STATE:")
-	fmt.Println(workingCube.StringWithColor(color))
+	fmt.Fprintln(out, "START STATE:")
+	fmt.Fprintln(out, workingCube.StringWithColor(color))
+
+	reader := bufio.NewReader(in)
 
 	// Show each step
 	for i, move := range moves {
-		fmt.Printf("\nStep %d/%d: %s\n", i+1, len(moves), move.String())
+		fmt.Fprintf(out, "\nStep %d/%d: %s\n", i+1, len(moves), move.String())
 
 		if err := workingCube.ApplyMove(move); err != nil {
 			return err
 		}
 
-		output := workingCube.StringWithColor(color)
-		fmt.Println(output)
+		fmt.Fprintln(out, workingCube.StringWithColor(color))
 
 		if i < len(moves)-1 {
-			fmt.Print("Press Enter to continue...")
-			fmt.Scanln()
+			fmt.Fprint(out, "Press Enter to continue...")
+			if _, err := reader.ReadString('\n'); err != nil {
+				return fmt.Errorf("reading animation input: %w", err)
+			}
 		}
 	}
 
-	fmt.Println("\n🎯 FINAL STATE:")
-	fmt.Println(workingCube.StringWithColor(color))
+	fmt.Fprintln(out, "\n🎯 FINAL STATE:")
+	fmt.Fprintln(out, workingCube.StringWithColor(color))
 	if !workingCube.IsSolved() {
 		return fmt.Errorf("algorithm '%s' did not solve its recognition state", alg.Name)
 	}
-	fmt.Println("✅ Algorithm solved its recognition state")
+	fmt.Fprintln(out, "✅ Algorithm solved its recognition state")
 	return nil
 }
 
