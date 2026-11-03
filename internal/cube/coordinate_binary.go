@@ -5,6 +5,10 @@ import (
 	"time"
 )
 
+// Browser assets are a few megabytes; reject anything larger before hashing or
+// inflating it so corrupt input cannot force unbounded work.
+const maxBrowserCoordinateBytes = 4 << 20
+
 // The browser format has a fixed schema, so it needs no gob type descriptors
 // or reflection. Keep every coordinate; decoding uses the native validator.
 func coordinateWordFields(t *coordinateTables) []*[]uint16 {
@@ -19,6 +23,9 @@ func coordinateByteFields(t *coordinateTables) []*[]uint8 {
 }
 
 func decodeBrowserCoordinates(data []byte, deadline time.Time) *coordinateTables {
+	if len(data) > maxBrowserCoordinateBytes {
+		return nil
+	}
 	payload := coordinatePayload(data, deadline)
 	if len(payload) < 4 || string(payload[:4]) != "CWB1" {
 		return nil
