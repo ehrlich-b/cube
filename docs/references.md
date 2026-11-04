@@ -101,6 +101,12 @@ independent sticker replay; reported native lengths must match parsed moves.
 Raw outputs, thread counts, UTC process starts, end-to-end durations, table
 file sizes and failures are retained. Optimal process times include setup;
 no cold process result is presented as warm search latency.
+One-shot stdout streams directly to `.stdout.log`, preserving partial lines
+even on timeout or a resource stop; stderr remains in `.stderr.log`.
+Each launched process writes `.process.json` with its UTC start, elapsed time,
+return code, stop reason, peak RSS and table file sizes after shutdown. Failed
+optimal rows retain that metadata alongside their `not_measured` error, including
+when output parsing or independent replay fails after a successful process exit.
 
 Original two-phase thresholds remain mean <50 ms, p99 <250 ms, every length
 at most 20. The practical optimal target remains median <60 seconds and every

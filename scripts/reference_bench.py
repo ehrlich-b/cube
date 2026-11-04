@@ -118,7 +118,7 @@ def restrict():
 
 class Process:
     """Watch every child for two hours and 24 GB, including table initialization."""
-    def __init__(self, command, output, label, scratch, timeout=MAX_SECONDS):
+    def __init__(self, command, output, label, scratch, timeout=MAX_SECONDS, stdout_to_file=False):
         self.started = time.monotonic()
         self.started_at = datetime.now(timezone.utc).isoformat()
         self.timeout = min(timeout, MAX_SECONDS)
@@ -127,15 +127,18 @@ class Process:
         self.scratch = scratch
         self.stopped = None
         self.peak_rss_bytes = 0
+        self.result = {}
         self.log = (output / (label + '.stderr.log')).open('w')
+        self.stdout_log = (output / (label + '.stdout.log')).open('w') if stdout_to_file else None
         env = dict(os.environ, CUBE_CACHE_DIR=str(scratch / 'cube-cache'),
                    NISSYDATA=str(scratch / 'nissy-data'), GOMAXPROCS='1', OMP_NUM_THREADS='1')
         self.p = subprocess.Popen(['nice', '-n', '10', *map(str, command)], cwd=ROOT,
                                   env=env, text=True, bufsize=1, stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=self.log,
+                                  stdout=self.stdout_log if stdout_to_file else subprocess.PIPE, stderr=self.log,
                                   start_new_session=True, preexec_fn=restrict)
         self.selector = selectors.DefaultSelector()
-        self.selector.register(self.p.stdout, selectors.EVENT_READ)
+        if self.p.stdout is not None:
+            self.selector.register(self.p.stdout, selectors.EVENT_READ)
         self.done = threading.Event()
         self.watch = threading.Thread(target=self._watch, daemon=True)
         self.watch.start()
@@ -183,20 +186,36 @@ class Process:
         self.watch.join()
         self.selector.close()
         self.p.stdin.close()
-        self.p.stdout.close()
+        if self.p.stdout is not None:
+            self.p.stdout.close()
+        if self.stdout_log is not None:
+            self.stdout_log.close()
         self.log.close()
+        self.result = {'process_started_at': self.started_at,
+                       'process_ms': (time.monotonic() - self.started) * 1000,
+                       'table_bytes': table_bytes(self.scratch),
+                       'peak_rss_bytes': self.peak_rss_bytes,
+                       'returncode': self.p.returncode, 'stopped': self.stopped}
+        save(self.output / (self.label + '.process.json'), self.result)
 
 
-def run(command, output, label, scratch, input_text='', timeout=MAX_SECONDS):
-    with Process(command, output, label, scratch, timeout) as process:
-        try:
-            stdout, _ = process.p.communicate(input_text, timeout=timeout)
-        except subprocess.TimeoutExpired:
-            raise TimeoutError('process exceeded time budget')
-        (output / (label + '.stdout.log')).write_text(stdout)
-        if process.p.returncode:
-            raise RuntimeError(f'{label} exited {process.p.returncode}; {process.stopped or "see logs"}')
-        return stdout, (time.monotonic() - process.started) * 1000, process.started_at
+def run(command, output, label, scratch, input_text='', timeout=MAX_SECONDS, metadata=None):
+    # Write directly to disk so timeouts and watchdog kills retain even partial lines.
+    process = Process(command, output, label, scratch, timeout, stdout_to_file=True)
+    try:
+        with process:
+            try:
+                process.p.communicate(input_text, timeout=process.timeout)
+            except subprocess.TimeoutExpired:
+                process.stopped = process.stopped or 'process exceeded time budget'
+                raise TimeoutError('process exceeded time budget')
+            if process.p.returncode:
+                raise RuntimeError(f'{label} exited {process.p.returncode}; {process.stopped or "see logs"}')
+    finally:
+        if metadata is not None:
+            metadata.update(process.result)
+    stdout = (output / (label + '.stdout.log')).read_text()
+    return stdout, process.result['process_ms'], process.started_at
 
 
 def build(output, scratch):
@@ -366,6 +385,7 @@ def full(output, scratch, builds):
             if name != 'cube' and builds[name].get('build') != 'built':
                 raise RuntimeError('reference build failed')
             for i, text in enumerate(optimal):
+                attempt = {'id': i, 'facelets': text}
                 try:
                     state = state_from_facelets(text)
                     if name == 'cube':
@@ -386,15 +406,15 @@ def full(output, scratch, builds):
                         else:
                             command = [scratch / 'nissy-classic/nissy', 'solve', 'optimal', '-t', '1', '-n', '1', *scramble.split()]
                             input_text = ''
-                    stdout, elapsed, started = run(command, output, f'optimal-{name}-{i}', scratch, input_text)
+                    stdout, _, _ = run(command, output, f'optimal-{name}-{i}', scratch,
+                                       input_text, metadata=attempt)
                     answer = parse_reference(name, stdout)
-                    answers.append({'id': i, 'facelets': text, 'answer': answer,
-                                    'length': replay(state, answer), 'process_ms': elapsed,
-                                    'process_started_at': started,
-                                    'table_bytes': table_bytes(scratch)})
+                    attempt.update(answer=answer, length=replay(state, answer))
+                    answers.append(attempt)
                     save(output / 'full.json', result)
                 except (OSError, ValueError, RuntimeError, TimeoutError) as error:
-                    answers.append({'id': i, 'facelets': text, 'status': 'not_measured', 'error': str(error)})
+                    attempt.update(status='not_measured', error=str(error))
+                    answers.append(attempt)
                     save(output / 'full.json', result)
                     # A reference resource stop ends that solver's attempt rather
                     # than repeatedly trying to generate the same failed table.

@@ -2,7 +2,9 @@
 from datetime import timedelta
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('reference_bench', Path(__file__).resolve().parents[1] / 'scripts/reference_bench.py')
 bench = importlib.util.module_from_spec(spec)
@@ -74,14 +76,71 @@ class ReferenceBenchTest(unittest.TestCase):
         for name, count in [('reference-uniform-1000.txt', 1000), ('reference-optimal-10.txt', 10)]:
             self.assertEqual(len(bench.read_population(name, count)), count)
 
-    def test_process_deadline_and_nonzero_exit_are_failures(self):
-        import tempfile
+    def test_process_output_and_metadata_survive_success_exit_and_timeout(self):
         with tempfile.TemporaryDirectory(dir=bench.ROOT.parent) as directory:
             output = Path(directory)
-            with self.assertRaisesRegex(RuntimeError, 'exited 7'):
-                bench.run(['python3', '-c', 'raise SystemExit(7)'], output, 'exit', output, timeout=5)
-            with self.assertRaises((TimeoutError, RuntimeError)):
-                bench.run(['python3', '-c', 'import time; time.sleep(10)'], output, 'deadline', output, timeout=.2)
+            cache = output / 'cube-cache'
+            cache.mkdir()
+            for label, ending in [('success', ''), ('exit', 'raise SystemExit(7)'),
+                                  ('deadline', 'time.sleep(10)')]:
+                with self.subTest(label=label):
+                    metadata = {}
+                    code = ("import sys, time; from pathlib import Path; "
+                            "Path(sys.argv[1]).write_bytes(b'table'); "
+                            "sys.stdout.write('partial stdout'); sys.stdout.flush(); "
+                            "print('diagnostic', file=sys.stderr, flush=True); " + ending)
+                    command = ['python3', '-c', code, cache / 'tiny-test-table']
+                    if label == 'success':
+                        stdout, elapsed, started = bench.run(command, output, label, output,
+                                                             timeout=5, metadata=metadata)
+                        self.assertEqual(stdout, 'partial stdout')
+                        self.assertEqual(elapsed, metadata['process_ms'])
+                        self.assertEqual(started, metadata['process_started_at'])
+                    else:
+                        with self.assertRaises((TimeoutError, RuntimeError)):
+                            bench.run(command, output, label, output,
+                                      timeout=.5 if label == 'deadline' else 5, metadata=metadata)
+                    self.assertEqual((output / (label + '.stdout.log')).read_text(), 'partial stdout')
+                    self.assertEqual((output / (label + '.stderr.log')).read_text(), 'diagnostic\n')
+                    self.assertEqual(bench.json.loads((output / (label + '.process.json')).read_text()), metadata)
+                    self.assertGreater(metadata['process_ms'], 0)
+                    self.assertIsNotNone(bench.datetime.fromisoformat(metadata['process_started_at']).tzinfo)
+                    self.assertEqual(metadata['table_bytes'], {'cube-cache/tiny-test-table': 5})
+                    self.assertEqual(metadata['returncode'], {'success': 0, 'exit': 7, 'deadline': -9}[label])
+                    if label == 'deadline':
+                        self.assertIn('time', metadata['stopped'])
+
+    def test_failed_optimal_rows_keep_process_evidence(self):
+        # Exercise result assembly with tiny stand-ins, without running full populations.
+        original_run = bench.run
+        builds = {name: {'build': 'failed'} for name in bench.SOURCES}
+        solved = bench.facelets(bench.physical.fresh())
+        with tempfile.TemporaryDirectory(dir=bench.ROOT.parent) as directory:
+            output = Path(directory)
+            (output / 'cube-cache').mkdir()
+            (output / 'cube-cache/tiny-test-table').write_bytes(b'table')
+            for ending in ('raise SystemExit(7)', "print('R', flush=True)", 'import time; time.sleep(10)'):
+                with self.subTest(ending=ending):
+                    def stand_in(command, *args, **kwargs):
+                        kwargs['timeout'] = .5
+                        return original_run(['python3', '-c', ending], *args, **kwargs)
+                    with patch.object(bench, 'require_full_time'), \
+                            patch.object(bench, 'read_population', return_value=[solved] * 10), \
+                            patch.object(bench, 'run', side_effect=stand_in):
+                        bench.full(output, output, builds)
+                    result = bench.json.loads((output / 'full.json').read_text())
+                    self.assertEqual(result['full_run'], 'INCOMPLETE')
+                    rows = result['optimal']['cube']['rows']
+                    self.assertEqual(len(rows), 10)
+                    for i, row in enumerate(rows):
+                        self.assertEqual(row['status'], 'not_measured')
+                        self.assertIn('error', row)
+                        self.assertNotIn('length', row)
+                        metadata = bench.json.loads((output / f'optimal-cube-{i}.process.json').read_text())
+                        for key, value in metadata.items():
+                            self.assertEqual(row[key], value)
+                        self.assertGreater(row['process_ms'], 0)
+                        self.assertEqual(row['table_bytes'], {'cube-cache/tiny-test-table': 5})
 
 
 if __name__ == '__main__':
