@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Independent sticker BFS checks for find enumeration (stdlib only)."""
+import argparse
 import collections
 import json
 import random
@@ -12,6 +13,10 @@ def flatten(state):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--drop-output', action='store_true',
+                        help='negative control: discard a returned solution before checking')
+    args = parser.parse_args()
     # Give each sticker a unique byte, making physical_move produce a permutation.
     labeled = [[[f * 9 + r * 3 + c for c in range(3)] for r in range(3)] for f in range(6)]
     tokens = [f + suffix for f in 'RLUDFB' for suffix in ('', "'", '2')]
@@ -74,9 +79,12 @@ def main():
                            and distance[x] == shortest - split)
             command = ['./dist/cube', 'find', 'sequence', ' '.join(scramble), '--all', '--raw', '--json', '--max-moves', '7', '--moves', ' '.join(alphabet)]
             paths = json.loads(subprocess.check_output(command, text=True))
+            if args.drop_output:
+                paths = paths[:-1]
             def check_count(candidate):
                 assert len(candidate) == expected, (scramble, len(candidate), expected)
             check_count(paths)
+            assert len(paths) == len(set(paths)), ('duplicate solutions', scramble)
             try:
                 check_count(paths[:-1])
             except AssertionError:
@@ -88,8 +96,11 @@ def main():
                 for move in path.split():
                     current = apply(current, move)
                 assert current == home and len(path.split()) == shortest
+            print(json.dumps({'alphabet': ' '.join(alphabet), 'case': case,
+                              'scramble': ' '.join(scramble), 'depth': shortest,
+                              'expected': expected, 'actual': len(paths), 'replayed': True}), flush=True)
         assert deepest == 7, deepest
-    print('60 raw sticker BFS comparisons, depths through 7, passed')
+    print('60 raw sticker BFS comparisons, depths through 7, passed; dropped-output controls rejected')
 
 
 if __name__ == '__main__':

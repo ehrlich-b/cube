@@ -48,3 +48,68 @@ func TestFindPatternsRejectsIncompatibleCenters(t *testing.T) {
 		t.Fatalf("incompatible centers: %v", got)
 	}
 }
+
+func TestFindPatternsOppositeLayerTurns(t *testing.T) {
+	for _, tc := range []struct {
+		size     int
+		scramble string
+		alphabet string
+		want     string
+	}{
+		{3, "Rw L", "Rw' L'", "L' Rw'"},
+		{3, "Uw Dw", "Uw' Dw'", "Uw' Dw'"},
+		{4, "3Fw Bw", "3Fw' Bw'", "3Fw' Bw'"},
+		{5, "2R 2L", "2R' 2L'", "2L' 2R'"},
+	} {
+		t.Run(tc.scramble, func(t *testing.T) {
+			start, target := NewCube(tc.size), NewCube(tc.size)
+			scramble, _ := ParseMoves(tc.scramble)
+			moves, _ := ParseMoves(tc.alphabet)
+			if err := start.ApplyMoves(scramble); err != nil {
+				t.Fatal(err)
+			}
+			before := start.String()
+			for _, raw := range []bool{false, true} {
+				paths := FindPatterns(start, target, moves, 2, 0, 0, raw)
+				want := 1
+				if raw {
+					want = 2
+				}
+				if len(paths) != want {
+					t.Fatalf("raw=%t: got %v, want %d paths", raw, paths, want)
+				}
+				if !raw && FormatMoves(paths[0]) != tc.want {
+					t.Fatalf("canonical path: %s, want %s", FormatMoves(paths[0]), tc.want)
+				}
+				for _, path := range paths {
+					c := start.clone()
+					if err := c.ApplyMoves(path); err != nil || !matchesStickerPattern(c, target) {
+						t.Fatalf("invalid path: %v (%v)", path, err)
+					}
+				}
+			}
+			if start.String() != before {
+				t.Fatal("search mutated start")
+			}
+		})
+	}
+}
+
+func TestFindPatternsDuplicateAlphabet(t *testing.T) {
+	for _, alphabet := range []string{"R' R' L' M", "R' R' L'", "Rw' 2Rw' L'", "R2 R2' L' M"} {
+		t.Run(alphabet, func(t *testing.T) {
+			moves, _ := ParseMoves(alphabet)
+			start := NewCube(3)
+			scramble := []Move{invertMove(moves[0]), {Face: Left, Clockwise: true}}
+			if err := start.ApplyMoves(scramble); err != nil {
+				t.Fatal(err)
+			}
+			for _, limit := range []int{0, 2} {
+				paths := FindPatterns(start, NewCube(3), moves, 2, 0, limit, true)
+				if len(paths) != 2 || FormatMoves(paths[0]) != FormatMoves([]Move{moves[0], moves[2]}) || FormatMoves(paths[1]) != FormatMoves([]Move{moves[2], moves[0]}) {
+					t.Fatalf("limit=%d: duplicate or missing paths: %v", limit, paths)
+				}
+			}
+		})
+	}
+}

@@ -379,7 +379,8 @@ func stickerPatternBFS(start, target *Cube, moves []Move, maxDepth int) ([]Move,
 }
 
 // FindPatterns enumerates paths in increasing length and move order. A zero
-// limit means no limit. Canonical mode orders adjacent commuting face turns.
+// limit means no limit. Canonical mode orders adjacent opposite-face turns,
+// including wide and numbered layer turns, which share a rotation axis.
 func FindPatterns(start, target *Cube, moves []Move, maxDepth, extra, limit int, raw bool) [][]Move {
 	if !searchCubeShape(start) || !searchCubeShape(target) || start.Size != target.Size || maxDepth < 0 || extra < 0 || limit < 0 {
 		return nil
@@ -405,6 +406,25 @@ func enumerateStickerPaths(start *Cube, moves []Move, maxDepth, extra, limit int
 	if moves == nil {
 		moves = coordinateMoves[:]
 	}
+	// An alphabet is a set, even in raw mode. Preserve the first occurrence
+	// and its notation so duplicates cannot consume a result limit. Normalize
+	// fields that do not change a turn, matching the coordinate alphabet.
+	unique := make([]Move, 0, len(moves))
+	seen := make(map[Move]bool, len(moves))
+	for _, m := range moves {
+		key := m
+		if key.Double {
+			key.Clockwise = true
+		}
+		if key.Wide && key.WideDepth == 0 {
+			key.WideDepth = 2
+		}
+		if !seen[key] {
+			seen[key] = true
+			unique = append(unique, m)
+		}
+	}
+	moves = unique
 	// Search the complete path tree: state-based visited sets discard distinct paths.
 	shortest := -1
 	var results [][]Move
@@ -424,7 +444,9 @@ func enumerateStickerPaths(start *Cube, moves []Move, maxDepth, extra, limit int
 		for _, m := range moves {
 			if !raw && len(path) > 0 {
 				p := path[len(path)-1]
-				if !m.Wide && !p.Wide && m.Layer == 0 && p.Layer == 0 && m.Slice == NoSlice && p.Slice == NoSlice && m.Rotation == NoRotation && p.Rotation == NoRotation && oppositeFaces(m.Face, p.Face) && m.Face < p.Face {
+				// Opposite faces rotate about the same axis. Their layer sets
+				// commute even when wide turns overlap or select inner layers.
+				if m.Slice == NoSlice && p.Slice == NoSlice && m.Rotation == NoRotation && p.Rotation == NoRotation && oppositeFaces(m.Face, p.Face) && m.Face < p.Face {
 					continue
 				}
 			}
