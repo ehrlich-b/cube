@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "sha256": {
+    "test/explorer_bridge.py": "d669c1a4e39be2d6b9eb085cf900a4c8534c9bead3f930fbf8f9aa43fecee1f4",
+    "test/explorer_coordinates.py": "3439f09319f6fcd8346704d410410c92c1577f065e57c28cc28054aa09d2e03e",
+    "test/explorer-bridge-seeds.json": "298dedb4d7d61ca60d8c781fbc296d1fd589b2c438a1fde85f5c03a1a31a591a",
+    "web/test/bridge-driver.mjs": "b875d9c0fccd0c94e0cfe8608eaf2a65e2f17679fb701c24cee4068569f1bf5a",
+    "web/test/bridge-browser.mjs": "dbc5403a578d3ceb8dfb29b8ed45ad9b45e43e68ac10532229e67f2e4e472f3d",
+    "test/bridgeprobe/probe.go": "fe30a192e62e2e93e18dcd49c980bea421b880dbe41dea5a75b475905b722ee1",
+    "test/bridgeprobe/native.go": "ca308cb13b237d82797db5d9dbee885fe97d781b998ad6f3801be6feefe91c15",
+    "test/bridgeprobe/wasm.go": "4c25ec3970e12e01beac9193cd348bd9a4da1ecf5b9747265ab0753a54dfcb75"
+  }
+}

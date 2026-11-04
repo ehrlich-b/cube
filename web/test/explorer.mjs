@@ -114,12 +114,12 @@ try {
   await reset(page);await page.locator('#scramble').click();await expectState(page,mix);
   // Long and non-ASCII drafts cross the ENCODED cap and round-trip losslessly.
   const draft='Long experiment 😀 R U / '.repeat(600);
-  await page.locator('#algorithm').fill(draft);assert(new TextEncoder().encode(page.url()).length<=8192);assert(await page.locator('#session-file-note').isVisible());assert.equal(new URL(page.url()).hash,'#session-file','oversize session cannot advertise stale state');
-  await page.locator('[data-move=F]').click();await expectState(page,mix+' F');assert.equal(new URL(page.url()).hash,'#session-file');
+  await page.locator('#algorithm').fill(draft);assert(new TextEncoder().encode(page.url()).length<=8192);assert(await page.locator('#session-file-note').isVisible());assert.equal(new URL(page.url()).hash,'#local','oversize session cannot advertise stale state');
+  await page.locator('[data-move=F]').click();await expectState(page,mix+' F');assert.equal(new URL(page.url()).hash,'#local');
   const downloadEvent=page.waitForEvent('download');await page.locator('#share').click();const download=await downloadEvent;
   const sessionPath=path.join(out,`session-${viewport.width}.json`);await download.saveAs(sessionPath);
   const stale=await context.newPage();await stale.goto(page.url());await idle(stale);assert.match(await stale.locator('#notice').textContent(),/saved session file/);await stale.close();
-  await reset(page);await page.locator('#algorithm').fill('');await page.locator('#open-session').setInputFiles(sessionPath);await page.waitForFunction(draft=>document.getElementById('algorithm').value===draft,draft);await expectState(page,mix+' F');assert.equal(await page.locator('#algorithm').inputValue(),draft);
+  await reset(page);await page.locator('#algorithm').fill('');await page.locator('#session-file').setInputFiles(sessionPath);await page.waitForFunction(draft=>document.getElementById('algorithm').value===draft,draft);await expectState(page,mix+' F');assert.equal(await page.locator('#algorithm').inputValue(),draft);
   // Invalid batches and imports retain the current state, history and recovery.
   const saved=await snapshot(page);
   for(const invalid of ['R 4U','R 4Rw','R nope','R 2M','R 9U']) {

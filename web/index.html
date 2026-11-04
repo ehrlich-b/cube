@@ -23,16 +23,23 @@
         <div><p class="eyebrow">MAKE YOUR NEXT MOVE</p><h1>Your cube. Every move.</h1><p class="lede">Explore a sequence, find a solution, or learn one turn at a time.</p></div>
         <span class="engine-label"><i></i> Ready to explore</span>
       </div>
-      <div class="size-picker"><label for="size">Cube size</label><select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select><span id="size-note" hidden>Lessons, CFOP and Search are available on 3 × 3.</span></div>
+      <div class="size-picker"><label for="size">Cube size</label><select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option><option value="9">9 × 9</option><option value="10">10 × 10</option><option value="11">11 × 11</option><option value="12">12 × 12</option><option value="13">13 × 13</option><option value="14">14 × 14</option><option value="15">15 × 15</option><option value="16">16 × 16</option><option value="17">17 × 17</option><option value="18">18 × 18</option><option value="19">19 × 19</option><option value="20">20 × 20</option><option value="h2">2⁴ · Hypercube</option><option value="h3">3⁴ · Hypercube</option></select><span id="size-note" hidden>Explore 2–20. Solve 2–7. Lessons and Search: 3 × 3.</span></div>
       <div class="workspace">
         <section class="cube-card" aria-label="Interactive cube">
           <div class="card-top"><span id="state-label" class="state-badge">Loading engine…</span><div class="view-toggle" aria-label="Cube view"><button id="view-3d" aria-pressed="true">3D cube</button><button id="view-net" aria-pressed="false">2D net</button></div></div>
           <p id="renderer-note" class="muted" role="status" hidden>3D unavailable. You can still turn and solve the cube here.</p>
+          <section id="hypercube" hidden aria-label="Four dimensional explorer"></section>
           <div id="stage" class="stage" aria-label="3D cube; drag stickers to turn layers, or the background to orbit" aria-describedby="view-hint" tabindex="0"><div class="cube-shadow"></div><div id="camera" class="camera"><div id="cube" class="cube"></div></div></div>
           <div id="net" class="net" hidden aria-label="Unfolded cube net"></div>
+          <section id="slice-focus" class="slice-focus" aria-label="Slice selection" hidden>
+            <div class="slice-heading"><label for="slice-rail">Layer <output id="slice-label">1</output></label><button id="orbit-mode" class="secondary" aria-pressed="false">Orbit view</button></div>
+            <input id="slice-rail" type="range" min="1" max="20" value="1" aria-label="Slice layer">
+            <div class="focus-row"><div id="focus-grid" class="focus-grid" aria-label="Magnified front face near selected R layer"></div><div><p id="focus-label">R · layer 1</p><p class="muted">Drag here to preview.<br>Release to turn. Esc cancels.</p></div></div>
+          </section>
           <div class="viewer-foot"><span id="view-hint">Drags use Layer / Wide; background orbits</span><button id="home-view" class="text-button">Center view ↺</button></div>
           <label class="seed-field" for="mix-seed">Practice seed <input id="mix-seed" value="first-moves" maxlength="100"></label>
           <div class="main-actions"><button id="scramble" class="secondary" disabled>↝ &nbsp; Practice mix</button><div class="solve-actions"><label class="sr-only" for="solve-method">Solve method</label><select id="solve-method" disabled><option value="kociemba" selected>Kociemba</option><option value="beginner">Beginner</option><option value="cfop">CFOP</option><option value="reduction" hidden disabled>Reduction</option></select><button id="solve" class="primary" disabled>Solve this cube <span>→</span></button></div></div>
+          <button id="rewind-hyper" class="secondary" hidden>Rewind scramble</button>
           <button id="cancel-task" class="text-button" hidden>Cancel computation</button>
           <div class="history-bar"><div><button id="undo" aria-label="Undo last move" disabled>↶ Undo</button><button id="redo" aria-label="Redo last move" disabled>↷ Redo</button></div><button id="reset" disabled>Reset cube</button></div>
           <nav id="move-log" class="move-log" aria-label="Move log"></nav>
@@ -43,11 +50,11 @@
           <div id="practice" class="panel" role="tabpanel" aria-labelledby="tab-practice">
             <div class="section-heading"><h2>Give it a turn</h2><span id="size-label" class="small-pill">3 × 3</span></div>
             <p class="muted">Click a move, or use your keyboard. Hold <kbd>shift</kbd> for a prime turn.</p>
-            <div class="layer-picker"><label for="turn-layer">Layer <select id="turn-layer"><option value="1">1 · outer</option><option value="2">2</option><option value="3">3</option></select></label><label for="turn-width">Turn <select id="turn-width"><option value="single">Single layer</option><option value="wide">Wide · 1 to layer</option></select></label><span>Keys 1–<span id="layer-max">7</span> pick a layer from the named face.</span></div>
+            <div class="layer-picker"><label for="turn-layer">Layer <select id="turn-layer"><option value="1">1 · outer</option><option value="2">2</option><option value="3">3</option></select></label><label for="turn-width">Turn <select id="turn-width"><option value="single">Single layer</option><option value="wide">Wide · 1 to layer</option></select></label><span>Type 1–<span id="layer-max">20</span> to pick a layer · W toggles wide.</span></div>
             <div id="move-buttons" class="move-grid"></div>
             <div class="notation"><span><b>R</b> clockwise</span><span><b>R′</b> counterclockwise</span><span><b>R2</b> half turn</span></div>
             <label class="field-label" for="algorithm">PLAY AN ALGORITHM</label>
-            <textarea id="algorithm" rows="3" spellcheck="false" placeholder="R U R' U'"></textarea>
+            <textarea id="algorithm" maxlength="65536" rows="3" spellcheck="false" placeholder="R U R' U'"></textarea>
             <div class="algorithm-actions"><span class="muted">Faces, slices, wide moves & rotations</span><button id="run-algorithm" class="primary" disabled>Play →</button></div>
             <details class="advanced"><summary>More moves</summary><div id="extra-moves" class="extra-grid"></div></details>
           </div>
@@ -72,8 +79,8 @@
         <output id="checkpoint-state" class="checkpoint-state" aria-live="polite" hidden></output>
         <div id="sequence-moves" class="sequence-moves" aria-label="Moves; click to jump to a position"></div>
       </section>
-      <section class="state-card"><div><p class="eyebrow">TAKE YOUR CUBE WITH YOU</p><h2>Save or restore a state.</h2><p class="muted">CFEN records every sticker, including rotated grips.</p></div><div class="state-input"><label class="sr-only" for="cfen">Cube state in CFEN</label><input id="cfen" spellcheck="false" placeholder="YB|Y9/R9/B9/W9/O9/G9"><div><button id="import" class="secondary" disabled>Import</button><button id="export" class="secondary" disabled>Copy CFEN</button></div></div></section>
-      <div class="session-actions"><button id="save-session" class="secondary">Save session</button><label class="file-action secondary">Open session<input id="open-session" type="file" accept="application/json" aria-label="Open session"></label><span id="session-file-note" hidden>Too long for a link. Save a session file before leaving.</span></div>
+      <section class="state-card"><div><p class="eyebrow">TAKE YOUR CUBE WITH YOU</p><h2>Save or restore a state.</h2><p class="muted">CFEN records every sticker, including rotated grips.</p></div><div class="state-input"><label class="sr-only" for="cfen">Cube state in CFEN</label><input id="cfen" spellcheck="false" placeholder="YB|Y9/R9/B9/W9/O9/G9"><div><button id="save-session" class="secondary" disabled>Save session</button><button id="open-session" class="secondary" disabled>Open session</button><input id="session-file" type="file" accept=".json,application/json" hidden><button id="import" class="secondary" disabled>Import</button><button id="export" class="secondary" disabled>Copy CFEN</button></div></div></section>
+      <p id="session-file-note" class="muted" hidden>Too long for a link. Save a session file before leaving.</p>
       <p id="notice" class="notice" role="status" aria-live="polite">Loading the cube engine…</p>
     </main>
     <footer><span>Six faces. Endless possibilities.</span><span>WCA notation · No account needed</span></footer>
@@ -85,7 +92,7 @@
       <dt><kbd>M</kbd> <kbd>E</kbd> <kbd>S</kbd></dt><dd>Middle slices, like L, D, F</dd>
       <dt><kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd></dt><dd>Rotate the whole cube, like R, U, F</dd>
       <dt><kbd>Shift</kbd> + move key</dt><dd>Reverse the turn (prime)</dd>
-      <dt><kbd>1</kbd>–<kbd>7</kbd></dt><dd>Select a layer from the named face; choose Wide to turn layers 1 through that layer. For example: 2R, 3Rw.</dd>
+      <dt><kbd>1</kbd>–<kbd>20</kbd> · <kbd>W</kbd></dt><dd>Type a layer number from the named face; W toggles Wide to turn layers 1 through that layer. For example: 2R, 3Rw.</dd>
       <dt><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dt><dd>Orbit while the cube has focus</dd>
       <dt><kbd>?</kbd> / <kbd>Esc</kbd></dt><dd>Toggle help / close or cancel a drag</dd>
     </dl>

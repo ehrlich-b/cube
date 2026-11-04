@@ -15,7 +15,7 @@ and shortest-sequence pattern search.
 [Cube](https://cube.ehrlich.dev) will be live after deployment. The browser
 release lets you turn, scramble and solve cubes from 2×2 through 7×7,
 with step playback; the 3×3 also has an interactive 3D view.
-Sizes 8–20 and 4D are not in this release.
+Explore 2×2 through 20×20 cubes and the 2⁴ and 3⁴ hypercubes. Solving is available for 2×2 through 7×7. Physical-device timing is not measured.
 
 To run it locally, build with `make web-pages`, then serve `dist/web` with a
 static file server, for example `python3 -m http.server 8000 --directory dist/web`.
@@ -507,7 +507,8 @@ to check the runnable CLI examples against the built binary.
 ## Interactive Website
 
 The static [cube playground](./web/) uses the real Go engine compiled to
-WebAssembly. There is no npm build step, server API, account, or external CDN.
+WebAssembly. The build bundles locked local renderer dependencies; the exported
+site runs entirely from its own static files.
 
 ```bash
 make web
@@ -565,9 +566,10 @@ IDA* path, including its sticker BFS fallback, without a separate JavaScript
 solver or searcher.
 
 Import/export uses concrete CFEN in YB storage order (`U/R/F/D/L/B`); actual
-center colors preserve rotated grips. Share copies a URL hash containing the
-scramble and algorithm, or an imported/manual starting state. Opening a link
-restores the starting cube and prepares its algorithm for playback.
+center colors preserve rotated grips. [Portable sessions](docs/explorer-sessions.md)
+preserve the full undo/redo history, cursor, draft and playback on sizes 2–20.
+Share uses an 8 KiB link limit with a session-file fallback; Save session and
+Open session also work directly. Solving remains available on sizes 2–7.
 
 ```bash
 taskpolicy -b nice -n 15 make test-web
@@ -688,6 +690,17 @@ Publishing and Pages configuration are intentionally not performed by this
 implementation task.
 
 ## Command Overview
+
+For an owned-host release, `nice -n 10 make test-explorer-release` builds the
+complete `dist/web` bundle, source/toolchain/byte receipts, `release.json`,
+deterministic gzip companions and `SHA256SUMS`, then exercises nginx and real
+Chromium over loopback. Set `RELEASE_EVIDENCE` to an output directory outside
+the checkout; optional `NGINX_BIN` and `CHROMIUM_PATH` select provisioned tools.
+The gate denies external runtime requests, tests supported 2–7 solves and
+corrupt-table retry, and rehearses additive assets, activation and rollback.
+See [Bryan's hosting procedure](docs/hosting-design.md) for the exact DNS,
+deployment, verification and rollback steps. Publication remains Bryan's action;
+the shared dl-cube migration and 20×20 explorer qualification remain outstanding.
 
 | Command | Purpose | Status |
 |---------|---------|--------|

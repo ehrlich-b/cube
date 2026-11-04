@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const scratch = process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "smoke") : path.join(root, ".scratch");
+const scratch = process.env.CUBE_WEB_EVIDENCE || (process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "smoke") : path.join(root, ".scratch"));
 const screens = path.join(scratch, "screens");
 await mkdir(screens, { recursive: true });
 // Playwright's throwaway profile, downloads and temporary artifacts stay here.
@@ -101,7 +101,7 @@ async function savedStateRegressions(page, baseURL, solved) {
       assert.equal(await page.locator("#cfen").inputValue(), mixed);
       assert.equal(await page.locator("#playback").isVisible(), true);
       assert.equal(await page.locator("#progress").textContent(), "2 / 2");
-      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), ["F", "U"]);
+      assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), ["F", "U"]);
       await page.locator("#undo").click();
       const afterF = await page.evaluate(() => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", moves: "F" }))).data.state.cfen);
       assert.equal(await page.locator("#cfen").inputValue(), afterF);
@@ -122,13 +122,13 @@ async function savedStateRegressions(page, baseURL, solved) {
         await page.locator("#algorithm").fill(draft);
         await page.locator("#share").click();
         const shared = await page.evaluate(() => globalThis.copiedText);
-        assert.equal(new URLSearchParams(new URL(shared).hash.slice(1)).get("draft"), draft, "share includes the exact visible draft");
+        assert.equal(JSON.parse(new URLSearchParams(new URL(shared).hash.slice(1)).get("session")).draft, draft, "share includes the exact visible draft");
         await page.reload();
         await idle(page);
         assert.equal(await page.locator("#algorithm").inputValue(), draft);
         assert.equal(await page.locator("#cfen").inputValue(), mixed);
         assert.equal(await page.locator("#progress").textContent(), "2 / 2");
-        assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), ["R", "U"]);
+        assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), ["R", "U"]);
         await page.goto(`${baseURL}?fresh`);
         await idle(page);
         await page.goto(shared);
@@ -180,7 +180,7 @@ async function savedStateRegressions(page, baseURL, solved) {
         assert.notEqual(partial.cfen, solved);
         const expected = await page.evaluate(() => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", moves: document.getElementById("scramble-text").textContent.split(" ")[0] }))).data.state.cfen);
         assert.equal(partial.cfen, expected, "snapshot is exactly the first scramble turn");
-        assert.equal(new URLSearchParams(new URL(partial.url).hash.slice(1)).get("current"), partial.cfen, "the committed frame is saved while Scramble is busy");
+        assert.equal(JSON.parse(new URLSearchParams(new URL(partial.url).hash.slice(1)).get("session")).history.at(-1).cfen, partial.cfen, "the committed frame is saved while Scramble is busy");
         await page.reload();
         await idle(page);
         assert.equal(await page.locator("#cfen").inputValue(), partial.cfen);
@@ -196,7 +196,7 @@ async function savedStateRegressions(page, baseURL, solved) {
       await page.locator("#start-lesson").click();
       await idle(page);
       const lesson = await page.locator("#lesson-content").textContent();
-      const moves = await page.locator("#sequence-moves button").allTextContents();
+      const moves = await page.locator("#sequence-moves button:not([data-more])").allTextContents();
       assert.ok(moves.length > 1);
       await page.locator("#step").click();
       await idle(page);
@@ -364,7 +364,7 @@ async function playgroundRegressions(page, baseURL) {
         await page.waitForFunction(() => document.getElementById("notice").textContent.startsWith("Solution ready") || document.getElementById("notice").classList.contains("error"), null, { timeout: 120000 });
         assert.match(await page.locator("#notice").textContent(), /^Solution ready/, `${size}x${size} solution preparation`);
         await idle(page);
-        const moves = await page.locator("#sequence-moves button").allTextContents();
+        const moves = await page.locator("#sequence-moves button:not([data-more])").allTextContents();
         const progress = await page.locator("#progress").textContent();
         const url = page.url();
         const stickers = await page.locator("#cube .sticker").evaluateAll(nodes => nodes.map(node => node.dataset.color));
@@ -378,7 +378,7 @@ async function playgroundRegressions(page, baseURL) {
           assert.equal(await page.locator("#cfen").inputValue(), mixed);
           assert.equal(page.url(), url, "rejection preserves the saved solution");
           assert.equal(await page.locator("#playback").isVisible(), true);
-          assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves);
+          assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves);
           assert.equal(await page.locator("#progress").textContent(), progress);
           assert.deepEqual(await page.locator("#cube .sticker").evaluateAll(nodes => nodes.map(node => node.dataset.color)), stickers);
           assert.equal(await page.locator("#undo").isEnabled(), true);
@@ -414,9 +414,11 @@ async function playgroundRegressions(page, baseURL) {
         await page.setViewportSize({ width, height });
         for (const size of [2, 3, 4, 5, 6, 7]) {
           await fresh(size);
+          // Screen-axis swipes at face corners can bisect the projected turn
+          // directions. Use decisive diagonals for these intentional turns.
           for (const [face, keys, dx, dy] of [
-            ["F", [], 0, -110], ["R", [], 0, 110], ["U", [], -110, 0], ["L", Array(6).fill("ArrowRight"), 0, -110],
-            ["B", Array(12).fill("ArrowRight"), 0, -110], ["D", Array(4).fill("ArrowDown"), -110, 0]
+            ["F", [], 45, -110], ["R", [], 0, 110], ["U", [], -110, -45], ["L", Array(6).fill("ArrowRight"), 45, -110],
+            ["B", Array(12).fill("ArrowRight"), 45, -110], ["D", Array(4).fill("ArrowDown"), -110, -45]
           ]) {
             await orbit(keys);
             const misses = await page.locator(`#cube .sticker[data-face="${face}"]`).evaluateAll(stickers => stickers.flatMap(sticker => {
@@ -662,9 +664,8 @@ async function reductionRegressions(page, baseURL) {
     await page.locator("#solve").click();
     await idle(page);
     assert.equal(await page.locator("#notice").getAttribute("class"), "notice");
-    const params = new URLSearchParams(new URL(page.url()).hash.slice(1));
-    const stages = JSON.parse(params.get("stages"));
-    const moves = (params.get("alg") || "").split(" ").filter(Boolean);
+    const portable = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cube-session-v1")));
+    const { stages, moves } = portable.sequence;
     assert.equal(stages.length, 5);
     assert.deepEqual(stages.flatMap(stage => stage.moves), moves);
     assert.equal(await page.locator("#checkpoints button").count(), 5);
@@ -693,7 +694,7 @@ async function reductionRegressions(page, baseURL) {
         await page.locator("#redo").click();
         assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen, "redo restores checkpoint");
       }
-      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves, "navigation preserves exact move sequence");
+      assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves, "navigation preserves exact move sequence");
       await page.locator("#scrubber").fill("0");
       assert.equal(await page.locator("#cfen").inputValue(), start);
       await page.locator("#scrubber").fill(String(stage.end));
@@ -705,17 +706,17 @@ async function reductionRegressions(page, baseURL) {
       const before = await page.locator("#cfen").inputValue();
       const previous = await page.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.cfen,
         { cfen: start, moves: moves.slice(0, 20).join(" ") });
-      const rejected = new URLSearchParams(new URL(page.url()).hash.slice(1));
+      const rejected = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cube-session-v1")));
       const badStages = structuredClone(stages);
       badStages[0].after.cfen = start;
-      rejected.set("stages", JSON.stringify(badStages));
-      await page.evaluate(hash => { location.hash = hash; }, rejected.toString());
+      rejected.sequence.stages = badStages;
+      await page.locator("#session-file").setInputFiles({ name: "bad-stages.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(rejected)) });
       await page.waitForFunction(() => document.getElementById("notice").classList.contains("error"));
       assert.match(await page.locator("#notice").textContent(), /Stage did not reach its verified checkpoint/);
       assert.equal(await page.locator("#cfen").inputValue(), before, "rejected receipt preserves the current 5x5 frame");
       assert.equal(await page.locator("#progress").textContent(), `21 / ${moves.length}`);
       assert.equal(await page.locator("#playback").isVisible(), true);
-      assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves);
+      assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves);
       await page.locator("#undo").click();
       assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true", "rejected receipt keeps the existing undo stack");
       await page.locator("#redo").click();
@@ -733,7 +734,7 @@ async function reductionRegressions(page, baseURL) {
     await page.reload();
     await idle(page);
     assert.equal(await page.locator("#cfen").inputValue(), pairing.after.cfen);
-    assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves, "reload preserves moves");
+    assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves, "reload preserves moves");
     assert.equal(await page.locator("#checkpoints button").count(), 5);
     assert.equal(page.url(), saved, "reload preserves receipt link");
     await page.locator('#checkpoints button[data-stage="Edge pairing"]').click();
@@ -880,7 +881,7 @@ async function nxnRegressions(page) {
       await idle(page);
       assert.match(await page.locator("#notice").textContent(), /canceled/);
       assert.equal(await page.locator("#cfen").inputValue(), cancelStart, "7x7 cancellation preserves the cube");
-      assert.equal(await page.locator("#playback").isVisible(), false, "canceled replay batches cannot publish a partial solution");
+      assert.equal(await page.locator("#playback").isVisible(), true, "cancellation retains the original algorithm, without publishing partial solver batches");
       await page.locator("#solve").click();
       await idle(page);
       await page.locator("#scrubber").fill(await page.locator("#scrubber").getAttribute("max"));
@@ -912,7 +913,7 @@ async function nxnRegressions(page) {
   await idle(page);
   assert.equal(await page.locator("#size").inputValue(), "4");
   assert.equal(await page.locator("#cfen").inputValue(), snapshot.cfen);
-  assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), moves.split(" "));
+  assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves.split(" "));
   assert.equal(await page.locator("#scrubber").inputValue(), "2");
   await page.locator("#step").click();
   await idle(page);
@@ -1139,14 +1140,14 @@ try {
     await page.locator("#solve-method").selectOption(method);
     await page.locator("#solve").click();
     await idle(page);
-    assert.ok((await page.locator("#sequence-moves button").count()) > 0);
+    assert.ok((await page.locator("#sequence-moves button:not([data-more])").count()) > 0);
     assert.match(await page.locator("#sequence-title").textContent(), new RegExp(`${method}$`));
     if (method === "cfop") {
       assert.deepEqual(await page.locator(".sequence-stage").evaluateAll(groups => groups.map(group => group.dataset.stage)), ["Cross", "F2L 1", "F2L 2", "F2L 3", "F2L 4", "OLL", "PLL"]);
       assert.equal(await page.locator(".sequence-stage .case-name").count(), 7);
       assert.match(await page.locator('[data-stage="OLL"] .case-name').textContent(), /OLL-/);
       assert.match(await page.locator('[data-stage="PLL"] .case-name').textContent(), /PLL-/);
-      const buttons = page.locator("#sequence-moves button");
+      const buttons = page.locator("#sequence-moves button:not([data-more])");
       await buttons.first().click();
       assert.equal(await page.locator("#scrubber").inputValue(), "1");
       assert.equal(await buttons.first().getAttribute("class"), "done");
@@ -1191,7 +1192,7 @@ try {
   assert.ok(Date.now() - budgetStarted < 20000, "cold worker Solve must finish before the UI's 30-second timeout");
   const frames = await page.evaluate(() => { globalThis.countSolveFrames = false; return globalThis.solveFrames; });
   assert.ok(frames >= 5, `UI stalled while Solve ran: ${frames} animation frames`);
-  const coldMoves = await page.locator("#sequence-moves button").count();
+  const coldMoves = await page.locator("#sequence-moves button:not([data-more])").count();
   assert.ok(coldMoves > 0 && coldMoves <= 20, "Default Kociemba returns at most 20 face turns");
   await page.locator("#scrubber").fill(await page.locator("#scrubber").getAttribute("max"));
   assert.equal(await page.locator("#cfen").inputValue(), solved);
@@ -1299,7 +1300,7 @@ try {
   assert.match(await page.locator("#notice").textContent(), /canceled/);
   assert.equal(await page.locator("#cfen").inputValue(), cancelStart);
   assert.equal(await page.locator("#search-result").textContent(), "");
-  assert.equal(await page.locator("#playback").isVisible(), false);
+  assert.equal(await page.locator("#playback").isVisible(), true, "cancellation retains the input sequence");
   assert.equal(await page.locator("#solve-method").isEnabled(), true);
   await page.locator("#view-3d").click();
   await page.locator("#depth").fill("11");
@@ -1343,12 +1344,13 @@ try {
   assert.equal(snapshot.playing, "Pause", "reload interrupts active playback");
   const { cfen: playbackState, stickers: playbackStickers, url: savedPlaybackURL } = snapshot;
   const savedParams = new URL(savedPlaybackURL).hash.slice(1);
-  assert.equal(new URLSearchParams(savedParams).get("current"), playbackState);
-  assert.equal(new URLSearchParams(savedParams).get("index"), "2");
+  const portablePlayback = JSON.parse(new URLSearchParams(savedParams).get("session"));
+  assert.equal(portablePlayback.history[portablePlayback.cursor].cfen, playbackState);
+  assert.equal(portablePlayback.sequence.index, 2);
   assert.equal(await page.locator("#cfen").inputValue(), playbackState, "reload restores the current cube");
   assert.deepEqual(await page.locator("#cube .sticker").evaluateAll(stickers => stickers.map(sticker => `${sticker.dataset.face}:${sticker.dataset.index}:${sticker.dataset.color}`).sort()), playbackStickers);
   assert.equal(await page.locator("#algorithm").inputValue(), playbackMoves);
-  assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), playbackMoves.split(" "));
+  assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), playbackMoves.split(" "));
   assert.equal(await page.locator("#progress").textContent(), "2 / 12");
   assert.equal(await page.locator("#scrubber").inputValue(), "2");
   assert.equal(await page.locator("#play").textContent(), "Play", "restored playback starts paused");
@@ -1380,8 +1382,9 @@ try {
   await idle(page);
   await page.waitForFunction(() => document.getElementById("cube").dataset.solved === "true");
   await page.locator("#share").click();
-  assert.match(page.url(), /scramble=R\+U/);
-  assert.match(page.url(), /alg=/);
+  const sharedExperiment = JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("session"));
+  assert.equal(sharedExperiment.scramble, "R U");
+  assert.deepEqual(sharedExperiment.sequence.moves, ["U\'", "R\'"]);
   assert.equal(await page.evaluate(() => globalThis.copiedText), page.url());
   console.log("PASS browser: relative-path hosting and shareable scramble/algorithm hash");
 

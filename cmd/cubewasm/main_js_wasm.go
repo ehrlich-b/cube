@@ -12,18 +12,21 @@ import (
 
 	"github.com/ehrlich-b/cube/internal/cfen"
 	"github.com/ehrlich-b/cube/internal/cube"
+	"github.com/ehrlich-b/cube/internal/hypercube"
 	"github.com/ehrlich-b/cube/internal/webapi"
 )
 
 type request struct {
-	Op       string `json:"op"`
-	CFEN     string `json:"cfen"`
-	Moves    string `json:"moves"`
-	Method   string `json:"method"`
-	Target   string `json:"target"`
-	MaxDepth int    `json:"maxDepth"`
-	Size     int    `json:"size"`
-	Profile  bool   `json:"profile"`
+	Op        string `json:"op"`
+	Dimension int    `json:"dimension"`
+	CFEN      string `json:"cfen"`
+	Moves     string `json:"moves"`
+	Method    string `json:"method"`
+	Target    string `json:"target"`
+	MaxDepth  int    `json:"maxDepth"`
+	Size      int    `json:"size"`
+	Profile   bool   `json:"profile"`
+	Revision  string `json:"revision"`
 }
 
 type snapshot struct {
@@ -39,8 +42,8 @@ func parseMoves(text string) ([]cube.Move, error) {
 
 // Bound numeric runs before using the general NxN parser, just like cube learn.
 func parseCFEN(text string, pattern bool) (*cfen.CFENState, error) {
-	if len(text) > 600 || !strings.HasPrefix(text, "YB|") {
-		return nil, fmt.Errorf("use 2x2 through 7x7 CFEN in YB storage order: U/R/F/D/L/B")
+	if len(text) > 4808 || !strings.HasPrefix(text, "YB|") {
+		return nil, fmt.Errorf("use 2x2 through 20x20 CFEN in YB storage order: U/R/F/D/L/B")
 	}
 	faces := strings.Split(strings.TrimPrefix(text, "YB|"), "/")
 	if len(faces) != 6 {
@@ -49,18 +52,18 @@ func parseCFEN(text string, pattern bool) (*cfen.CFENState, error) {
 	for _, face := range faces {
 		count, valid := webapi.FaceStickerCount(face)
 		if !valid || (!pattern && strings.Contains(face, "?")) {
-			return nil, fmt.Errorf("use colors W Y R O G B and runs 1–49; ? is only allowed in search targets")
+			return nil, fmt.Errorf("use colors W Y R O G B and runs 1–400; ? is only allowed in search targets")
 		}
-		if count > 49 {
-			return nil, fmt.Errorf("CFEN runs must total at most 49 stickers per face")
+		if count > 400 {
+			return nil, fmt.Errorf("CFEN runs must total at most 400 stickers per face")
 		}
 	}
 	state, err := cfen.ParseCFEN(text)
 	if err != nil {
 		return nil, err
 	}
-	if state.Dimension < 2 || state.Dimension > 7 {
-		return nil, fmt.Errorf("the website supports 2x2 through 7x7 cubes")
+	if state.Dimension < 2 || state.Dimension > 20 {
+		return nil, fmt.Errorf("the website supports 2x2 through 20x20 cubes")
 	}
 	return state, nil
 }
@@ -89,6 +92,16 @@ func tokens(moves []cube.Move) []string {
 }
 
 func dispatch(req request) (any, error) {
+	if req.Dimension != 0 && req.Dimension != 3 && req.Dimension != 4 {
+		return nil, fmt.Errorf("dimension must be 3 or 4")
+	}
+	if req.Dimension == 4 || strings.HasPrefix(req.CFEN, "H4|") {
+		if req.Op != "state" && req.Op != "twist" {
+			return nil, fmt.Errorf("4D supports explicit twists; no solver is available")
+		}
+		state, err := hypercube.Dispatch(req.Size, req.CFEN, req.Moves)
+		return map[string]any{"state": state, "moves": strings.Fields(req.Moves)}, err
+	}
 	if req.Op == "permutation" {
 		return webapi.PermutationReceipt(req.Moves), nil
 	}
@@ -96,8 +109,8 @@ func dispatch(req request) (any, error) {
 	if size == 0 {
 		size = 3
 	}
-	if size < 2 || size > 7 {
-		return nil, fmt.Errorf("cube size must be between 2 and 7")
+	if size < 2 || size > 20 {
+		return nil, fmt.Errorf("cube size must be between 2 and 20")
 	}
 	c := cube.NewCube(size)
 	if req.CFEN != "" {
@@ -136,6 +149,10 @@ func dispatch(req request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Validate the complete batch before producing any frames.
+	if err := cube.ValidateMoves(moves, c.Size); err != nil {
+		return nil, err
+	}
 	if req.Op == "sequence" {
 		// Worker playback preparation crosses the WASM/JSON boundary once per
 		// batch, rather than once per move on the UI thread.
@@ -158,6 +175,9 @@ func dispatch(req request) (any, error) {
 	case "state", "twist":
 		return map[string]any{"state": view(c), "moves": tokens(moves)}, nil
 	case "solve":
+		if c.Size > 7 {
+			return nil, fmt.Errorf("solving supports 2x2 through 7x7 cubes")
+		}
 		method := req.Method
 		if c.Size != 3 {
 			if method != "" && method != "auto" && method != "reduction" {
@@ -327,14 +347,18 @@ func browserRequest(text string) (request, error) {
 				target = &req.Moves
 			case strings.EqualFold(key, "method"):
 				target = &req.Method
+			case strings.EqualFold(key, "revision"):
+				target = &req.Revision
 			case strings.EqualFold(key, "target"):
 				target = &req.Target
-			case strings.EqualFold(key, "size"), strings.EqualFold(key, "maxdepth"):
+			case strings.EqualFold(key, "size"), strings.EqualFold(key, "maxdepth"), strings.EqualFold(key, "dimension"):
 				n, err := strconv.ParseInt(raw, 10, strconv.IntSize)
 				if v.Type() != js.TypeNumber || err != nil {
 					return req, fmt.Errorf("%s must be an integer", key)
 				}
-				if strings.EqualFold(key, "size") {
+				if strings.EqualFold(key, "dimension") {
+					req.Dimension = int(n)
+				} else if strings.EqualFold(key, "size") {
 					req.Size = int(n)
 				} else {
 					req.MaxDepth = int(n)
@@ -426,6 +450,16 @@ func browserValue(value any) any {
 			out[i] = browserValue(item)
 		}
 		return out
+	case hypercube.State:
+		return browserValue(map[string]any{"size": v.Size, "dimension": 4, "cfen": v.CFEN, "hash": v.Hash, "solved": v.Solved, "slots": v.Slots, "ids": v.IDs, "pieces": v.Pieces})
+	case []hypercube.Slot:
+		out := make([]any, len(v))
+		for i, slot := range v {
+			out[i] = browserValue(map[string]any{"position": slot.Position, "normal": slot.Normal, "cell": slot.Cell})
+		}
+		return out
+	case hypercube.Vec:
+		return []any{v[0], v[1], v[2], v[3]}
 	case snapshot:
 		return browserValue(map[string]any{"size": v.Size, "cfen": v.CFEN, "solved": v.Solved, "faces": v.Faces})
 	case *cube.ReductionReceipt:
@@ -460,7 +494,7 @@ func invoke(_ js.Value, args []js.Value) (result any) {
 	}
 	data, err := dispatch(req)
 	if err != nil {
-		return encode(map[string]any{"ok": false, "error": err.Error()})
+		return encode(map[string]any{"ok": false, "error": err.Error(), "revision": req.Revision})
 	}
 	if req.Profile {
 		runtime.ReadMemStats(&after)
@@ -469,7 +503,7 @@ func invoke(_ js.Value, args []js.Value) (result any) {
 			"allocatedBytes": after.TotalAlloc - before.TotalAlloc, "collections": after.NumGC - before.NumGC,
 		}
 	}
-	return encode(map[string]any{"ok": true, "data": data})
+	return encode(map[string]any{"ok": true, "data": data, "revision": req.Revision})
 }
 
 func main() {

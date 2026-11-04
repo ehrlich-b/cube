@@ -27,18 +27,19 @@ test:
 run:
 	go run -p 2 ./cmd/cube
 
-# Static website with a locked, local renderer bundle.
-web/node_modules/.package-lock.json: web/package-lock.json
+# Static website with a locked, tree-shaken local renderer dependency.
+web/node_modules/.cube-dependencies: web/package-lock.json web/package.json
 	npm ci --prefix web
+	touch $@
 
 # Install the locked Playwright browser locally instead of relying on a user's cache.
 # Run browser fixtures with PLAYWRIGHT_BROWSERS_PATH=0 to use this installation.
 .PHONY: web-browser
-web-browser: web/node_modules/.package-lock.json
+web-browser: web/node_modules/.cube-dependencies
 	PLAYWRIGHT_BROWSERS_PATH=0 node web/node_modules/playwright/cli.js install chromium
 
-web: web/node_modules/.package-lock.json
-	node web/build-three.mjs
+web: web/node_modules/.cube-dependencies
+	node web/build-renderer.mjs
 	cp web/node_modules/three/LICENSE web/THREE-LICENSE.txt
 	mkdir -p .scratch
 	GOOS=js GOARCH=wasm go build -p 2 -trimpath -ldflags="-s -w" -o web/cube.wasm ./cmd/cubewasm
@@ -55,11 +56,20 @@ web-pages: web
 test-pages: web-pages
 	node web/test/pages.mjs
 
+# Complete owned-host artifact and local nginx/browser rollback rehearsal.
+.PHONY: web-release test-explorer-release
+web-release: web-pages
+	node web/build-release.mjs
+
+test-explorer-release: web-release
+	node web/test/release.mjs
+
 test-web: web
 	node web/test/api.test.cjs
 
 test-web-smoke: web
 	node web/test/smoke.mjs
+	node web/test/cache-switch.mjs
 
 # Run only the documented CLI examples, plus output assertions and workflows.
 test-docs: build
@@ -191,3 +201,45 @@ bench-kociemba-shorter:
 	go test -p 2 -c -o "$(CURVE_OUTPUT)/cube-curve.test" ./internal/cube
 	python3 test/kociemba_curve.py --test-binary "$(CURVE_OUTPUT)/cube-curve.test" --output "$(CURVE_OUTPUT)/19" --target 19
 	python3 test/kociemba_curve.py --test-binary "$(CURVE_OUTPUT)/cube-curve.test" --output "$(CURVE_OUTPUT)/18" --target 18
+# Independent known-state browser sessions, bounded imports and worker revisions.
+.PHONY: test-explorer-p0-sessions
+test-explorer-p0-sessions: build web
+	python3 test/explorer_session_fixtures.py --check
+	node web/test/explorer-p0-sessions.mjs
+
+# Independent native/Wasm complete-state qualification; persistent output is explicit.
+.PHONY: test-p0
+test-p0: build web
+	@test -n "$(P0_EVIDENCE)" || (echo "Set P0_EVIDENCE to an external output directory"; exit 1)
+	python3 scripts/check_p0.py --evidence "$(P0_EVIDENCE)"
+
+# Real browser input and the existing checked solver assets (export only).
+.PHONY: test-explorer-input
+test-explorer-input: web
+	node web/test/explorer-input.mjs $(EXPLORER_ARGS)
+
+# Independent full-sticker native/Wasm oracle, public adapter and replay receipts.
+# Receipts and tagged probe executables stay outside the source checkout.
+.PHONY: test-explorer-bridge
+BRIDGE_OUTPUT ?= ../evidence/explorer-bridge
+test-explorer-bridge: web
+	python3 test/explorer_bridge.py --output "$(BRIDGE_OUTPUT)"
+	node web/test/bridge-browser.mjs "$(BRIDGE_OUTPUT)/browser"
+
+# Exact coupled 4D kernel, independent coordinate and pinned prior-art oracles.
+.PHONY: test-hypercube test-hypercube-browser
+HYPER_EVIDENCE ?= ../evidence/cube-explorer-p1
+test-hypercube: web
+	go test -p 2 ./internal/hypercube -v -count=1
+	python3 test/hypercube_oracle.py "$(HYPER_EVIDENCE)/oracle"
+
+test-hypercube-browser: web-pages
+	HYPER_EVIDENCE="$(HYPER_EVIDENCE)" node web/test/hypercube.mjs
+
+# The retained DOM fixture exercises CSS fallback; GPU input has its own oracle.
+.PHONY: test-web-smoke-css test-explorer-gpu
+test-web-smoke-css: web
+	CUBE_CHROMIUM_EXE="$(CHROMIUM_PATH)" CHROMIUM_PATH="$(CURDIR)/scripts/chromium-css.sh" node web/test/smoke.mjs
+
+test-explorer-gpu: web-pages
+	node web/test/explorer-gpu.mjs

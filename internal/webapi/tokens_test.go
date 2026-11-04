@@ -8,8 +8,8 @@ import (
 )
 
 func TestBrowserTokenGrammar(t *testing.T) {
-	moves := regexp.MustCompile(`^(?:[1-7]?[URFDLB]w?|[MESxyz])(?:'|2)?$`)
-	faces := regexp.MustCompile(`^(?:[WYROGB?](?:[1-9][0-9]?)?)+$`)
+	moves := regexp.MustCompile(`^(?:(?:[1-9]|1[0-9]|20)?[URFDLB]w?|[MESxyz])(?:'|2)?$`)
+	faces := regexp.MustCompile(`^(?:[WYROGB?](?:(?:[1-9]|[1-9][0-9]|[1-3][0-9]{2}|400))?)+$`)
 	runs := regexp.MustCompile(`[WYROGB?]([0-9]*)`)
 	rng := rand.New(rand.NewSource(9173))
 	alphabet := []byte("URFDLBMESxyzw'0123456789WYROGB? _\n\xff")

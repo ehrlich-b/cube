@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { transform } from "esbuild";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "style.css", "icon.svg", "app.js", "cube-view.js", "explorer-view.js", "puzzle-adapter.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();
@@ -16,13 +17,26 @@ export async function readRuntimeAssets(directory) {
 // One fingerprint covers the whole module graph, including Go's matching runtime.
 // An unchanged worker cannot accidentally import a newer engine or WASM binary.
 export async function exportPages(assets, destination) {
+  const prepared = new Map(assets);
+  // Keep static import declarations readable for graph auditing. The module
+  // body sees these bindings as external names, so their spelling is retained.
+  // Runtime source files remain readable; only the immutable export is minified.
+  for (const name of ["app.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
+    const imports = [];
+    const body = assets.get(name).toString("utf8").replace(/^import [^\n]+;[ \t]*$/gm, declaration => {
+      imports.push(declaration);
+      return "";
+    });
+    const { code } = await transform(body, { loader: "js", format: "esm", target: "es2022", minify: true, legalComments: "none" });
+    prepared.set(name, Buffer.from(imports.join("\n") + "\n" + code));
+  }
   const hash = createHash("sha256");
-  for (const name of runtimeAssets) hash.update(name).update("\0").update(assets.get(name)).update("\0");
+  for (const name of runtimeAssets) hash.update(name).update("\0").update(assets.get(name)).update("\0").update(prepared.get(name)).update("\0");
   const version = hash.digest("hex").slice(0, 16);
   const names = new Map(runtimeAssets.map(name => [name, name === "index.html" ? name : `${path.parse(name).name}.${version}${path.extname(name)}`]));
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
-  for (const [name, bytes] of assets) {
+  for (const [name, bytes] of prepared) {
     let body = bytes;
     if (/\.(html|css|js|svg)$/.test(name)) {
       body = bytes.toString("utf8").replace(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g, (reference, asset) => {

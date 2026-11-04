@@ -9,7 +9,7 @@ import { chromium } from "playwright";
 import { exportPages, readRuntimeAssets } from "../build-pages.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const scratch = process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "pages") : path.join(root, ".scratch");
+const scratch = process.env.CUBE_WEB_EVIDENCE || (process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "pages") : path.join(root, ".scratch"));
 await mkdir(scratch, { recursive: true });
 const temporary = await mkdtemp(path.join(os.tmpdir(), "cube-pages-"));
 const site = "https://ehrlich-b.github.io/cube/";
@@ -240,7 +240,7 @@ try {
   await page.goto(`${site}index.html#${new URLSearchParams({ scramble: "R U", alg: "U' R'", index: "1" })}`);
   await idle(page);
   assert.equal(await page.locator("#scrubber").inputValue(), "1");
-  assert.deepEqual(await page.locator("#sequence-moves button").allTextContents(), ["U'", "R'"]);
+  assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), ["U'", "R'"]);
   const checkpoint = await page.locator("#cfen").inputValue();
   await page.locator("#share").click();
   const shared = await page.evaluate(() => globalThis.copiedText);
@@ -297,7 +297,7 @@ try {
   await page.locator("#solve").click();
   await idle(page, 7);
   const first7x7 = { readyMs: Date.now() - sevenStarted, workerMs: Number(await page.locator("#cube").getAttribute("data-solve-wall-ms")), solveMs: Number(await page.locator("#cube").getAttribute("data-solve-ms")), moves: Number(await page.locator("#scrubber").getAttribute("max")) };
-  const sevenMoves = await page.locator("#sequence-moves button").allTextContents();
+  const sevenMoves = await page.locator("#sequence-moves button:not([data-more])").allTextContents();
   assert.equal(await page.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.solved, { cfen: sevenStart, moves: sevenMoves.join(" ") }), true, "First 7x7 solution replays to solved");
   assert.ok(requests.some(request => /^coordinates-web-v1\.bin\./.test(request.asset)), "First solver use fetches coordinates lazily");
   assert.ok(requests.some(request => /^nxn-7-v1\.bin\./.test(request.asset)), "First 7x7 solve fetches its own table");
@@ -319,7 +319,7 @@ try {
     await idle(solvedPage, cubeSize);
     assert.equal(await solvedPage.locator("#notice").evaluate(node => node.classList.contains("error")), false, `Cold solved ${cubeSize}x${cubeSize} ${grip}`);
     assert.equal(await solvedPage.locator("#sequence-title").textContent(), `Your path to solved · ${cubeSize === 3 ? "kociemba" : "reduction"}`);
-    const moves = await solvedPage.locator("#sequence-moves button").allTextContents();
+    const moves = await solvedPage.locator("#sequence-moves button:not([data-more])").allTextContents();
     assert.ok(moves.every(move => /^[xyz](?:2|')?$/.test(move)), "Solved grips return only rotations");
     assert.equal(await solvedPage.locator("#cfen").inputValue(), cfen, "Solved input remains unchanged");
     assert.equal(await solvedPage.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.solved, { cfen, moves: moves.join(" ") }), true);
@@ -354,7 +354,7 @@ try {
     await cachePage.locator("#solve").click();
     await idle(cachePage, cubeSize);
     assert.equal(await cachePage.locator("#notice").evaluate(node => node.classList.contains("error")), false, `Cached ${cubeSize}x${cubeSize} solve succeeds with downloads blocked`);
-    const moves = await cachePage.locator("#sequence-moves button").allTextContents();
+    const moves = await cachePage.locator("#sequence-moves button:not([data-more])").allTextContents();
     assert.ok(moves.length > 0);
     assert.equal(await cachePage.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.solved, { cfen, moves: moves.join(" ") }), true);
     assert.equal(await cachePage.locator("#cfen").inputValue(), cfen, "Offline solve preserves the input");
@@ -534,7 +534,7 @@ try {
     await idle(stalePage, cubeSize);
     const mixed = await stalePage.locator("#cfen").inputValue();
     const savedHash = await stalePage.evaluate(() => location.hash);
-    const moves = await stalePage.locator("#sequence-moves button").allTextContents();
+    const moves = await stalePage.locator("#sequence-moves button:not([data-more])").allTextContents();
     files = nextFiles;
     const failedBefore = failures.length, requestsBefore = requests.length;
     await stalePage.locator("#solve").click();
@@ -543,7 +543,7 @@ try {
     assert.equal(await stalePage.locator("#update-notice span").textContent(), "A new version of the cube is available, reload to continue.");
     assert.equal(await stalePage.locator("#cfen").inputValue(), mixed, "Stale solve preserves every sticker");
     assert.equal(await stalePage.evaluate(() => location.hash), savedHash, "Failed solve keeps the entire saved sequence and playhead");
-    assert.deepEqual(await stalePage.locator("#sequence-moves button").allTextContents(), moves);
+    assert.deepEqual(await stalePage.locator("#sequence-moves button:not([data-more])").allTextContents(), moves);
     assert.equal(await stalePage.locator("#scrubber").inputValue(), "1");
     assert.equal(await stalePage.locator("#cancel-task").isVisible(), false);
     assert.equal(await stalePage.locator("#reload").isEnabled(), true);
@@ -570,12 +570,12 @@ try {
     assert.equal(await stalePage.evaluate(() => location.hash), latestHash);
     assert.equal(await stalePage.locator("#size").inputValue(), String(cubeSize));
     assert.equal(await stalePage.locator("#algorithm").inputValue(), "U R edited after the update");
-    assert.deepEqual(await stalePage.locator("#sequence-moves button").allTextContents(), moves);
+    assert.deepEqual(await stalePage.locator("#sequence-moves button:not([data-more])").allTextContents(), moves);
     assert.equal(await stalePage.locator("#update-notice").isVisible(), false);
     await stalePage.locator("#solve").click();
     await stalePage.waitForFunction(() => document.getElementById("notice").textContent.startsWith("Solution ready"), null, { timeout: 120000 });
     await idle(stalePage, cubeSize);
-    const solution = await stalePage.locator("#sequence-moves button").allTextContents();
+    const solution = await stalePage.locator("#sequence-moves button:not([data-more])").allTextContents();
     assert.equal(await stalePage.evaluate(({ cfen, moves }) => JSON.parse(globalThis.cubeAPI(JSON.stringify({ op: "twist", cfen, moves }))).data.state.solved, { cfen: latest, moves: solution.join(" ") }), true, "B solves the restored cube to completion");
     assert.deepEqual(failures.slice(failedBefore).sort(), failedAssets.map(name => new URL(name, site).href).sort(), "Recovery requests only B's available assets");
     await stalePage.close();
