@@ -193,9 +193,10 @@ test-cfop: build
 	python3 test/cfop_oracle.py
 
 # Fresh-process, independent geometry replay of uniform NxN states and scrambles.
+NXN_CASES ?= 100
 test-nxn: build
 	python3 -m unittest discover -s test -p 'nxn_oracle_test.py'
-	python3 test/nxn_oracle.py
+	python3 test/nxn_oracle.py --cases $(NXN_CASES)
 
 # Real Go/Wasm solutions plus independent 3D boundary and parity verification.
 test-reduction-playback: test-web

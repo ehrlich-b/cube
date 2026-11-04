@@ -1,6 +1,15 @@
 package cube
 
-import "math/bits"
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"math/bits"
+	"os"
+	"time"
+)
 
 type centerTransfer struct{ src, dst uint8 }
 type centerBlockAction struct {
@@ -320,4 +329,240 @@ func nxnBulkCenters(c *Cube, t *reductionTables) ([]Move, error) {
 		moves = append(moves, part...)
 	}
 	return moves, nil
+}
+
+// Search whole opposite blocks before using color cycles to finish bars. A
+// misplaced center needs an insertion algorithm, not merely a single turn;
+// the bound keeps short complete block paths ahead of premature cycle finishes.
+func nxnFiveCenterObjective(key [8]uint16, dbs []*centerPatterns, faces []Face, dists [][]uint8, goals []uint32) int {
+	wrong, distance := 0, 0
+	for i, dist := range dists {
+		db := dbs[i/len(faces)]
+		wrong += 4 - bits.OnesCount32(db.masks[key[i]&0x3fff]&goals[i])
+		distance += int(dist[key[i]&0x3fff])
+	}
+	return wrong*8 + distance + int(key[7]>>15)*15
+}
+
+func (b *centerSearchBuffers) width() int {
+	if b.staged {
+		return 8192
+	}
+	return 512
+}
+
+// Preserve the opposite-color blocks while splitting them into face bars.
+// Half turns of perpendicular inner slices exchange opposite faces without
+// breaking block membership. After U/D are solved, horizontal half slices
+// preserve the newly built L/R (or F/B) blocks as well.
+func nxnFiveBlockMoves(t *reductionTables, lockedUD bool) []int {
+	var allowed []int
+	for g, m := range t.moves {
+		if m.Layer == 2 {
+			continue
+		}
+		outer := !m.Wide && (m.Layer == 0 || m.Layer == 4)
+		if outer || !lockedUD && (nxnAxis(m.Face) == 1 || m.Double) || lockedUD && nxnAxis(m.Face) == 1 && m.Double {
+			allowed = append(allowed, g)
+		}
+	}
+	return allowed
+}
+
+func (db *centerPatterns) groupDistances(goal uint32, allowed []int) []uint8 {
+	key := centerDistanceKey(Face(6), allowed) + string([]byte{byte(goal), byte(goal >> 8), byte(goal >> 16)})
+	db.distMu.Lock()
+	defer db.distMu.Unlock()
+	if d := db.distCache[key]; d != nil {
+		return d
+	}
+	dist := make([]uint8, nxnCenterCoordinates)
+	queue := make([]uint16, 0, nxnCenterCoordinates)
+	for i, mask := range db.masks {
+		dist[i] = 255
+		if mask & ^goal == 0 {
+			dist[i] = 0
+			queue = append(queue, uint16(i))
+		}
+	}
+	for head := 0; head < len(queue); head++ {
+		k := queue[head]
+		for _, g := range allowed {
+			next := db.next[g][k]
+			if dist[next] == 255 {
+				dist[next] = dist[k] + 1
+				queue = append(queue, next)
+			}
+		}
+	}
+	if db.distCache == nil {
+		db.distCache = make(map[string][]uint8)
+	}
+	db.distCache[key] = dist
+	return dist
+}
+
+const fiveGroupCoordinates = 735471 // C(24,8)
+
+var fiveChoose = func() [25][9]uint32 {
+	var c [25][9]uint32
+	for n := range c {
+		c[n][0] = 1
+		for k := 1; k <= 8 && k <= n; k++ {
+			c[n][k] = c[n-1][k-1] + c[n-1][k]
+		}
+	}
+	return c
+}()
+
+var fiveGroupRankTables = func() [9][4096]uint32 {
+	var table [9][4096]uint32
+	for offset := 0; offset <= 8; offset++ {
+		for mask := 1; mask < 4096; mask++ {
+			k := offset + 1
+			v := uint32(0)
+			for m := uint32(mask); m != 0; m &= m - 1 {
+				if k <= 8 {
+					v += fiveChoose[12+bits.TrailingZeros32(m)][k]
+				}
+				k++
+			}
+			table[offset][mask] = v
+		}
+	}
+	return table
+}()
+var fiveLowRank = func() [4096]uint32 {
+	var table [4096]uint32
+	for mask := 1; mask < 4096; mask++ {
+		k := 1
+		for m := uint32(mask); m != 0; m &= m - 1 {
+			if k <= 8 {
+				table[mask] += fiveChoose[bits.TrailingZeros32(m)][k]
+			}
+			k++
+		}
+	}
+	return table
+}()
+
+func fiveGroupRank(mask uint32) uint32 {
+	low := mask & 4095
+	return fiveLowRank[low] + fiveGroupRankTables[bits.OnesCount32(low)][mask>>12]
+}
+
+// Opposite-color membership has C(24,8) states per center orbit. Keep these
+// buildable pattern databases in the disposable cache, never in source assets.
+func (db *centerPatterns) blockDistances(goal uint32, allowed []int) []uint8 {
+	key := fmt.Sprintf("%x-%x", goal, []byte(centerDistanceKey(6, allowed)))
+	db.distMu.Lock()
+	defer db.distMu.Unlock()
+	memoryKey := "block-" + key
+	if dist := db.distCache[memoryKey]; dist != nil {
+		return dist
+	}
+	// Include the ordered transitions: the two geometric orbits differ.
+	signature := uint32(2166136261)
+	for _, g := range allowed {
+		for _, v := range db.next[g] {
+			signature = (signature ^ uint32(v)) * 16777619
+		}
+	}
+	cache := tableCachePath(fmt.Sprintf("five-blocks-v2-%x-%x.bin", goal, signature))
+	dist := loadFiveBlockCache(cache, goal, signature)
+	if dist == nil {
+		dist = make([]uint8, fiveGroupCoordinates)
+		for i := range dist {
+			dist[i] = 255
+		}
+		dist[fiveGroupRank(goal)] = 0
+		queue := make([]uint32, 1, fiveGroupCoordinates)
+		queue[0] = goal
+		transforms := make([][6][16]uint32, len(allowed))
+		for j, g := range allowed {
+			// Intersect two four-piece images whose only common source
+			// is this singleton. This reuses the verified orbit transitions.
+			var destinations [24]uint32
+			for bit := 0; bit < 24; bit++ {
+				var others uint32
+				for at := 0; at < 24 && bits.OnesCount32(others) < 3; at++ {
+					if at != bit {
+						others |= 1 << at
+					}
+				}
+				base := others | 1<<bit
+				var disjoint uint32
+				for at := 0; at < 24 && bits.OnesCount32(disjoint) < 3; at++ {
+					if base&(1<<at) == 0 {
+						disjoint |= 1 << at
+					}
+				}
+				destinations[bit] = db.masks[db.next[g][centerRank(base)]] & db.masks[db.next[g][centerRank(disjoint|1<<bit)]]
+			}
+			for chunk := 0; chunk < 6; chunk++ {
+				for mask := 1; mask < 16; mask++ {
+					for b := 0; b < 4; b++ {
+						if mask&(1<<b) != 0 {
+							transforms[j][chunk][mask] |= destinations[4*chunk+b]
+						}
+					}
+				}
+			}
+		}
+		for head := 0; head < len(queue); head++ {
+			mask := queue[head]
+			d := dist[fiveGroupRank(mask)] + 1
+			for j := range transforms {
+				tr := &transforms[j]
+				next := tr[0][mask&15] | tr[1][mask>>4&15] | tr[2][mask>>8&15] | tr[3][mask>>12&15] | tr[4][mask>>16&15] | tr[5][mask>>20]
+				rank := fiveGroupRank(next)
+				if dist[rank] == 255 {
+					dist[rank] = d
+					queue = append(queue, next)
+				}
+			}
+		}
+		if cache != "" {
+			data := make([]byte, 12, 12+len(dist)+sha256.Size)
+			copy(data, "CBL2")
+			binary.LittleEndian.PutUint32(data[4:], goal)
+			binary.LittleEndian.PutUint32(data[8:], signature)
+			data = append(data, dist...)
+			sum := sha256.Sum256(data)
+			data = append(data, sum[:]...)
+			_ = writeTableCache(cache, "five-blocks-*", time.Time{}, func(f *os.File) error { _, err := f.Write(data); return err })
+		}
+	}
+	if db.distCache == nil {
+		db.distCache = make(map[string][]uint8)
+	}
+	db.distCache[memoryKey] = dist
+	return dist
+}
+
+func loadFiveBlockCache(path string, goal, signature uint32) []uint8 {
+	const size = 12 + fiveGroupCoordinates + sha256.Size
+	f, _, err := openTableCache(path, size, size, time.Time{})
+	if err != nil {
+		return nil
+	}
+	data, err := io.ReadAll(f)
+	closeErr := f.Close()
+	if err != nil || closeErr != nil || len(data) != size || string(data[:4]) != "CBL2" || binary.LittleEndian.Uint32(data[4:]) != goal || binary.LittleEndian.Uint32(data[8:]) != signature {
+		return nil
+	}
+	sum := sha256.Sum256(data[:size-sha256.Size])
+	if !bytes.Equal(sum[:], data[size-sha256.Size:]) {
+		return nil
+	}
+	dist := data[12 : size-sha256.Size]
+	if dist[fiveGroupRank(goal)] != 0 {
+		return nil
+	}
+	for _, d := range dist {
+		if d != 255 && d > 32 {
+			return nil
+		}
+	}
+	return dist
 }

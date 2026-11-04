@@ -47,6 +47,9 @@ func TestNxNProfileCases(t *testing.T) {
 			t.Fatalf("fixture %d: %v", i, err)
 		}
 		t.Logf("fixture %d: %dx%d %d moves %v", i, c.Size, c.Size, result.Steps, time.Since(started))
+		for _, stage := range result.Stages {
+			t.Logf("%s: %d turns", stage.Name, len(stage.Moves))
+		}
 		if err := c.ApplyMoves(result.Solution); err != nil || !c.IsSolved() || !nxnCenterMatched(c) {
 			t.Fatalf("fixture %d failed replay: %v", i, err)
 		}

@@ -61,14 +61,22 @@ For 4×4 through 7×7, reduction solves centers and pairs every edge orbit, then
 finishes through the public 3×3 Kociemba solver. Odd fixed centers determine
 the cube's orientation. The 2×2 uses the same solver's corners path.
 
-On 4×4/5×5, small searches build opposite center blocks using coordinates for
-four centers of one color. After U/D, outer turns and horizontal slices preserve
-those blocks while searches complete the side centers. On 6×6/7×7, bar
+On 4×4, small searches build opposite center blocks using coordinates for
+four centers of one color. On 5×5, search first groups opposite colors into
+blocks, then splits those blocks into face bars. Eight-center membership
+pattern databases guide both center orbits; duplicate grouped states ignore
+color order within the blocks. Side grouping also chooses even wing parity,
+avoiding a separate correction. Half-slice turns preserve the grouped blocks
+while bars are completed. These pattern databases are built in memory and optionally reused from a
+validated disposable cache; they are absent from source assets. On 6×6/7×7, bar
 commutators place several center rows together. Color-based three-piece cycles
 finish incomplete blocks without assigning unnecessary labels to centers.
 
 Edges use [slice–extract–restore pairing](https://speedcubing.com/chris/4speedsolve21.html)
-and slice–flip–slice for the last pairs. A two-turn outer setup search chooses
+and slice–flip–slice for the last pairs. The 5×5 search also transfers
+both wing rows together and keeps free slices open across several
+extractions, sharing the opening and restoration turns. A two-turn outer
+setup search chooses
 useful pairings; pure wing cycles finish remaining cases while preserving
 centers and earlier edge orbits. Even cubes keep naturally paired edges rather
 than sending every wing to a predetermined slot. Fifteen-turn OLL correction
@@ -82,10 +90,9 @@ shortest complete reduction proceeds to the common 3×3 finish. Candidates count
 the emitted moves packed within each stage, including parity correction; turns
 cannot cancel across checkpoint boundaries. Packed wing
 pair scores keep that comparison inexpensive. On 5×5, two side-center orders
-share a joint U/D prefix. That first search prioritizes correctly placed
-centers and charges for path length before the constructive finish. Side
-searches retain distance ranking and select their partial path by estimated
-completion cost. Center cycles on both sizes reuse the existing setup
+share a joint U/D prefix. Block searches use a bounded beam of 8,192 states,
+with constructive color cycles available when a stage cannot finish. Center
+cycles on both sizes reuse the existing setup
 trees in all 24 spatial frames; face renaming emits actual turns without adding
 grip rotations. Each selected cycle has an exhaustively replayed witness.
 
@@ -150,14 +157,19 @@ An optional scramble is applied after that saved state, as for 3×3 solving.
 `make test-nxn` independently samples and replays 100 uniform legal states and
 100 uniform-move scrambles per size in fresh CLI processes. It also checks all
 24 grips, isolated/combined OLL and PLL parity, printed step counts and final
-CFEN. Background-QoS measurements on this Mac (2026-10-08), over all 200 cases
-per size, were (the uniform column covers just the 100 uniform states):
+CFEN. The table retains the 2026-10-08 Mac background-QoS measurements for
+sizes 2, 4, 6 and 7, over 200 cases per size (100 uniform). The updated 5×5
+row measures 10 uniform states and 10 scrambles on 2026-11-04, on a 16-core,
+15.2 GiB Linux system using `nice -n 10`; the uniform column covers its
+10 uniform states. Every fresh 5×5 process finished below one second.
+This fragment measures no tail percentile; a 200-state measurement remains
+to be done. Reproduce it with `make test-nxn NXN_CASES=10`.
 
 | Size | Mean / max moves | Uniform mean / max | Fresh process mean / max |
 |---|---:|---:|---:|
 | 2×2 | 18.79 / 20 | 18.66 / 20 | 56.63 / 119.07 ms |
 | 4×4 | 92.72 / 128 | 92.16 / 115 | 138.46 / 286.04 ms |
-| 5×5 | 192.65 / 253 | 193.19 / 253 | 178.48 / 691.74 ms |
+| 5×5 | 113.45 / 125 | 113.80 / 121 | 557.81 / 654.75 ms |
 | 6×6 | 457.31 / 522 | 452.05 / 508 | 172.16 / 462.87 ms |
 | 7×7 | 638.53 / 712 | 640.83 / 712 | 162.76 / 369.73 ms |
 

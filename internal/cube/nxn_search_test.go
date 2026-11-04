@@ -316,7 +316,7 @@ func referenceCenterSearchScored(c *Cube, t *reductionTables, dbs []*centerPatte
 				if prev.move >= 0 && g/3 == int(prev.move)/3 {
 					continue
 				}
-				next := centerSearchNode{parent: int16(parent), move: int16(g)}
+				next := centerSearchNode{parent: int32(parent), move: int16(g)}
 				for i := range dists {
 					next.key[i] = dbs[i/len(faces)].next[g][prev.key[i]]
 				}

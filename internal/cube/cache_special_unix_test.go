@@ -18,6 +18,7 @@ func TestCacheLoadersRejectSpecialFiles(t *testing.T) {
 		path func() string
 		load func() bool
 	}{
+		{"five-blocks", func() string { return tableCachePath("five-blocks-special.bin") }, func() bool { return loadFiveBlockCache(tableCachePath("five-blocks-special.bin"), 0, 0) != nil }},
 		{"coordinates", coordinateCachePath, func() bool { return loadCoordinateTables() != nil }},
 		{"coordinates-2x2", twoByTwoCachePath, func() bool { return loadTwoByTwoTables() != nil }},
 		{"coordinates-deadline", coordinateCachePath, func() bool {

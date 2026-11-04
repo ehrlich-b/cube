@@ -308,20 +308,26 @@ Superflip is recognized by exact cubie coordinates and uses
 plus a replayed 20-turn witness. General states exhaust every shorter IDA* depth
 before an answer is returned; a timeout remains an explicit error.
 
-NxN reduction measurements on the same Mac under background QoS (2026-10-08):
+NxN reduction measurements (5×5 updated below; other sizes retain the
+2026-10-08 Mac background-QoS measurements):
 `make test-nxn` independently replayed **1,000 solutions**, with **100 uniform
 legal states and 100 uniformly sampled single-layer scrambles per size**. States
 are generated with independent integer 3D geometry; scrambles use 40×N turns.
 The oracle covers all 24 grips, isolated and combined 4×4 OLL/PLL parity,
 printed step counts and final CFEN. Every solve runs in a fresh CLI process.
-Mean/max and times cover all 200 cases; the uniform column isolates the
-100 uniform-state cases used for the move-length targets.
+For the older rows, mean/max and times cover all 200 cases; the uniform column
+isolates the 100 uniform-state cases used for the move-length targets.
+The 5×5 row measures 10 uniform states and 10 scrambles on 2026-11-04, on a
+16-core, 15.2 GiB Linux system using `nice -n 10`; its uniform column covers
+those 10 states. Each fresh process finished below one second. This fragment
+measures no tail percentile; a 200-state measurement remains to be done.
+Reproduce the fragment with `make test-nxn NXN_CASES=10`.
 
 | Size | Mean / max moves | Uniform mean / max | Fresh CLI mean / max |
 |---|---:|---:|---:|
 | 2×2 | 18.79 / 20 | 18.66 / 20 | 56.63 / 119.07 ms |
 | 4×4 | 92.72 / 128 | 92.16 / 115 | 138.46 / 286.04 ms |
-| 5×5 | 192.65 / 253 | 193.19 / 253 | 178.48 / 691.74 ms |
+| 5×5 | 113.45 / 125 | 113.80 / 121 | 557.81 / 654.75 ms |
 | 6×6 | 457.31 / 522 | 452.05 / 508 | 172.16 / 462.87 ms |
 | 7×7 | 638.53 / 712 | 640.83 / 712 | 162.76 / 369.73 ms |
 
@@ -360,7 +366,8 @@ Candidate ranking counts those same emitted stage moves, through parity
 correction, before the final 3×3 search. Cross-stage cancellations therefore
 cannot be credited to current printed lengths. Measure the current executable
 with the paired command below; the historical percentages do not certify it.
-The earlier five-size table retains the Mac measurements. The paired gate
+The earlier five-size table retains the Mac measurements for sizes 2, 4, 6 and 7
+and identifies the newer 5×5 fragment separately. The paired gate
 requires at least 10% improvement for both move means on both sizes and allows
 at most 10% fresh-CLI mean latency regression. Run
 `make test-paired-reduction BASELINE_BINARY=../baseline/dist/cube` after building
@@ -384,6 +391,10 @@ existing loading path and embedded size.
 
 Reduction uses center block searches on 4×4/5×5, batched bar commutators on
 6×6/7×7, and slice-based edge pairing with short parity corrections.
+The 5×5 search groups opposite colors before splitting bars and shares free
+slices across multi-wing extractions. Eight-center membership tables are built
+in memory and optionally reused from a validated disposable cache; none are
+committed or added to the 629,581-byte lazy 5×5 browser asset.
 Adjacent turns on one axis are canceled and packed into wide blocks.
 Setup trees, optimized cycle costs, 5×5 center patterns and commutators use
 1.5 MB of embedded compressed tables. Unit tests regenerate all four sizes and compare every byte
