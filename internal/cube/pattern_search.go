@@ -477,6 +477,14 @@ func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, 
 	if !ok || start.Size != 3 || Validate3x3(start) != nil {
 		return nil, false
 	}
+	// Face turns preserve centers, including when other target stickers are
+	// wildcards. Reject every incompatible fixed center before falling back.
+	for f := range target.Faces {
+		center := target.Faces[f][1][1]
+		if center != Grey && center != start.Faces[f][1][1] {
+			return nil, true
+		}
+	}
 	goal := target.clone()
 	home := NewCube(3)
 	var colors [7]Color
@@ -491,11 +499,6 @@ func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, 
 				}
 				goal.Faces[f][r][c] = colors[color]
 			}
-		}
-	}
-	for f := range goal.Faces {
-		if goal.Faces[f][1][1] != home.Faces[f][1][1] {
-			return nil, true
 		}
 	}
 	if Validate3x3(goal) != nil {

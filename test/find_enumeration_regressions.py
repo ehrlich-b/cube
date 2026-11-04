@@ -67,6 +67,14 @@ def main():
     parser.add_argument('--binary', default='./dist/cube')
     args = parser.parse_args()
     binary = str(Path(args.binary).resolve())
+
+    # A wildcard must not bypass fixed-center feasibility and trigger a full
+    # depth-eight traversal for a target that face turns cannot reach.
+    for flags in ([], ['--all', '--limit', '1'], ['--all', '--raw']):
+        command = [binary, 'find', '--target', 'YB|W9/?9/?9/?9/?9/?9',
+                   '--max-moves', '8', '--json', *flags]
+        assert json.loads(subprocess.check_output(command, text=True, timeout=5)) == []
+
     # The two reported failures plus aliases and overlapping wide/layer turns.
     cases = [(3, 'Rw L', "Rw' L'", 2, 0),
              (3, 'R L', "R' R' L' M", 2, 0),

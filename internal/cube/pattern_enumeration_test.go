@@ -49,6 +49,43 @@ func TestFindPatternsRejectsIncompatibleCenters(t *testing.T) {
 	}
 }
 
+func TestFindPatternsRejectsWildcardIncompatibleCenters(t *testing.T) {
+	for _, rotated := range []bool{false, true} {
+		start := NewCube(3)
+		if rotated {
+			moves, _ := ParseMoves("x2")
+			if err := start.ApplyMoves(moves); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for face := range start.Faces {
+			target := start.clone()
+			for f := range target.Faces {
+				for r := range target.Faces[f] {
+					for c := range target.Faces[f][r] {
+						target.Faces[f][r][c] = Grey
+					}
+				}
+			}
+			target.Faces[face][1][1] = start.Faces[(face+1)%len(start.Faces)][1][1]
+			// Verify rejection before invoking the public search so a broken
+			// feasibility check fails without an exhaustive depth-eight walk.
+			if paths, supported := enumerateExactPatterns(start, target, nil, 8, 0, 1, false); !supported || len(paths) != 0 {
+				t.Fatalf("rotated=%t face=%d: incompatible center fell back: %v, %t", rotated, face, paths, supported)
+			}
+			if got := FindPatterns(start, target, nil, 8, 0, 1, false); len(got) != 0 {
+				t.Fatalf("rotated=%t face=%d: incompatible center: %v", rotated, face, got)
+			}
+			// A compatible fixed center with wildcard centers on other faces
+			// must still use the sticker fallback and match the empty path.
+			target.Faces[face][1][1] = start.Faces[face][1][1]
+			if got := FindPatterns(start, target, nil, 0, 0, 1, false); len(got) != 1 || len(got[0]) != 0 {
+				t.Fatalf("rotated=%t face=%d: compatible wildcard target: %v", rotated, face, got)
+			}
+		}
+	}
+}
+
 func TestFindPatternsOppositeLayerTurns(t *testing.T) {
 	for _, tc := range []struct {
 		size     int
