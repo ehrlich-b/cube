@@ -1,0 +1,6 @@
+[
+  {"name":"original scramble and algorithm", "hash":"scramble=R&alg=U", "start":"R", "moves":"U", "cursor":0},
+  {"name":"mid-playback with independent draft", "hash":"alg=R+U+F2&index=2&draft=R+unfinished", "start":"", "moves":"R U F2", "cursor":2},
+  {"name":"rotated imported cube", "hash":"state=YB%7CB9%2FR9%2FW9%2FG9%2FO9%2FY9&alg=R&index=0", "start":"x", "moves":"R", "cursor":0},
+  {"name":"seven by seven manual turn", "hash":"size=7&scramble=R+U&alg=F2&index=1", "size":7,"start":"R U", "moves":"F2", "cursor":1}
+]

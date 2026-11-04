@@ -1,3 +1,4 @@
+import { capabilities } from "./cube-contract.js";
 import "./wasm_exec.js";
 import { solverAssets } from "./solver-assets.js";
 
@@ -26,7 +27,7 @@ export async function loadEngine({ module, worker = false, cachedAssets = [], on
   const call = request => {
     const result = JSON.parse(globalThis.cubeAPI(JSON.stringify(request)));
     if (!result.ok) throw new Error(result.error);
-    return result.data;
+    return { ...result.data, revision: result.revision };
   };
   // Structured cloning shares compiled code, never the Go runtime or memory.
   call.module = module;
@@ -35,6 +36,7 @@ export async function loadEngine({ module, worker = false, cachedAssets = [], on
   call.prepare = async request => {
     if (!["solve", "find"].includes(request.op)) return;
     const state = call({ op: "state", size: request.size, cfen: request.cfen, moves: request.moves }).state;
+    if (!capabilities(state.size)[request.op]) throw new Error(`${request.op} is unavailable for this cube size.`);
     // Solvers validate solved grips and return before any table initialization.
     if (request.op === "solve" && state.solved) return;
     const size = state.size;

@@ -1,0 +1,5 @@
+[
+ {"name":"coupled-cells","moves":["X+:YZ","W-:XY2","Y+:XW'","Z-:YW","W+:XZ","X-:ZW2"]},
+ {"name":"noncommuting-planes","moves":["W+:XY","W+:XZ","W+:XY'","W+:XZ'"]},
+ {"name":"opposite-slices","moves":["X+:YW","X-:YW'","X+:YW'","X-:YW"]}
+]

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "permutationSeed": 2026102201,
+  "stateSeed": 2026102202,
+  "replayTurns": 80,
+  "packetLimit": 6,
+  "packets": []
+}

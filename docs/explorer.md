@@ -1,5 +1,8 @@
 # Cube explorer preview
 
+Explore cubes from 2×2 through 20×20 and the 2⁴ and 3⁴ hypercubes.
+Physical-device timing is not measured.
+
 The default 3×3 answers “what happens if I make this turn?” Drag a sticker to
 preview a layer and release to commit it; drag the background or use arrow keys
 to orbit. Layer and Wide choose the same moves for drags, buttons and keys.
@@ -13,7 +16,8 @@ search, cancellation and saved links remain available in the existing controls.
 Only the 3×3 surface uses Three.js 0.180.0 and WebGL2.
 
 Share saves the current cube, editor draft, prepared sequence and playhead,
-plus the 3×3 seed, log and camera using optional legacy-compatible link fields.
+plus the seed, log and camera in the portable version 1 session. Original
+explorer links and session files remain readable.
 The limit is 8 KiB of encoded URL bytes. A longer experiment downloads a lossless
 JSON session instead; Save session and Open session are always available.
 The engine validates a whole imported experiment before replacing the current
@@ -33,4 +37,4 @@ and real Wasm. `web/release.mjs` binds release metadata and checksums to the
 current committed source after the HTTP run records its runtime requests.
 
 This is a playable static preview. Desktop Chromium and a 390×844 touch viewport
-are automated checks; physical-device and full release qualification remain open.
+are automated checks; physical-device timing is not measured and gates nothing.

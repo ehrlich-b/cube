@@ -152,3 +152,37 @@ Final validation completed at 04:10 EDT on 2026-10-08: both Pages builds,
 `make test-web`, `node web/test/smoke.mjs --in-memory`, `go test -p 2 ./...`,
 CLI E2E 138/138, `make test-nxn` and `make test-kociemba` all passed.
 The CLI and all `./tools/...` executables were built into `dist/` before E2E.
+
+## Browser JSON and renderer build
+
+With Go 1.27.3 the static explorer export grew to 8,198,488 initial raw bytes,
+including a 6,061,326-byte Wasm module and the full Three.js module pair.
+The browser build now uses the host's JSON parser and stringifier at its
+existing JSON-string API boundary. Explicit request validation and response
+shapes preserve nulls, arrays, numeric profiling fields, and reduction receipts;
+malformed requests still return an error envelope. Native CLI JSON is unchanged.
+
+`tools/export-web-algorithms` translates every existing algorithm record to
+Go literals for Wasm. It does not generate solver tables. Native builds retain
+the original embedded JSON and decoder. Run the exporter with `--check` to
+compare all generated records with the native database. This removes both
+the duplicate JSON runtime and the embedded JSON representation from Wasm.
+
+`web/build-renderer.mjs` uses locked esbuild to bundle just the Three.js exports
+used by the explorer. Both original public module URLs remain in the export;
+the module wrapper imports the bundled core. The complete upstream license
+is still copied and linked. Locked Binaryen supplies the existing optional
+`-Oz` pass; `WASM_OPT=off` continues to exercise the portable build. The npm
+dependency stamp prevents repeated builds from reinstalling dependencies and
+discarding the locally installed test browser.
+
+The optimized initial graph is 4,754,361 raw / 1,405,919 gzip / 1,068,466 Brotli
+bytes. Wasm is 4,140,500 raw bytes; the full export is 9,296,972 raw bytes.
+All original files and per-file compression accounting remain in place,
+including both renderer modules and license attribution. No asset category,
+budget, solver depth, table format, or runtime download origin changes.
+
+Reproduce with `make test-pages`, `WASM_OPT=off make test-pages`, and
+`node web/test/json-boundary.cjs`. The boundary fixture covers malformed and
+wrongly typed requests, case-insensitive fields, nulls, numeric bounds, Unicode,
+empty and nonempty frame arrays, profiling, and recovery after errors.

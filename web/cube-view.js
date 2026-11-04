@@ -1,3 +1,5 @@
+import { parseMove } from "./cube-contract.js";
+
 export const colors = { W: "#fffcef", Y: "#f3d45d", R: "#df6352", O: "#efa254", B: "#6b9dcc", G: "#77ac78" };
 
 // Rows and columns follow the engine's public face grids, viewed from outside.
@@ -7,17 +9,13 @@ export function stickerAddress(face, row, col, size = 3) {
 }
 
 export function turnGeometry(token, size = 3) {
-  const match = /^([1-7])?([URFDLB]w?|[MESxyz])('|2)?$/.exec(token);
-  if (!match) throw new Error(`Invalid move ${token}`);
-  const [, number, base, suffix] = match;
+  const { base, suffix, wide, depth } = parseMove(token, size);
   const h = (size - 1) / 2;
   const [axis, sign, layer] = {
     R: [0, 1, h], L: [0, -1, -h], U: [1, 1, h], D: [1, -1, -h], F: [2, 1, h], B: [2, -1, -h],
     M: [0, -1, 0], E: [1, -1, 0], S: [2, 1, 0], x: [0, 1, null], y: [1, 1, null], z: [2, 1, null],
     Rw: [0, 1, h], Lw: [0, -1, -h], Uw: [1, 1, h], Dw: [1, -1, -h], Fw: [2, 1, h], Bw: [2, -1, -h]
   }[base];
-  const wide = base.endsWith("w"), depth = Number(number || (wide ? 2 : 1));
-  if (depth > size || ("MES".includes(base) && size % 2 === 0)) throw new Error(`Move ${token} is unavailable on ${size}×${size}`);
   const selectedLayer = layer === 0 || layer === null ? layer : layer - sign * (depth - 1);
   const angle = sign * (axis === 1 ? -90 : 90) * (suffix === "2" ? 2 : suffix === "'" ? -1 : 1);
   return { axis, angle, selected: position => layer === null || (wide ? position[axis] * sign >= h - depth + 1 : position[axis] === selectedLayer) };
@@ -35,11 +33,21 @@ export class CubeView {
     this.stage = stage;
     this.pitch = -25;
     this.yaw = -33;
-    this.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    stage.addEventListener("pointerdown", event => {
-      if (!event.isPrimary || this.drag) { this.cancelDrag(); return; }
-      if (event.button !== 0) return;
-      const sticker = this.hitSticker?.(event) ?? event.target.closest(".sticker");
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    this.reducedMotion = motion.matches;
+    motion.addEventListener("change", event => { this.reducedMotion = event.matches; });
+    this.pointers = new Set();
+    window.addEventListener("pointerdown", event => {
+      this.pointers.add(event.pointerId);
+      if (this.pointers.size > 1) this.cancelDrag();
+    }, true);
+    for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, event => this.pointers.delete(event.pointerId), true);
+    const inputSurface = stage.closest(".cube-card");
+    inputSurface.addEventListener("pointerdown", event => {
+      if (!event.target.closest("#stage, #focus-grid")) return;
+      if (this.pointers.size > 1) { this.cancelDrag(); return; }
+      if (event.button !== 0 || !event.isPrimary || this.drag) return;
+      const sticker = this.orbitOnly ? null : (this.hitSticker?.(event) ?? event.target.closest(".sticker, [data-input-sticker]"));
       if (sticker && !this.onTurnStart?.()) return;
       this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: this.yaw, pitch: this.pitch,
         candidates: sticker ? this.dragCandidates(sticker) : null };
@@ -48,16 +56,16 @@ export class CubeView {
       event.preventDefault();
       stage.setPointerCapture(event.pointerId);
     });
-    stage.addEventListener("pointermove", event => {
+    inputSurface.addEventListener("pointermove", event => {
       if (event.pointerId !== this.drag?.id) return;
       this.moveDrag(event.clientX, event.clientY);
     });
-    stage.addEventListener("pointerup", event => this.endDrag(event));
-    stage.addEventListener("pointercancel", event => this.endDrag(event, true));
+    inputSurface.addEventListener("pointerup", event => { this.pointers.delete(event.pointerId); this.endDrag(event); });
+    inputSurface.addEventListener("pointercancel", event => { this.pointers.delete(event.pointerId); this.endDrag(event, true); });
     stage.addEventListener("lostpointercapture", event => this.endDrag(event, true));
-    window.addEventListener("blur", () => this.cancelDrag());
-    stage.addEventListener("blur", () => this.cancelDrag());
-    document.addEventListener("visibilitychange", () => { if(document.hidden) this.cancelDrag(); });
+    window.addEventListener("blur", () => { this.pointers.clear(); this.cancelDrag(); });
+    stage.addEventListener("focusout", () => this.cancelDrag());
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { this.pointers.clear(); this.cancelDrag(); } });
     stage.addEventListener("keydown", event => {
       if (event.key === "Escape" && this.drag) { event.preventDefault(); this.cancelDrag(); return; }
       if (!event.key.startsWith("Arrow")) return;
@@ -104,8 +112,8 @@ export class CubeView {
       return [(p.x + this.camera.offsetLeft - origin[0]) * scale, (p.y + this.camera.offsetTop - origin[1]) * scale];
     };
     const start = project(new DOMMatrix());
-    return [0, 1, 2].filter(axis => !normal[axis]).map(axis => {
-      const h = (this.size - 1) / 2, sign = position[axis] < 0 ? -1 : 1;
+    return [0, 1, 2].filter(axis => !normal[axis] && (sticker.id !== "focus-grid" || axis === 0)).map(axis => {
+      const h = (this.size - 1) / 2, sign = sticker.id === "focus-grid" ? 1 : position[axis] < 0 ? -1 : 1;
       const depth = h - Math.abs(position[axis]) + 1;
       const faceToken = [["L", "R"], ["D", "U"], ["B", "F"]][axis][sign === 1 ? 1 : 0];
       // Resolve the picker once at pointerdown so preview and committed move
@@ -134,8 +142,17 @@ export class CubeView {
     }
     if (!drag.turn) {
       if (Math.hypot(dx, dy) < 7) return;
-      drag.turn = drag.candidates.reduce((best, candidate) =>
-        Math.abs(dx * candidate.direction[0] + dy * candidate.direction[1]) > Math.abs(dx * best.direction[0] + dy * best.direction[1]) ? candidate : best);
+      const ranked = drag.candidates.map(candidate => ({ candidate,
+        score: Math.abs(dx * candidate.direction[0] + dy * candidate.direction[1]) })).sort((a, b) => b.score - a.score);
+      // Compare confidence against the separation of these projected axes.
+      // Foreshortened faces can have nearly parallel tangents: a fixed score
+      // ratio would reject even a swipe exactly along one of those axes.
+      if (ranked.length > 1) {
+        const [a, b] = drag.candidates.map(candidate => candidate.direction);
+        const separation = 1 - Math.abs(a[0] * b[0] + a[1] * b[1]);
+        if (!Number.isFinite(ranked[0].score) || ranked[0].score - ranked[1].score <= Math.max(.01, Math.hypot(dx, dy) * separation * .2)) return;
+      }
+      drag.turn = ranked[0].candidate;
       drag.layer = this.makeLayer(drag.turn.geometry.selected, drag.turn.geometry.axis);
     }
     const { geometry, direction, pixelsPerDegree } = drag.turn;
@@ -215,7 +232,7 @@ export class CubeView {
       context.scale(canvas.width / width, canvas.height / height);
       context.fillStyle = "#111"; context.fillRect(0, 0, width, height);
       if (Math.abs(center[axis] - normal[axis] * bound) < .01) {
-        const inset = 2 + Math.max(2, this.unit / 15);
+        const inset = this.stickerInset;
         for (let index = 0; index < this.size * this.size; index++) {
           const position = stickerAddress(face, Math.floor(index / this.size), index % this.size, this.size);
           const delta = position.map((value, i) => value * this.unit - center[i]);
@@ -225,7 +242,7 @@ export class CubeView {
           context.strokeStyle = "#111"; context.lineWidth = .7; context.strokeRect(x + 1, y + 1, this.unit - 2, this.unit - 2);
           context.fillStyle = colors[this.stickers.get(`${face}:${index}`).dataset.color];
           context.fillRect(x + inset, y + inset, this.unit - 2 * inset, this.unit - 2 * inset);
-          context.strokeStyle = "#24352e"; context.lineWidth = 1.6;
+          context.strokeStyle = "#24352e"; context.lineWidth = this.stickerStroke;
           context.strokeRect(x + inset, y + inset, this.unit - 2 * inset, this.unit - 2 * inset);
         }
       }
@@ -401,6 +418,9 @@ export class CubeView {
   build(size) {
     this.size = size;
     this.unit = 186 / size;
+    this.stickerInset = Math.min(2 + Math.max(2, this.unit / 15), this.unit / 6);
+    this.stickerStroke = Math.min(1.6, this.unit / 15);
+    this.root.style.setProperty("--sticker-stroke", `${this.stickerStroke}px`);
     this.root.style.setProperty("--unit", `${this.unit}px`);
     this.root.style.setProperty("--half", `${(this.unit - 2) / 2}px`);
     this.net.style.setProperty("--size", size);
@@ -459,7 +479,7 @@ export class CubeView {
             stickerAddress(face, Math.floor(index / size) + row, index % size + col, size).map((value, axis) =>
               value * this.unit + normals[face][axis] * (this.unit - 2) / 2));
           this.svgTiles.push({ node, plastic, sticker, position, rotating: false,
-            points: corners(.5 - 1 / this.unit), inner: corners(.5 - (2 + Math.max(2, this.unit / 15)) / this.unit) });
+            points: corners(.5 - 1 / this.unit), inner: corners(.5 - this.stickerInset / this.unit) });
           this.svg.append(node);
         } else {
           const surface = cubies.get(position.join(",")).querySelector(`.face.${face}`);

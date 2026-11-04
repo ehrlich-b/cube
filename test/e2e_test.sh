@@ -75,7 +75,8 @@ run_test() {
     
     # Check output pattern if provided
     if [ -n "$expected_pattern" ]; then
-        if echo "$output" | grep -q "$expected_pattern"; then
+        # Avoid a writer SIGPIPE when grep exits early on long matching output.
+        if grep -q "$expected_pattern" <<< "$output"; then
             echo -e "${GREEN}PASS${NC}"
             TESTS_PASSED=$((TESTS_PASSED + 1))
         else
