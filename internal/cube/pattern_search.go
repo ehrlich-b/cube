@@ -1,5 +1,7 @@
 package cube
 
+import "time"
+
 // FindPattern returns one shortest sequence in the supplied move alphabet.
 // Grey target stickers are wildcards. Nil moves selects the 18 face turns.
 // Unsupported dimensions/states/alphabets retain a sticker BFS fallback.
@@ -374,4 +376,144 @@ func stickerPatternBFS(start, target *Cube, moves []Move, maxDepth int) ([]Move,
 		}
 	}
 	return nil, false
+}
+
+// FindPatterns enumerates paths in increasing length and move order. A zero
+// limit means no limit. Canonical mode orders adjacent commuting face turns.
+func FindPatterns(start, target *Cube, moves []Move, maxDepth, extra, limit int, raw bool) [][]Move {
+	if !searchCubeShape(start) || !searchCubeShape(target) || start.Size != target.Size || maxDepth < 0 || extra < 0 || limit < 0 {
+		return nil
+	}
+	if paths, supported := enumerateExactPatterns(start, target, moves, maxDepth, extra, limit, raw); supported {
+		return paths
+	}
+	if moves == nil {
+		moves = coordinateMoves[:]
+	}
+	// Search the complete path tree: state-based visited sets discard distinct paths.
+	shortest := -1
+	var results [][]Move
+	path := make([]Move, 0, maxDepth)
+	var walk func(*Cube, int) bool
+	walk = func(c *Cube, left int) bool {
+		if left == 0 {
+			if matchesStickerPattern(c, target) {
+				if shortest < 0 {
+					shortest = len(path)
+				}
+				results = append(results, append([]Move{}, path...))
+				return limit > 0 && len(results) >= limit
+			}
+			return false
+		}
+		for _, m := range moves {
+			if !raw && len(path) > 0 {
+				p := path[len(path)-1]
+				if !m.Wide && !p.Wide && m.Layer == 0 && p.Layer == 0 && m.Slice == NoSlice && p.Slice == NoSlice && m.Rotation == NoRotation && p.Rotation == NoRotation && oppositeFaces(m.Face, p.Face) && m.Face < p.Face {
+					continue
+				}
+			}
+			next := c.clone()
+			if next.ApplyMove(m) != nil {
+				continue
+			}
+			path = append(path, m)
+			if walk(next, left-1) {
+				return true
+			}
+			path = path[:len(path)-1]
+		}
+		return false
+	}
+	for depth := 0; depth <= maxDepth && (shortest < 0 || depth <= shortest+extra); depth++ {
+		if walk(start, depth) {
+			break
+		}
+	}
+	return results
+}
+
+// enumerateExactPatterns uses admissible coordinate bounds while retaining all
+// paths, including paths that revisit a state at the same or greater depth.
+func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, limit int, raw bool) ([][]Move, bool) {
+	indices, ok := coordinateMoveIndices(moves)
+	if !ok || start.Size != 3 || Validate3x3(start) != nil {
+		return nil, false
+	}
+	goal := target.clone()
+	home := NewCube(3)
+	var colors [7]Color
+	for f := range start.Faces {
+		colors[start.Faces[f][1][1]] = home.Faces[f][1][1]
+	}
+	for f := range goal.Faces {
+		for r := range goal.Faces[f] {
+			for c, color := range goal.Faces[f][r] {
+				if color < White || color >= Grey {
+					return nil, false
+				}
+				goal.Faces[f][r][c] = colors[color]
+			}
+		}
+	}
+	if Validate3x3(goal) != nil {
+		return nil, false
+	}
+	work := start.clone()
+	for f := range work.Faces {
+		for r := range work.Faces[f] {
+			for c, color := range work.Faces[f][r] {
+				work.Faces[f][r][c] = colors[color]
+			}
+		}
+	}
+	state := readCubie(goal).inverse().mul(readCubie(work))
+	t := solverTablesLimit(time.Time{})
+	edges := searchEdgePatternsLimit(time.Time{})
+	e := [3]int{edgeCoordinate(state, 0), edgeCoordinate(state, 1), edgeCoordinate(state, 2)}
+	co, eo, sl, cp := state.twist(), state.flip(), state.slice(), permutationRank(state.cp[:])
+	var results [][]Move
+	var path []Move
+	shortest := -1
+	var dfs func(int, int, int, int, [3]int, int, int) bool
+	dfs = func(co, eo, sl, cp int, e [3]int, left, prev int) bool {
+		h := max(t.phase1Bound(co, eo, sl), int(t.CornerDistance[cp]))
+		for g, x := range e {
+			h = max(h, int(edges.distance[g][x]))
+		}
+		if h > left {
+			return false
+		}
+		if left == 0 {
+			if h == 0 {
+				if shortest < 0 {
+					shortest = len(path)
+				}
+				results = append(results, append([]Move{}, path...))
+				return limit > 0 && len(results) >= limit
+			}
+			return false
+		}
+		for _, m := range indices {
+			if !raw && prev >= 0 && oppositeFaces(Face(m/3), Face(prev/3)) && m/3 < prev/3 {
+				continue
+			}
+			var next [3]int
+			for g, x := range e {
+				next[g] = int(edges.moves[x*18+m])
+			}
+			path = append(path, coordinateMoves[m])
+			if dfs(int(t.Twist[co*18+m]), int(t.Flip[eo*18+m]), int(t.Slice[sl*18+m]), int(t.Corner[cp*18+m]), next, left-1, m) {
+				return true
+			}
+			path = path[:len(path)-1]
+		}
+		return false
+	}
+	for depth := 0; depth <= maxDepth && (shortest < 0 || depth <= shortest+extra); depth++ {
+		if dfs(co, eo, sl, cp, e, depth, -1) {
+			break
+		}
+	}
+	return results, true
 }

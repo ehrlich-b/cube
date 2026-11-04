@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -96,6 +97,11 @@ func runPatternSearch(pattern string, maxMoves int, fromState string, showSteps 
 type findSearchOptions struct {
 	dimension int
 	moves     []cube.Move
+	all       bool
+	raw       bool
+	limit     int
+	extra     int
+	json      bool
 }
 
 func findOptions(cmd *cobra.Command) (findSearchOptions, error) {
@@ -118,7 +124,15 @@ func findOptions(cmd *cobra.Command) (findSearchOptions, error) {
 			return findSearchOptions{}, err
 		}
 	}
-	return findSearchOptions{dimension: dimension, moves: moves}, nil
+	all, _ := cmd.Flags().GetBool("all")
+	raw, _ := cmd.Flags().GetBool("raw")
+	limit, _ := cmd.Flags().GetInt("limit")
+	extra, _ := cmd.Flags().GetInt("extra")
+	jsonOutput, _ := cmd.Flags().GetBool("json")
+	if limit < 0 || extra < 0 {
+		return findSearchOptions{}, fmt.Errorf("limit and extra must be nonnegative")
+	}
+	return findSearchOptions{dimension: dimension, moves: moves, all: all, raw: raw, limit: limit, extra: extra, json: jsonOutput}, nil
 }
 
 func findStart(text string, dimension int) (*cube.Cube, error) {
@@ -162,14 +176,16 @@ func findStart(text string, dimension int) (*cube.Cube, error) {
 }
 
 func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string, showSteps bool, options findSearchOptions) error {
-	fmt.Printf("Searching for sequences to create '%s' pattern (max %d moves)...\n", pattern, maxMoves)
+	if !options.json {
+		fmt.Printf("Searching for sequences to create '%s' pattern (max %d moves)...\n", pattern, maxMoves)
+	}
 
 	// Create starting cube
 	startCube, err := findStart(fromState, options.dimension)
 	if err != nil {
 		return fmt.Errorf("error parsing from-state '%s': %v", fromState, err)
 	}
-	if fromState != "" {
+	if fromState != "" && !options.json {
 		fmt.Printf("Starting from state: %s\n", fromState)
 	}
 
@@ -248,6 +264,14 @@ func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string,
 		}
 		return nil
 	}
+	if options.all || options.extra > 0 || options.limit > 0 || options.raw || options.json {
+		limit := options.limit
+		if !options.all && options.extra == 0 && limit == 0 {
+			limit = 1
+		}
+		return printFindResults(cube.FindPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw), options.json)
+	}
+	// Simple brute force search
 	var results []searchResult
 	if strings.EqualFold(pattern, "solved") {
 		results = solvedSearchResults(startCube, target, options.moves, maxMoves)
@@ -289,7 +313,9 @@ func runSequenceSearch(scramble string, maxMoves int, showSteps bool) error {
 }
 
 func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool, start string, options findSearchOptions) error {
-	fmt.Printf("Searching for solutions to '%s' (max %d moves)...\n", scramble, maxMoves)
+	if !options.json {
+		fmt.Printf("Searching for solutions to '%s' (max %d moves)...\n", scramble, maxMoves)
+	}
 
 	// Parse and apply scramble
 	scrambleMoves, err := cube.ParseScramble(scramble)
@@ -328,6 +354,13 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 			results = []searchResult{{moves: path, notation: cube.FormatMoves(path)}}
 		}
 	} else {
+		if options.all || options.extra > 0 || options.limit > 0 || options.raw || options.json {
+			limit := options.limit
+			if !options.all && options.extra == 0 && limit == 0 {
+				limit = 1
+			}
+			return printFindResults(cube.FindPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw), options.json)
+		}
 		results = solvedSearchResults(startCube, target, options.moves, maxMoves)
 	}
 
@@ -352,6 +385,21 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 		}
 	}
 
+	return nil
+}
+
+func printFindResults(paths [][]cube.Move, jsonOutput bool) error {
+	sequences := make([]string, 0, len(paths))
+	for _, path := range paths {
+		sequences = append(sequences, cube.FormatMoves(path))
+	}
+	if jsonOutput {
+		return json.NewEncoder(rootCmd.OutOrStdout()).Encode(sequences)
+	}
+	fmt.Printf("Found %d sequence(s):\n", len(sequences))
+	for i, sequence := range sequences {
+		fmt.Printf("%d. %s (%d moves)\n", i+1, sequence, len(paths[i]))
+	}
 	return nil
 }
 
@@ -507,6 +555,11 @@ func init() {
 	findCmd.Flags().IntP("max-moves", "m", 8, "Maximum number of moves to search")
 	findCmd.Flags().String("target", "", "Target CFEN, with optional wildcards")
 	for _, cmd := range []*cobra.Command{findCmd, findPatternCmd, findSequenceCmd} {
+		cmd.Flags().Bool("all", false, "Enumerate solutions")
+		cmd.Flags().Int("limit", 0, "Maximum results (0 means unlimited)")
+		cmd.Flags().Int("extra", 0, "Include paths up to this many moves beyond shortest")
+		cmd.Flags().Bool("raw", false, "Include commuting variants")
+		cmd.Flags().Bool("json", false, "Output a JSON array")
 		cmd.Flags().IntP("dimension", "d", 3, "Cube dimension (3x3 uses coordinate IDA*)")
 		cmd.Flags().String("start", "", "Concrete starting CFEN state")
 		cmd.Flags().String("moves", "", "Move set, separated by spaces or commas (default: 18 face turns)")

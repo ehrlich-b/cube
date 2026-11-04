@@ -445,3 +445,21 @@ limits and writes all scrambles, exact states, solutions and timings to
 `OUTPUT/solver.json`. This is a small seeded sample, not a uniform-state survey.
 The 1,000/200-case qualification is separate work. Physical-device timing is not
 measured.
+## Enumerating shortest sequences
+
+`cube find sequence "R L" --all` lists shortest solutions. `--raw` includes
+opposite-face commuting variants; `--limit N` bounds the number returned and
+`--extra K` also searches through K moves beyond the shortest length, subject
+to `--max-moves`. `--json` emits a JSON array of move strings. An empty string
+represents the zero-move solution. Results follow move-alphabet order within
+increasing lengths.
+
+On a machine with 16 logical cores and 82 GiB of memory, the following
+single-process measurements enumerate canonical shortest solutions with the
+18 face turns. Each case found one solution; seconds include process startup.
+
+| Scramble | Maximum moves | Seconds |
+| --- | ---: | ---: |
+| `R U F L D B R2 U2 F2 L2` | 10 | 0.525 |
+| `R U F L D B R2 U2 F2 L2 D2 B2` | 12 | 0.649 |
+| `R U F L D B R2 U2 F2 L2 D2 B2 R U` | 14 | 161.203 |
