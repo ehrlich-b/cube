@@ -36,3 +36,15 @@ func TestFindPatternsEnumeration(t *testing.T) {
 		t.Fatalf("extra: %d", len(got))
 	}
 }
+
+func TestFindPatternsRejectsIncompatibleCenters(t *testing.T) {
+	start := NewCube(3)
+	target := NewCube(3)
+	moves, _ := ParseMoves("x2")
+	if err := target.ApplyMoves(moves); err != nil {
+		t.Fatal(err)
+	}
+	if got := FindPatterns(start, target, nil, 8, 0, 1, false); len(got) != 0 {
+		t.Fatalf("incompatible centers: %v", got)
+	}
+}

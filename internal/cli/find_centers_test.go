@@ -59,21 +59,39 @@ func TestFindSolvedCenterMovingMoves(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			options := findSearchOptions{dimension: 3, moves: moves}
-			for _, kind := range []string{"sequence", "pattern"} {
-				t.Run(kind, func(t *testing.T) {
-					got, ok := captureFindResult(t, func() error {
-						if kind == "sequence" {
-							return runSequenceSearchWithOptions(tc.scramble, tc.depth, false, "", options)
+			for _, all := range []bool{false, true} {
+				options := findSearchOptions{dimension: 3, moves: moves, all: all}
+				for _, kind := range []string{"sequence", "pattern"} {
+					t.Run(kind, func(t *testing.T) {
+						got, ok := captureFindResult(t, func() error {
+							if kind == "sequence" {
+								return runSequenceSearchWithOptions(tc.scramble, tc.depth, false, "", options)
+							}
+							return runPatternSearchWithOptions("solved", tc.depth, tc.scramble, false, options)
+						})
+						if !ok || cube.FormatMoves(got) != tc.want {
+							t.Fatalf("got %q/%v, want shortest %q", cube.FormatMoves(got), ok, tc.want)
 						}
-						return runPatternSearchWithOptions("solved", tc.depth, tc.scramble, false, options)
 					})
-					if !ok || cube.FormatMoves(got) != tc.want {
-						t.Fatalf("got %q/%v, want shortest %q", cube.FormatMoves(got), ok, tc.want)
-					}
-				})
+				}
 			}
 		})
+	}
+}
+
+func TestFindSolvedTwoByTwoEnumeration(t *testing.T) {
+	moves, _ := cube.ParseMoves("R'")
+	for _, kind := range []string{"sequence", "pattern"} {
+		got, ok := captureFindResult(t, func() error {
+			options := findSearchOptions{dimension: 2, moves: moves, all: true}
+			if kind == "sequence" {
+				return runSequenceSearchWithOptions("R", 1, false, "", options)
+			}
+			return runPatternSearchWithOptions("solved", 1, "R", false, options)
+		})
+		if !ok || cube.FormatMoves(got) != "R'" {
+			t.Fatalf("%s: got %s/%v", kind, cube.FormatMoves(got), ok)
+		}
 	}
 }
 

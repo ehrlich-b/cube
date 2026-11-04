@@ -387,6 +387,21 @@ func FindPatterns(start, target *Cube, moves []Move, maxDepth, extra, limit int,
 	if paths, supported := enumerateExactPatterns(start, target, moves, maxDepth, extra, limit, raw); supported {
 		return paths
 	}
+	return enumerateStickerPaths(start, moves, maxDepth, extra, limit, raw, func(c *Cube) bool { return matchesStickerPattern(c, target) })
+}
+
+// FindSolvedPatterns enumerates paths to any solved color orientation.
+func FindSolvedPatterns(start, target *Cube, moves []Move, maxDepth, extra, limit int, raw bool) [][]Move {
+	if !searchCubeShape(start) || !searchCubeShape(target) || start.Size != target.Size || maxDepth < 0 || extra < 0 || limit < 0 {
+		return nil
+	}
+	if _, ok := coordinateMoveIndices(moves); start.Size == 3 && ok {
+		return FindPatterns(start, target, moves, maxDepth, extra, limit, raw)
+	}
+	return enumerateStickerPaths(start, moves, maxDepth, extra, limit, raw, func(c *Cube) bool { return c.IsSolved() })
+}
+
+func enumerateStickerPaths(start *Cube, moves []Move, maxDepth, extra, limit int, raw bool, matches func(*Cube) bool) [][]Move {
 	if moves == nil {
 		moves = coordinateMoves[:]
 	}
@@ -397,7 +412,7 @@ func FindPatterns(start, target *Cube, moves []Move, maxDepth, extra, limit int,
 	var walk func(*Cube, int) bool
 	walk = func(c *Cube, left int) bool {
 		if left == 0 {
-			if matchesStickerPattern(c, target) {
+			if matches(c) {
 				if shortest < 0 {
 					shortest = len(path)
 				}
@@ -454,6 +469,11 @@ func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, 
 				}
 				goal.Faces[f][r][c] = colors[color]
 			}
+		}
+	}
+	for f := range goal.Faces {
+		if goal.Faces[f][1][1] != home.Faces[f][1][1] {
+			return nil, true
 		}
 	}
 	if Validate3x3(goal) != nil {

@@ -269,7 +269,13 @@ func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string,
 		if !options.all && options.extra == 0 && limit == 0 {
 			limit = 1
 		}
-		return printFindResults(cube.FindPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw), options.json)
+		var paths [][]cube.Move
+		if strings.EqualFold(pattern, "solved") {
+			paths = cube.FindSolvedPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw)
+		} else {
+			paths = cube.FindPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw)
+		}
+		return printFindResults(paths, options.json, showSteps)
 	}
 	// Simple brute force search
 	var results []searchResult
@@ -359,7 +365,7 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 			if !options.all && options.extra == 0 && limit == 0 {
 				limit = 1
 			}
-			return printFindResults(cube.FindPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw), options.json)
+			return printFindResults(cube.FindSolvedPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw), options.json, showSteps)
 		}
 		results = solvedSearchResults(startCube, target, options.moves, maxMoves)
 	}
@@ -388,7 +394,7 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 	return nil
 }
 
-func printFindResults(paths [][]cube.Move, jsonOutput bool) error {
+func printFindResults(paths [][]cube.Move, jsonOutput, showSteps bool) error {
 	sequences := make([]string, 0, len(paths))
 	for _, path := range paths {
 		sequences = append(sequences, cube.FormatMoves(path))
@@ -399,6 +405,12 @@ func printFindResults(paths [][]cube.Move, jsonOutput bool) error {
 	fmt.Printf("Found %d sequence(s):\n", len(sequences))
 	for i, sequence := range sequences {
 		fmt.Printf("%d. %s (%d moves)\n", i+1, sequence, len(paths[i]))
+		if showSteps {
+			fmt.Printf("   Steps:\n")
+			for j, move := range paths[i] {
+				fmt.Printf("   %d. %s\n", j+1, move.String())
+			}
+		}
 	}
 	return nil
 }
