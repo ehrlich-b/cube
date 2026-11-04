@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 const root=path.resolve(new URL('../../',import.meta.url).pathname);
 const out=path.resolve(process.env.HYPER_EVIDENCE||'../evidence/cube-explorer-p1');
 assert.ok(!out.startsWith(root+'/'));await mkdir(path.join(out,'screenshots'),{recursive:true});
-const temporary=path.resolve(root,'../tmp');await mkdir(temporary,{recursive:true});process.env.TMPDIR=process.env.TMP=process.env.TEMP=temporary;
+const temporary=process.env.TMPDIR ?? path.resolve(root,'../tmp');await mkdir(temporary,{recursive:true});process.env.TMPDIR=process.env.TMP=process.env.TEMP=temporary;
 const source=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const site=path.join(root,'dist/web');
 const requests=[],errors=[],checks=[],screens=[],matrix=[],lifecycle=[];

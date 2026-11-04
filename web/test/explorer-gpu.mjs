@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 const root=path.resolve(new URL('../../',import.meta.url).pathname),out=path.resolve(process.env.GPU_EVIDENCE||'../e/g');
 assert.ok(!out.startsWith(root+'/'));await mkdir(out,{recursive:true});
-const tmp=path.resolve(root,'../tmp');await mkdir(tmp,{recursive:true});process.env.TMPDIR=process.env.TMP=process.env.TEMP=tmp;
+const tmp=process.env.TMPDIR ?? path.resolve(root,'../tmp');await mkdir(tmp,{recursive:true});process.env.TMPDIR=process.env.TMP=process.env.TEMP=tmp;
 const source=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),results=[],errors=[];
 const server=createServer(async(req,res)=>{
  const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
