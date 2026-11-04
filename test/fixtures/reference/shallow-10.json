@@ -1,0 +1,52 @@
+[
+  {
+    "scramble": "",
+    "distance": 0,
+    "facelets": "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB"
+  },
+  {
+    "scramble": "R",
+    "distance": 1,
+    "facelets": "UUFUUFUUFRRRRRRRRRFFDFFDFFDDDBDDBDDBLLLLLLLLLUBBUBBUBB"
+  },
+  {
+    "scramble": "U2",
+    "distance": 1,
+    "facelets": "UUUUUUUUULLLRRRRRRBBBFFFFFFDDDDDDDDDRRRLLLLLLFFFBBBBBB"
+  },
+  {
+    "scramble": "F'",
+    "distance": 1,
+    "facelets": "UUUUUURRRDRRDRRDRRFFFFFFFFFLLLDDDDDDLLULLULLUBBBBBBBBB"
+  },
+  {
+    "scramble": "R U",
+    "distance": 2,
+    "facelets": "UUUUUUFFFUBBRRRRRRRRRFFDFFDDDBDDBDDBFFDLLLLLLLLLUBBUBB"
+  },
+  {
+    "scramble": "F2 L",
+    "distance": 2,
+    "facelets": "BUUBUUBDDLRRLRRLRRUFFUFFDFFFUUFDDFDDLLLLLLRRRBBDBBDBBU"
+  },
+  {
+    "scramble": "B D'",
+    "distance": 2,
+    "facelets": "RRRUUUUUURRDRRDBBBFFFFFFRRDDDLDDLDDLULLULLFFFBBBBBBULL"
+  },
+  {
+    "scramble": "R U F",
+    "distance": 3,
+    "facelets": "UUUUUULLDFBBFRRFRRFFRFFRDDRRRUDDBDDBFFDLLDLLBLLLUBBUBB"
+  },
+  {
+    "scramble": "L2 B D'",
+    "distance": 3,
+    "facelets": "RRRDUUDUURRDRRDFFFBFFBFFRRUDDLDDLUULULLULLBFFBBBBBBDLL"
+  },
+  {
+    "scramble": "U R2 F2",
+    "distance": 3,
+    "facelets": "UUDUUDUDDLRRLRRFBBLFFBFFBRRDUUDDUDDUFFBLLRLLRFLLFBBRBB"
+  }
+]
