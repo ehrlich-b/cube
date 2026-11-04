@@ -87,9 +87,9 @@ try {
   // Observe geometry only to construct a balanced ambiguous trace. State
   // expectations come independently from the public Wasm bridge.
   await page.evaluate(async () => {
-    const { CubeView } = await import("./cube-view.js");
-    const original = CubeView.prototype.dragCandidates;
-    CubeView.prototype.dragCandidates = function (...args) {
+    const { ExplorerView } = await import("./explorer-view.js");
+    const original = ExplorerView.prototype.dragCandidates;
+    ExplorerView.prototype.dragCandidates = function (...args) {
       globalThis.inputView = this;
       return original.apply(this, args);
     };
@@ -207,9 +207,14 @@ try {
   }
   await check("A2 ambiguous diagonal commits zero turns", async () => {
     const home = await state();
-    const sticker = page.locator('#cube .sticker[data-face="F"][data-index="210"]');
     await page.locator("#stage").scrollIntoViewIfNeeded();
-    const box = await sticker.boundingBox(), p = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const p = await page.evaluate(async () => {
+      const { Vector3 } = await import('./three.module.js');
+      const tile=inputView.glStickers.find(t=>t.face==='F' && t.index===210);
+      inputView.scene.updateMatrixWorld(true);
+      const q=inputView.model.localToWorld(new Vector3().setFromMatrixPosition(tile.matrix)).project(inputView.glCamera);
+      const b=inputView.stage.getBoundingClientRect(); return {x:b.x+(q.x+1)*b.width/2,y:b.y+(1-q.y)*b.height/2};
+    });
     await page.mouse.move(p.x, p.y); await page.mouse.down();
     const delta = await page.evaluate(() => {
       const [a, b] = inputView.drag.candidates.map(candidate => candidate.direction);
@@ -283,7 +288,7 @@ try {
     await page.waitForFunction(() => inputView.reducedMotion);
     await page.locator("#stage").focus();
     await page.keyboard.press("r"); await idle();
-    assert.equal(await page.locator("#cube svg").getAttribute("data-turn-angle"), "0");
+    assert.equal(await page.evaluate(() => inputView.preview), null);
     assert.equal(await page.locator("#cube .turn-surface").count(), 0);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.waitForFunction(() => !inputView.reducedMotion);
@@ -291,10 +296,10 @@ try {
   });
   await check("A3 original constant frame-work budget at 7×7 and 20×20", async () => {
     await page.evaluate(async () => {
-      const { CubeView } = await import("./cube-view.js");
-      const draw = CubeView.prototype.drawSVG;
+      const { ExplorerView } = await import("./explorer-view.js");
+      const draw = ExplorerView.prototype.setLayerAngle;
       globalThis.frameWork = [];
-      CubeView.prototype.drawSVG = function (...args) {
+      ExplorerView.prototype.setLayerAngle = function (...args) {
         if (!this.preview) return draw.apply(this, args);
         const observer = new MutationObserver(() => {});
         observer.observe(this.root, { subtree: true, attributes: true, childList: true });

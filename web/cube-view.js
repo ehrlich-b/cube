@@ -80,17 +80,19 @@ export class CubeView {
     // Layout is sampled on orientation/resize, never on an animation tick.
     this.resizeObserver = new ResizeObserver(() => {
       this.projection = null;
-      if (this.size > 3) this.drawSVG(Number(this.svg.dataset.turnAngle || 0));
+      if (this.usesSVG) this.drawSVG(Number(this.svg.dataset.turnAngle || 0));
     });
     this.resizeObserver.observe(stage);
   }
 
+  get usesSVG() { return this.size > 3; }
+
   cameraMatrix() { return new DOMMatrix().rotateAxisAngle(1, 0, 0, this.pitch).rotateAxisAngle(0, 1, 0, this.yaw); }
   orient() {
     this.projection = null;
-    this.camera.style.transform = this.size > 3 ? "none" : `rotateX(${this.pitch}deg) rotateY(${this.yaw}deg)`;
-    if (this.size > 3 && this.preview) this.turnCamera.style.transform = `rotateX(${this.pitch}deg) rotateY(${this.yaw}deg)`;
-    if (this.size > 3) this.drawSVG(Number(this.svg.dataset.turnAngle || 0));
+    this.camera.style.transform = this.usesSVG ? "none" : `rotateX(${this.pitch}deg) rotateY(${this.yaw}deg)`;
+    if (this.usesSVG && this.preview) this.turnCamera.style.transform = `rotateX(${this.pitch}deg) rotateY(${this.yaw}deg)`;
+    if (this.usesSVG) this.drawSVG(Number(this.svg.dataset.turnAngle || 0));
   }
   center() { this.cancelDrag(); this.pitch = -25; this.yaw = -33; this.orient(); }
 
@@ -102,7 +104,7 @@ export class CubeView {
     const position = stickerAddress(face, Math.floor(index / this.size), index % this.size, this.size);
     const normal = normals[face];
     const point = position.map((value, axis) => (value * this.unit + normal[axis] * (this.unit - 2) / 2) * (axis === 1 ? -1 : 1));
-    const camera = this.size > 3 ? this.cameraMatrix() : new DOMMatrix(getComputedStyle(this.camera).transform);
+    const camera = this.usesSVG ? this.cameraMatrix() : new DOMMatrix(getComputedStyle(this.camera).transform);
     const style = getComputedStyle(this.stage);
     const perspective = parseFloat(style.perspective);
     const origin = style.perspectiveOrigin.split(" ").map(parseFloat);
@@ -157,7 +159,7 @@ export class CubeView {
     }
     const { geometry, direction, pixelsPerDegree } = drag.turn;
     drag.degrees = Math.max(-180, Math.min(180, (dx * direction[0] + dy * direction[1]) / pixelsPerDegree));
-    if (this.size > 3) this.drawSVG(drag.degrees * Math.sign(geometry.angle));
+    if (this.usesSVG) this.drawSVG(drag.degrees * Math.sign(geometry.angle));
     else drag.layer.style.transform = rotation(geometry.axis, drag.degrees * Math.sign(geometry.angle));
   }
 
@@ -174,7 +176,7 @@ export class CubeView {
     const settle = async () => {
       if (!drag.layer) return;
       const target = quarters * 90 * Math.sign(drag.degrees) * Math.sign(drag.turn.geometry.angle);
-      if (this.size > 3) {
+      if (this.usesSVG) {
         await this.animateSVG(drag.degrees * Math.sign(drag.turn.geometry.angle), target, this.reducedMotion ? 0 : 140);
         return;
       }
@@ -252,7 +254,7 @@ export class CubeView {
   }
 
   makeLayer(selected, axis) {
-    if (this.size > 3) {
+    if (this.usesSVG) {
       const positions = [];
       for (const tile of this.svgTiles) {
         tile.rotating = selected(tile.position);
@@ -393,7 +395,7 @@ export class CubeView {
       this.root.append(...layer.children);
       layer.remove();
     }
-    if (this.size > 3) {
+    if (this.usesSVG) {
       this.preview = null;
       this.turnCamera.replaceChildren();
       for (const tile of this.svgTiles) if (tile.rotating) { tile.rotating = false; delete tile.node.dataset.turning; }
@@ -403,7 +405,7 @@ export class CubeView {
         const sticker = this.stickers.get(`${face}:${index}`);
         if (sticker.dataset.color !== color) {
           sticker.style.background = colors[color];
-          if (this.size > 3) sticker.style.fill = colors[color];
+          if (this.usesSVG) sticker.style.fill = colors[color];
           sticker.dataset.color = color;
           this.tiles.get(`${face}:${index}`).style.background = colors[color];
           this.tiles.get(`${face}:${index}`).setAttribute("aria-label", `${face} row ${Math.floor(index / size) + 1} column ${index % size + 1}: ${color}`);
@@ -511,7 +513,7 @@ export class CubeView {
     if (this.reducedMotion || this.root.closest("[hidden]")) return;
     const { axis, angle, selected } = turnGeometry(token, this.size);
     const layer = this.makeLayer(selected, axis);
-    if (this.size > 3) { await this.animateSVG(0, angle, duration); return; }
+    if (this.usesSVG) { await this.animateSVG(0, angle, duration); return; }
     const animation = layer.animate([{ transform: "none" }, { transform: rotation(axis, angle) }], { duration, easing: "cubic-bezier(.3,.05,.25,1)", fill: "forwards" });
     await animation.finished;
     // The next render restores the layer nodes and updates their stickers.

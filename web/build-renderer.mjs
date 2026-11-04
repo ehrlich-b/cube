@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // Bundle only the exports used by ExplorerView. Keep both public module URLs
 // and the upstream license; do not ship the unused Three.js export surface.
 const directory = fileURLToPath(new URL("./", import.meta.url));
-const exports = ["WebGLRenderer", "Scene", "PerspectiveCamera", "Group", "Mesh",
+const exports = ["Sphere", "InstancedMesh", "Matrix4", "Quaternion", "WebGLRenderer", "Scene", "PerspectiveCamera", "Group", "Mesh",
   "BoxGeometry", "MeshBasicMaterial", "PlaneGeometry", "Vector3", "Raycaster",
   "Vector2", "WebGLRenderTarget", "SRGBColorSpace", "OrthographicCamera", "Color", "BufferGeometry", "Float32BufferAttribute", "DoubleSide", "NoColorSpace"];
 
