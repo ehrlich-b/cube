@@ -224,7 +224,14 @@ func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string,
 
 	// Search big cubes through their sticker patterns.
 	if options.dimension == 4 || options.dimension == 5 {
-		path, ok, err := cube.FindBigPattern(startCube, target, options.moves, maxMoves)
+		var path []cube.Move
+		var ok bool
+		var err error
+		if strings.EqualFold(pattern, "solved") {
+			path, ok, err = cube.FindBigSolved(startCube, options.moves, maxMoves)
+		} else {
+			path, ok, err = cube.FindBigPattern(startCube, target, options.moves, maxMoves)
+		}
 		if err != nil {
 			return err
 		}
@@ -313,7 +320,7 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 	}
 	var results []searchResult
 	if options.dimension == 4 || options.dimension == 5 {
-		path, ok, err := cube.FindBigPattern(startCube, target, options.moves, maxMoves)
+		path, ok, err := cube.FindBigSolved(startCube, options.moves, maxMoves)
 		if err != nil {
 			return err
 		}

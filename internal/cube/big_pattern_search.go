@@ -8,6 +8,57 @@ func FindBigPattern(start, target *Cube, moves []Move, maxDepth int) ([]Move, bo
 	return findBigPatternLimit(start, target, moves, maxDepth, 4<<30)
 }
 
+// FindBigSolved searches for any state with uniform faces, as IsSolved does.
+func FindBigSolved(start *Cube, moves []Move, maxDepth int) ([]Move, bool, error) {
+	if !searchCubeShape(start) || (start.Size != 4 && start.Size != 5) {
+		return nil, false, fmt.Errorf("big solved search requires a 4x4 or 5x5 state")
+	}
+	counts := map[Color]int{}
+	for _, face := range start.Faces {
+		for _, row := range face {
+			for _, color := range row {
+				counts[color]++
+			}
+		}
+	}
+	area := start.Size * start.Size
+	for _, count := range counts {
+		if count%area != 0 {
+			return nil, false, nil
+		}
+	}
+	var targets []*Cube
+	var build func(int)
+	target := NewCube(start.Size)
+	build = func(face int) {
+		if face == 6 {
+			c := NewCube(start.Size)
+			for f := range c.Faces {
+				for r := range c.Faces[f] {
+					copy(c.Faces[f][r], target.Faces[f][r])
+				}
+			}
+			targets = append(targets, c)
+			return
+		}
+		for color, count := range counts {
+			if count < area {
+				continue
+			}
+			counts[color] -= area
+			for r := range target.Faces[face] {
+				for col := range target.Faces[face][r] {
+					target.Faces[face][r][col] = color
+				}
+			}
+			build(face + 1)
+			counts[color] += area
+		}
+	}
+	build(0)
+	return findBigPatternsLimit(start, targets, moves, maxDepth, 4<<30)
+}
+
 type bigNode struct {
 	state  string
 	parent int
@@ -16,8 +67,17 @@ type bigNode struct {
 }
 
 func findBigPatternLimit(start, target *Cube, moves []Move, maxDepth int, limit int64) ([]Move, bool, error) {
-	if !searchCubeShape(start) || !searchCubeShape(target) || start.Size != target.Size || (start.Size != 4 && start.Size != 5) {
+	return findBigPatternsLimit(start, []*Cube{target}, moves, maxDepth, limit)
+}
+
+func findBigPatternsLimit(start *Cube, targets []*Cube, moves []Move, maxDepth int, limit int64) ([]Move, bool, error) {
+	if !searchCubeShape(start) || (start.Size != 4 && start.Size != 5) {
 		return nil, false, fmt.Errorf("big pattern search requires matching 4x4 or 5x5 states")
+	}
+	for _, target := range targets {
+		if !searchCubeShape(target) || start.Size != target.Size {
+			return nil, false, fmt.Errorf("big pattern search requires matching 4x4 or 5x5 states")
+		}
 	}
 	if moves == nil {
 		moves = coordinateMoves[:]
@@ -69,9 +129,14 @@ func findBigPatternLimit(start, target *Cube, moves []Move, maxDepth int, limit 
 		}
 		return true
 	}
-	a, b := flat(start), flat(target)
-	if match(a, b) {
-		return []Move{}, true, nil
+	a := flat(start)
+	var roots []string
+	for _, target := range targets {
+		b := flat(target)
+		if match(a, b) {
+			return []Move{}, true, nil
+		}
+		roots = append(roots, b)
 	}
 	if maxDepth <= 0 {
 		return nil, false, nil
@@ -88,10 +153,17 @@ func findBigPatternLimit(start, target *Cube, moves []Move, maxDepth int, limit 
 	for depth := 1; depth <= maxDepth; depth++ {
 		charge = 0
 		left, right := depth/2, depth-depth/2
-		rev := []bigNode{{state: b, parent: -1}}
-		seen := map[string]bool{b: true}
-		if err := reserve(); err != nil {
-			return nil, false, err
+		var rev []bigNode
+		seen := map[string]bool{}
+		for _, b := range roots {
+			if seen[b] {
+				continue
+			}
+			if err := reserve(); err != nil {
+				return nil, false, err
+			}
+			seen[b] = true
+			rev = append(rev, bigNode{state: b, parent: -1})
 		}
 		for head := 0; head < len(rev); head++ {
 			cur := rev[head]

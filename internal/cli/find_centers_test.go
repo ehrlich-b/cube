@@ -166,3 +166,57 @@ func TestFindCenterMovingAlphabetsMatchIndependentStickerBFS(t *testing.T) {
 		})
 	}
 }
+
+func TestFindBigSolvedOrientations(t *testing.T) {
+	for _, size := range []int{4, 5} {
+		for _, tc := range []struct {
+			scramble, alphabet string
+			depth              int
+			want               bool
+		}{
+			{"x", "R'", 0, true}, {"x R", "R'", 0, false}, {"x R", "R'", 1, true},
+			{"x R", "x'", 1, false}, {"x Rw", "Rw'", 1, true},
+		} {
+			moves, err := cube.ParseMoves(tc.alphabet)
+			if err != nil {
+				t.Fatal(err)
+			}
+			options := findSearchOptions{dimension: size, moves: moves}
+			for _, kind := range []string{"sequence", "pattern"} {
+				got, ok := captureFindResult(t, func() error {
+					if kind == "sequence" {
+						return runSequenceSearchWithOptions(tc.scramble, tc.depth, false, "", options)
+					}
+					return runPatternSearchWithOptions("solved", tc.depth, tc.scramble, false, options)
+				})
+				if ok != tc.want {
+					t.Fatalf("size %d %s %s: got %v, want %v", size, kind, tc.scramble, ok, tc.want)
+				}
+				if ok {
+					c, _ := findStart(tc.scramble, size)
+					if err := c.ApplyMoves(got); err != nil || !c.IsSolved() {
+						t.Fatalf("invalid solution %v: %v", got, err)
+					}
+				}
+			}
+		}
+		options := findSearchOptions{dimension: size, moves: mustFindMoves(t, "R'")}
+		target := "YB|Y16/R16/B16/W16/O16/G16"
+		if size == 5 {
+			target = "YB|Y25/R25/B25/W25/O25/G25"
+		}
+		_, ok := captureFindResult(t, func() error { return runPatternSearchWithOptions(target, 1, "x R", false, options) })
+		if ok {
+			t.Fatalf("size %d: concrete target accepted a rotated solution", size)
+		}
+	}
+}
+
+func mustFindMoves(t *testing.T, text string) []cube.Move {
+	t.Helper()
+	moves, err := cube.ParseMoves(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return moves
+}
