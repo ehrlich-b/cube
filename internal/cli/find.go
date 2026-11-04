@@ -190,6 +190,9 @@ func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string,
 	} else {
 		switch strings.ToLower(pattern) {
 		case "solved":
+			if options.dimension == 4 || options.dimension == 5 {
+				break
+			}
 			for f := range target.Faces {
 				for r := range target.Faces[f] {
 					for col := range target.Faces[f][r] {
@@ -219,7 +222,25 @@ func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string,
 		}
 	}
 
-	// Simple brute force search
+	// Search big cubes through their sticker patterns.
+	if options.dimension == 4 || options.dimension == 5 {
+		path, ok, err := cube.FindBigPattern(startCube, target, options.moves, maxMoves)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			fmt.Printf("No sequences found within %d moves.\n", maxMoves)
+			return nil
+		}
+		fmt.Printf("\nFound 1 sequence(s):\n1. %s (%d moves)\n", cube.FormatMoves(path), len(path))
+		if showSteps {
+			fmt.Println("   Steps:")
+			for i, move := range path {
+				fmt.Printf("   %d. %s\n", i+1, move.String())
+			}
+		}
+		return nil
+	}
 	var results []searchResult
 	if strings.EqualFold(pattern, "solved") {
 		results = solvedSearchResults(startCube, target, options.moves, maxMoves)
@@ -279,14 +300,29 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 
 	// Search for solutions
 	target := copyCube(startCube)
-	for f := range target.Faces {
-		for r := range target.Faces[f] {
-			for col := range target.Faces[f][r] {
-				target.Faces[f][r][col] = startCube.Faces[f][options.dimension/2][options.dimension/2]
+	if options.dimension == 4 || options.dimension == 5 {
+		target = cube.NewCube(options.dimension)
+	} else {
+		for f := range target.Faces {
+			for r := range target.Faces[f] {
+				for col := range target.Faces[f][r] {
+					target.Faces[f][r][col] = startCube.Faces[f][options.dimension/2][options.dimension/2]
+				}
 			}
 		}
 	}
-	results := solvedSearchResults(startCube, target, options.moves, maxMoves)
+	var results []searchResult
+	if options.dimension == 4 || options.dimension == 5 {
+		path, ok, err := cube.FindBigPattern(startCube, target, options.moves, maxMoves)
+		if err != nil {
+			return err
+		}
+		if ok {
+			results = []searchResult{{moves: path, notation: cube.FormatMoves(path)}}
+		}
+	} else {
+		results = solvedSearchResults(startCube, target, options.moves, maxMoves)
+	}
 
 	if len(results) == 0 {
 		fmt.Printf("No solutions found within %d moves.\n", maxMoves)

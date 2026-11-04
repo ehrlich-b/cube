@@ -348,3 +348,23 @@ replays headless moves, printed checkpoints and interactive commands. Its
 last-layer cases cover every orientation/permutation class. A human holding a
 physical cube has not tested the lesson. Historical first-layer evidence is
 preserved in [the earlier receipt](./verification-2026-10-03.md).
+
+### Big-cube pattern search
+
+`cube find --dimension 4` and `--dimension 5` search sticker states from
+both ends. `--target` accepts wildcard CFEN, and `--moves` specifies the move
+alphabet. The search visits depths in order and reports a shortest sequence in
+that alphabet. Its search storage is budgeted at 4 GB; exceeding the budget
+returns an error. Wildcard masks can make a broad alphabet expensive.
+
+On a 16-core machine with 82 GiB memory, `python3 test/big_find_oracle.py`
+measured the following searches (times are individual runs):
+
+| Dimension | Target | Alphabet | Depth | Time |
+| --- | --- | --- | --- | --- |
+| 4 | PLL parity | 2R2 U2 Uw2 | 6 | 0.006 s |
+| 4 | Center three-cycle | R R' 2U 2U' 2D 2D' | 8 | 0.005 s |
+| 5 | Wing three-cycle | R R' U U' 2U 2U' | 8 | 0.008 s |
+
+The parity target has no solution through depth five in its stated alphabet.
+The oracle replays all three results with independent 3D sticker geometry.
