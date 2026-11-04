@@ -1,6 +1,9 @@
 package cube
 
-import "time"
+import (
+	"os"
+	"time"
+)
 
 // Four labeled edges occupy 12P4 positions with 2^4 orientations. The three
 // disjoint groups share the same transitions and have separate solved goals.
@@ -79,6 +82,9 @@ func searchEdgePatternsLimit(deadline time.Time) *edgePatterns {
 		if cached := loadEdgePatterns(deadline); cached != nil {
 			edgeDB = cached
 			return edgeDB
+		}
+		if os.Getenv("CUBE_CACHE_ONLY") == "1" {
+			return nil
 		}
 		const size = edgePatternSize
 		db := &edgePatterns{moves: make([]uint32, size*18)}

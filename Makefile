@@ -292,3 +292,6 @@ four-tables:
 .PHONY: test-hypercube-wasm
 test-hypercube-wasm: hypercube-wasm
 	python3 test/hypercube_oracle.py "$(HYPER_EVIDENCE)/wasm-oracle" --wasm
+.PHONY: scoreboard
+scoreboard:
+	python3 scripts/scoreboard.py

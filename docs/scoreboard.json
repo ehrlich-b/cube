@@ -1,0 +1,68 @@
+{
+  "first_process_ms": 44.29338499903679,
+  "cached_process_ms": 42.50276298262179,
+  "machine": {
+    "go_version": "go version go1.27.3 linux/amd64",
+    "cores": 16,
+    "memory_bytes": 16267804672,
+    "load_average": 2.5322265625
+  },
+  "warm_3x3": {
+    "seed": 2026100709,
+    "count": 1000,
+    "mean_ms": 3.882059929,
+    "p99_ms": 30.308279,
+    "max_ms": 150.660137,
+    "length_histogram": {
+      "18": 6,
+      "19": 99,
+      "20": 895
+    }
+  },
+  "nxn": {
+    "2": {
+      "count": 20,
+      "mean_moves": 18.9,
+      "max_moves": 20,
+      "mean_process_ms": 20.529683108907193,
+      "max_process_ms": 63.10146092437208
+    },
+    "4": {
+      "count": 20,
+      "mean_moves": 81.85,
+      "max_moves": 103,
+      "mean_process_ms": 48.03507140604779,
+      "max_process_ms": 62.31579394079745
+    },
+    "5": {
+      "count": 20,
+      "mean_moves": 173.1,
+      "max_moves": 194,
+      "mean_process_ms": 58.97083854069933,
+      "max_process_ms": 85.14424203895032
+    },
+    "6": {
+      "count": 20,
+      "mean_moves": 452.6,
+      "max_moves": 499,
+      "mean_process_ms": 47.358331736177206,
+      "max_process_ms": 77.11542001925409
+    },
+    "7": {
+      "count": 20,
+      "mean_moves": 644,
+      "max_moves": 684,
+      "mean_process_ms": 52.33844033209607,
+      "max_process_ms": 62.677728943526745
+    }
+  },
+  "wasm_3x3": {
+    "count": 20,
+    "mean_ms": 11.568745500000006,
+    "p99_ms": 110.61892999999999,
+    "replay_passed": 20
+  },
+  "replay_pass_rate": 1.0,
+  "initial_download_bytes": 4698801,
+  "optimal": "not_measured"
+}

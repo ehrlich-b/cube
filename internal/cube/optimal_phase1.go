@@ -231,6 +231,9 @@ func optimalPhase1Tables(t *coordinateTables, deadline time.Time) *optimalPhase1
 		db.distance = nil
 	}
 	if db.distance == nil {
+		if os.Getenv("CUBE_CACHE_ONLY") == "1" {
+			return nil
+		}
 		if tableDeadlineExceeded(deadline) {
 			return nil
 		}

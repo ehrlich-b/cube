@@ -11,6 +11,9 @@ import (
 )
 
 func TestOptimalSolverMissingSortedCacheDeadline(t *testing.T) {
+	if os.Getenv("CUBE_CACHE_ONLY") == "1" {
+		t.Skip("fixture intentionally generates a missing table")
+	}
 	if os.Getenv("CUBE_OPTIMAL_TABLES") != "1" {
 		t.Skip("make test-optimal")
 	}
