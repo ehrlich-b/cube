@@ -1,6 +1,7 @@
 import unittest
 
-from nxn_oracle import check_move_mean, check_two_by_two_latency, parse_documented_metrics
+from nxn_oracle import (check_five_by_five_budget, check_move_mean,
+                        check_two_by_two_latency, parse_documented_metrics)
 
 
 class MoveRegressionContract(unittest.TestCase):
@@ -39,3 +40,17 @@ class TwoByTwoLatencyContract(unittest.TestCase):
 
     def test_isolated_slow_process_does_not_gate_maximum(self):
         check_two_by_two_latency([20, 20, 300], [150])
+
+
+class FiveByFiveBudgetContract(unittest.TestCase):
+    def test_boundaries_are_allowed(self):
+        check_five_by_five_budget("uniform", [120] * 100, [1000] * 100)
+
+    def test_each_batch_must_meet_move_budget(self):
+        with self.assertRaisesRegex(AssertionError, "mean moves"):
+            check_five_by_five_budget("scramble", [121] * 100, [1] * 100)
+
+    def test_nearest_rank_p99_is_enforced(self):
+        check_five_by_five_budget("uniform", [1] * 100, [1] * 99 + [2000])
+        with self.assertRaisesRegex(AssertionError, "p99"):
+            check_five_by_five_budget("uniform", [1] * 100, [1] * 98 + [1001, 2000])

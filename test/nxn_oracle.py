@@ -12,6 +12,7 @@ every legal single-layer turn uniformly to exercise actual scramble inputs.
 
 import argparse
 import json
+import math
 from collections import defaultdict
 from functools import lru_cache
 import os
@@ -56,6 +57,13 @@ def check_move_mean(n, batch, lengths, documented):
     assert mean <= documented * 1.05 + 1e-9, (
         f"{n}x{n} {batch} mean moves regressed: {mean:.2f} exceeds "
         f"documented {documented:.2f} by more than 5%")
+
+
+def check_five_by_five_budget(batch, lengths, durations):
+    mean = statistics.mean(lengths)
+    p99 = sorted(durations)[math.ceil(len(durations) * 0.99) - 1]
+    assert mean <= 120, f"5x5 {batch} mean moves {mean:.2f} exceeds 120"
+    assert p99 <= 1000, f"5x5 {batch} fresh-process p99 {p99:.2f} ms exceeds 1000 ms"
 
 
 def check_two_by_two_latency(durations, reference_durations):
@@ -363,6 +371,8 @@ def main():
                   f"moves mean {statistics.mean(batch_lengths):.2f}, max {max(batch_lengths)}; "
                   f"process ms mean {statistics.mean(batch_durations):.2f}, "
                   f"max {max(batch_durations):.2f}", flush=True)
+            if n == 5:
+                check_five_by_five_budget(batch, batch_lengths, batch_durations)
             if batch == "uniform":
                 check_move_mean(n, batch, batch_lengths, documented[n][2])
         # Full CLI output must agree with the solver contract; --cfen must
