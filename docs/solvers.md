@@ -338,6 +338,22 @@ entries carry inverse-to-solved verification patterns; 44 raw rows are quarantin
 Shorter big-cube solutions, dimensions above 7, stronger deep optimal search and human usability work remain
 future milestones.
 
+## 5×5 independent replay
+
+On a machine with 16 available logical CPUs and 15.2 GiB memory, the independent
+geometry oracle replayed 100 uniform legal states and 100 scrambles in fresh
+processes. Slice, wide and half turns each count as one move. The uniform batch
+averaged **111.82 moves** (maximum 124) and the scramble batch **113.35 moves**
+(maximum 133). Process latency averaged **545.51 ms** and **538.38 ms**,
+respectively, with p99 **658.98 ms** and **649.71 ms** and maxima **661.57 ms**
+and **669.40 ms**. These are samples, not latency guarantees.
+
+Replay the full matrix with:
+
+```sh
+nice -n 10 make test-nxn
+```
+
 ## Verification
 
 ```sh

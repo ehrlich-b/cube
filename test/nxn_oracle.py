@@ -62,6 +62,7 @@ def check_move_mean(n, batch, lengths, documented):
 def check_five_by_five_budget(batch, lengths, durations):
     mean = statistics.mean(lengths)
     p99 = sorted(durations)[math.ceil(len(durations) * 0.99) - 1]
+    print(f"5x5 {batch} fresh-process p99: {p99:.2f} ms", flush=True)
     assert mean <= 120, f"5x5 {batch} mean moves {mean:.2f} exceeds 120"
     assert p99 <= 1000, f"5x5 {batch} fresh-process p99 {p99:.2f} ms exceeds 1000 ms"
 
