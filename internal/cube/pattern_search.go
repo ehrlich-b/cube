@@ -15,6 +15,9 @@ func FindPattern(start, target *Cube, moves []Move, maxDepth int) ([]Move, bool)
 		return nil, false
 	}
 	indices, supported := coordinateMoveIndices(moves)
+	if start.Size == 3 && !supported && Validate3x3(start) == nil && ValidateMoves(moves, 3) == nil {
+		return centerCoordinateSearch(start, []*Cube{target}, moves, maxDepth)
+	}
 	if start.Size != 3 || !supported || Validate3x3(start) != nil {
 		return stickerPatternBFS(start, target, moves, maxDepth)
 	}

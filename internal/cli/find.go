@@ -328,8 +328,17 @@ func solvedSearchResults(start, target *cube.Cube, moves []cube.Move, maxDepth i
 	if fixedCenters {
 		return coordinatePatternResults(start, target, moves, maxDepth)
 	}
-	// Solved faces may have different centers after a slice, wide turn or
-	// rotation. A target tied to the starting centers would lose solutions.
+	if start.Size == 3 && cube.Validate3x3(start) == nil {
+		path, ok := cube.FindSolved(start, moves, maxDepth)
+		if !ok {
+			return nil
+		}
+		notation := cube.FormatMoves(path)
+		if len(path) == 0 {
+			notation = "(already at target)"
+		}
+		return []searchResult{{moves: path, notation: notation}}
+	}
 	return breadthFirstSearchLimit(start, func(c *cube.Cube) bool { return c.IsSolved() }, maxDepth, moves, 1)
 }
 
