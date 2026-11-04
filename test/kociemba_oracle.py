@@ -19,6 +19,17 @@ sys.dont_write_bytecode = True
 import first_layer_oracle as physical
 
 
+def check_solution(cfen, solution):
+    """Replay a returned answer using the independent physical sticker engine."""
+    tokens = solution.split()
+    turns = [token for token in tokens if token[0] not in "xyz"]
+    assert len(turns) <= 20, (cfen, solution)
+    state = physical.decode(cfen)
+    replay = physical.physical_sequence(state, solution)
+    assert all(color == face[1][1] for face in replay for row in face for color in row), (cfen, solution)
+    return len(turns)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cases", type=int, default=200)
@@ -51,9 +62,7 @@ def main():
         tokens = result.stdout.split()
         turns = [token for token in tokens if token[0] not in "xyz"]
         assert 0 < len(turns) <= 20, (index, result.stdout)
-        replay = physical.physical_sequence(state, result.stdout)
-        assert all(color == face[1][1] for face in replay for row in face for color in row), (
-            index, physical.cfen(state), result.stdout, physical.cfen(replay))
+        assert check_solution(physical.cfen(state), result.stdout) == len(turns)
         lengths.append(len(turns))
         durations.append(duration * 1000)
     mean = statistics.mean(lengths)

@@ -287,6 +287,7 @@ type kociembaSearch struct {
 	softLimit       bool
 	requireSolution bool
 	nodes           uint64
+	onSolution      func([]Move, int) // Optional measurement of improving incumbents.
 }
 
 func solveKociemba(c *Cube, options KociembaOptions, search *kociembaSearch) (*SolverResult, error) {
@@ -362,9 +363,20 @@ searchStages:
 					candidate := s.moves(path)
 					if best == nil || len(candidate) < len(best) {
 						best = candidate
+						if search.onSolution != nil {
+							search.onSolution(best, stage)
+						}
 						bound = len(best) - 1
 						if len(best) <= options.TargetLength {
 							break searchStages
+						}
+						if options.TargetLength >= 18 && options.TargetLength < 20 {
+							best = continueTwoPhase(base, t, best, options.TargetLength, search, expired)
+							if len(best) <= options.TargetLength || expired() {
+								break searchStages
+							}
+							bound, stage = len(best)-1, 13
+							continue searchStages
 						}
 					}
 				}
@@ -507,6 +519,10 @@ func phaseOneStageViews(base [6]twoPhase, t *coordinateTables, stage int) []twoP
 		s.startDepth(depth)
 		return []twoPhase{s}
 	}
+	return fastPhaseOneStageViews(base, t, stage)
+}
+
+func fastPhaseOneStageViews(base [6]twoPhase, t *coordinateTables, stage int) []twoPhase {
 	var views []twoPhase
 	for _, s := range base {
 		if t.twoPhaseBound(s.root.twist(), s.root.flip(), s.root.slice()) <= stage {
@@ -548,4 +564,77 @@ func (s *twoPhase) phaseTwoDepth(bound int) int {
 		return bound - s.depth
 	}
 	return min(12, bound-s.depth)
+}
+
+// Continue several reduction depths concurrently. Exhausting every endpoint of
+// one total phase-one length can delay useful endpoints at the next length by
+// seconds. Retained DFS cursors share a weighted node budget: most work goes
+// to total depths twelve and thirteen, with a smaller share at eleven.
+// Default solves stop before this scheduler, preserving their order and work.
+func continueTwoPhase(base [6]twoPhase, t *coordinateTables, best []Move, target int, search *kociembaSearch, expired func() bool) []Move {
+	type group struct {
+		views          []twoPhase
+		done           []bool
+		active, cursor int
+	}
+	var groups [3]group
+	stages := [3]int{12, 11, 13}
+	weights := [3]int{4, 1, 4}
+	active := len(groups)
+	for active > 0 {
+		for index := range groups {
+			if expired() {
+				return best
+			}
+			g := &groups[index]
+			if g.done == nil {
+				g.views = fastPhaseOneStageViews(base, t, stages[index])
+				g.done = make([]bool, len(g.views))
+				g.active = len(g.views)
+				if g.active == 0 {
+					active--
+					continue
+				}
+			}
+			if g.active == 0 {
+				continue
+			}
+			for work := 0; work < 32768*weights[index] && g.active > 0; {
+				if expired() {
+					return best
+				}
+				i := g.cursor
+				g.cursor = (i + 1) % len(g.views)
+				if g.done[i] {
+					continue
+				}
+				v := &g.views[i]
+				before := v.nodes
+				path, done := v.advance(t, len(best)-1-len(v.preMoves), 1024)
+				visited := v.nodes - before
+				search.nodes += visited
+				work += int(visited)
+				if done {
+					g.done[i] = true
+					g.active--
+					if g.active == 0 {
+						active--
+					}
+				}
+				if path != nil {
+					candidate := v.moves(path)
+					if len(candidate) < len(best) {
+						best = candidate
+						if search.onSolution != nil {
+							search.onSolution(best, stages[index])
+						}
+						if len(best) <= target {
+							return best
+						}
+					}
+				}
+			}
+		}
+	}
+	return best
 }

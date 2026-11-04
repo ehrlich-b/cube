@@ -1,6 +1,6 @@
 # Solver status and contracts
 
-Updated 2026-10-08.
+Updated 2026-11-04.
 
 ## Fast full-cube solving
 
@@ -21,8 +21,14 @@ permutation (40320) and slice permutation (24), using U/D turns and side-face
 half turns. Phase-one pruning takes the maximum of exact twist/slice, flip/slice
 and twist/flip distances. Three reduction axes and their inverses search with
 resumable DFS stacks, sharing a single budget without restarting at each switch.
-Phase-one depth increases up to 12; phase two uses at most 18 turns. Every new
-incumbent tightens the total bound to one less than its length.
+Default fast stages increase total phase-one depth (including pre-moves) up
+to 12 and cap phase two at 12 turns. Every new incumbent tightens the total
+bound to one less than its length. For timed targets 19 and 18, continuation
+shares work among total phase-one depths 12, 11 and 13 in a 4:1:4 ratio,
+retaining every DFS cursor. Depth 13 exposes useful endpoints that the earlier
+fast stages omit; a small depth-11 share retains cheap shorter reductions.
+After the fast stages exhaust, unrestricted phase-one/phase-two splits provide
+the complete fallback.
 The default Kociemba search is deterministic and has no search deadline: it
 continues until it finds a verified solution of at most 20 face turns, with
 grip rotations counted separately. Explicit `--target-length` or `--time-limit`
@@ -35,6 +41,67 @@ incumbent. Table setup is separate from this explicit search budget.
 unproved answers. Kociemba does not promise a globally shortest sequence.
 These flags are rejected for beginner/CFOP and
 the partial first-layer goal rather than silently ignored.
+
+### Shorter targets: length versus time
+
+The fixed population is the existing uniform legal cubie generator, seed
+2026100709: 1,000 states for `--target-length 19`, and the first 200 for
+`--target-length 18`. These measurements use one search worker (`GOMAXPROCS=1`),
+warm embedded compact tables, Go 1.27.3 on a machine with 16 logical cores and
+15.2 GiB of memory. No optional large tables are used. Table setup is excluded;
+attempt times include validation and final replay. Every improving incumbent
+is replayed through the independent checker in `test/kociemba_oracle.py`.
+
+| Target | Reached by 10 s | Mean attempt (ms) | p99 attempt (ms) | Mean among reached (ms) |
+|---|---:|---:|---:|---:|
+| 19 | 998/1000 (99.8%) | 294.53 | 3178.28 | 275.08 |
+| 18 | 143/200 (71.5%) | 4076.59 | 10000.11 | 1715.49 |
+
+Timeouts remain in attempt mean/p99 at their observed elapsed time: these are
+censored measurements, not estimates of eventual time to target. Reached-only
+means exclude those timeouts. Budget checkpoints use the last incumbent
+available at that instant; a solve holds its answer after reaching its target.
+Mean length excludes states with no incumbent yet, whose count is shown
+explicitly. Thus the 10 ms column does not silently assign 20 to missing answers.
+
+| Budget | Target 19 mean length | Returned | At ≤19 | Target 18 mean length | Returned | At ≤18 |
+|---|---:|---:|---:|---:|---:|---:|
+| 10 ms | 19.861 | 895/1000 | 117/1000 | 19.881 | 185/200 | 2/200 |
+| 100 ms | 19.479 | 998/1000 | 466/1000 | 19.400 | 200/200 | 22/200 |
+| 1000 ms | 18.941 | 1000/1000 | 941/1000 | 18.600 | 200/200 | 83/200 |
+| 10000 ms | 18.882 | 1000/1000 | 998/1000 | 18.235 | 200/200 | 143/200 |
+
+The performance goal has a measured shortfall: the requested 1,000/1,000 at
+19 turns with mean ≤150 ms and 200/200 at 18 turns with mean ≤5 s are not both
+met. Compact bounds still leave large depth-13 subtrees, especially when
+seeking 18 turns. Sharing those depths improves reachability but spends work
+on several reductions before knowing which will yield the shorter answer.
+A 50-state unchanged-search pilot reached 19 on 48/50 within 10 s, with
+464.13 ms mean; adding depth 13 resolved its two failures. A deferred depth-14
+experiment solved one remaining difficult state in isolation but worsened the
+full population to 996/1000 and 326.91 ms mean, so it is omitted. These are measured
+improvements, not a proof that this search cannot be improved further.
+
+Default solving remains deterministic. Three interleaved pairs over 200 fixed
+states produced identical move strings and DFS operation counts for every
+state. Median mean latency was
+3.085 → 2.983 ms
+(-3.32%), within the 5% regression limit;
+mean length was 19.890 before and after. The reference source is
+`0ea1d095693620c8fffc112c6a3900aeb163f66a`; only an incumbent-observation
+callback is added when measuring that reference.
+
+Reproduce the target curves and per-state independent replay with:
+
+```sh
+nice -n 10 make bench-kociemba-shorter CURVE_OUTPUT=../cube-curve
+```
+
+Each target emits per-state CFEN, every improving move sequence with its time
+and reduction depth, DFS work, and errors, plus a JSON summary with returned
+coverage, mean length and target reach counts at 10 ms, 100 ms, 1 s and 10 s.
+`test/kociemba_curve.py --default-before` also checks the paired default
+performance and exact-output contract using two measurement test executables.
 
 Native executables embed the engine-owned compact asset
 `internal/cube/tables/coordinates-v5.bin.gz` (**3,337,787 bytes**). An untimed

@@ -182,3 +182,12 @@ test-paired-reduction: build
 	@test -n "$(BASELINE_BINARY)" || (echo "Set BASELINE_BINARY to the untouched executable"; exit 1)
 	python3 -m unittest discover -s test -p 'paired_reduction_gate_test.py'
 	python3 test/paired_reduction_gate.py --baseline "$(BASELINE_BINARY)" --output "$(PAIRED_OUTPUT)"
+
+# Warm length/time curves with independent physical replay of every incumbent.
+.PHONY: bench-kociemba-shorter
+CURVE_OUTPUT ?= .scratch/kociemba-curve
+bench-kociemba-shorter:
+	mkdir -p "$(CURVE_OUTPUT)"
+	go test -p 2 -c -o "$(CURVE_OUTPUT)/cube-curve.test" ./internal/cube
+	python3 test/kociemba_curve.py --test-binary "$(CURVE_OUTPUT)/cube-curve.test" --output "$(CURVE_OUTPUT)/19" --target 19
+	python3 test/kociemba_curve.py --test-binary "$(CURVE_OUTPUT)/cube-curve.test" --output "$(CURVE_OUTPUT)/18" --target 18
