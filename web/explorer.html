@@ -37,8 +37,11 @@
             <div class="follow-actions"><button id="follow-back" class="secondary">Back</button><button id="follow-next" class="primary">Next · show result</button><button id="follow-confirm" class="primary">Confirm · mine matches</button></div>
             <button id="follow-mismatch" class="text-button">My cube looks different</button><button id="follow-exit" class="text-button">Exit follow mode</button>
             <section id="follow-recovery" aria-label="Correct your cube" hidden>
-              <h3>Match your real cube</h3><p>Keep the same top and front. Choose an extra turn you made, or re-enter all six faces.</p>
-              <label for="follow-correction">Extra turn made</label><select id="follow-correction"></select><button id="follow-correct" class="secondary">Apply turn & replan</button>
+              <h3>Match your real cube</h3><p>Keep the same top and front. Record extra turns in order, or re-enter all six faces.</p>
+              <label for="follow-correction">Extra turn made</label><select id="follow-correction"></select>
+              <p id="follow-correction-description"></p>
+              <button id="follow-add-correction" class="secondary">Add another turn</button><button id="follow-clear-corrections" class="text-button">Clear extra turns</button><p id="follow-corrections" role="status"></p>
+              <button id="follow-correct" class="secondary">Use turns & replan</button>
               <details><summary>Re-enter sticker colors</summary><p>Read each face from outside, left to right, top to bottom. W white · Y yellow · R red · O orange · B blue · G green.</p><div id="follow-faces" class="follow-faces"></div><button id="follow-reenter" class="secondary">Use these faces & replan</button></details>
               <p id="follow-error" role="alert"></p><button id="follow-resume" class="text-button">Return to this step</button>
             </section>

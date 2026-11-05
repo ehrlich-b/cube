@@ -129,28 +129,50 @@ try {
     await recovered();
     assert.equal(await finishFollow(),1,'re-entry can rejoin a later verified step');
 
-    // An unrecognized entry must keep the original preview and offer a way
-    // back, rather than invoking an unavailable solver or losing the path.
+    // Re-entry must recover inner layers and multiple extra turns, before or
+    // during an unconfirmed preview, without a general large-cube solver.
+    for (const drift of ['2R','L B']) {
+      for (const pending of [false,true]) {
+        await load(moves,'SOLUTION',size);
+        if (pending) {
+          await page.locator('#follow-next').click();
+          await page.waitForFunction(()=>!document.getElementById('follow-confirm').disabled);
+        }
+        const retained=await current();
+        const physical=(await api({op:'twist',cfen:retained.cfen,moves:drift})).state;
+        await page.locator('#follow-mismatch').click();
+        await openFaces();
+        await enterFaces(physical);
+        await page.locator('#follow-reenter').click();
+        await recovered();
+        assert.equal((await current()).cfen,physical.cfen,'adopt the entered physical state');
+        assert.equal(await page.locator('#follow-error').textContent(),'');
+        await finishFollow();
+        results.push({width,size,case:'layer and multiple-turn re-entry',drift,pending,solved:true});
+        console.log(`PASS ${width}px ${size}x${size}: re-entry ${drift}, pending=${pending}`);
+      }
+    }
+    // Any number of known extra turns can be recorded without notation.
     await load(moves,'SOLUTION',size);
-    await page.locator('#follow-next').click();
-    await page.waitForFunction(()=>!document.getElementById('follow-confirm').disabled);
-    const retained=await current();
+    const drift=['2R',`${size-1}U'`,'3Rw2','L','B',"x'"];
+    const physical=(await api({op:'twist',cfen:(await current()).cfen,moves:drift.join(' ')})).state;
     await page.locator('#follow-mismatch').click();
-    await openFaces();
-    const unknown=await api({op:'twist',cfen:retained.cfen,moves:'L B'});
-    await enterFaces(unknown.state);
-    await page.locator('#follow-reenter').click();
-    await page.waitForFunction(()=>document.getElementById('follow-error').textContent.length>0);
-    assert.match(await page.locator('#follow-error').textContent(),/Match the preview or report the extra turn/);
-    assert.equal((await current()).cfen,retained.cfen);
-    assert.equal(await page.locator('#follow-next').isDisabled(),true);
-    assert.equal(await page.locator('#follow-confirm').isDisabled(),true);
-    await screenshot(`large-${size}-unrecognized-entry`);
-    await page.locator('#follow-resume').click();
-    await page.locator('#follow-confirm').click();
-    await finishFollow();
+    for (const [i,move] of drift.entries()) {
+      await page.locator('#follow-correction').selectOption(move);
+      if (i<drift.length-1) await page.locator('#follow-add-correction').click();
+    }
+    assert.equal(await page.locator('#follow-correction-description').textContent(),'Turn the whole cube toward the right face counterclockwise.');
+    const choice=await page.locator('#follow-correction').boundingBox(), card=await page.locator('.cube-card').boundingBox();
+    assert.ok(choice.x>=card.x && choice.x+choice.width<=card.x+card.width,'the correction choice fits inside the card');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'recovery has no horizontal overflow');
+    await screenshot(`large-${size}-multiple-corrections`);
+    await page.locator('#follow-correct').click();
+    await recovered();
+    assert.equal((await current()).cfen,physical.cfen);
+    assert.equal(await finishFollow(),drift.length+moves.length);
     assert.equal(workers,beforeWorkers,'large recovery never invokes a solver worker');
-    results.push({width,case:'large-cube correction, re-entry, skipped step and retained unknown entry',size,solved:true,reducedMotion:true,solverWorkers:0});
+    results.push({width,case:'large-cube correction, re-entry, skipped step and recorded drift',size,solved:true,reducedMotion:true,solverWorkers:0});
+    console.log(`PASS ${width}px ${size}x${size}: recorded drift and verified suffix`);
   }
   if (process.env.FOLLOW_RECOVERY_ONLY) { await context.close(); continue; }
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -220,7 +242,7 @@ try {
   // Re-entry away from the known path still uses the available small-cube
   // solver, instead of limiting existing recovery to one reported turn.
   await load(['R','U','F2']);
-  const offPath=await api({op:'twist',cfen:(await current()).cfen,moves:'L B2'});
+  const offPath=await api({op:'twist',cfen:(await current()).cfen,moves:"L B2 D R' F"});
   const beforeSolve=workers;
   await page.locator('#follow-mismatch').click();
   await openFaces();
@@ -258,6 +280,50 @@ try {
   assert.equal(await page.locator('#follow-count').textContent(),'Step 1 of 4096');
   await screenshot('plan-limit');
   results.push({width,case:'4096-move plan limit view',moves:4096});
+  // Small boundary fixtures exercise a long solution without thousands of
+  // clicks. Fill real chronological history, then cross its capacity in both
+  // directions and round-trip the persisted session.
+  const home2=(await api({op:'state',size:2})).state;
+  const cycle=[home2];
+  for (let i=1;i<4;i++) cycle.push((await api({op:'twist',cfen:cycle.at(-1).cfen,moves:'R'})).state);
+  for (const index of [2047,4094]) {
+    const start=index-2047;
+    const full={version:1,size:2,history:Array.from({length:2048},(_,i)=>({cfen:cycle[(start+i)%4].cfen,move:i?'R':null,position:start+i})),
+      cursor:2047,draft:'',scramble:'',base:'',sequence:{...limitSession.sequence,base:home2.cfen,index}};
+    await page.locator('#follow-exit').click();
+    await page.locator('#session-file').setInputFiles({name:'history-boundary.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(full))});
+    await page.waitForFunction(index=>document.getElementById('progress').textContent===`${index} / 4096`,index);
+    await idle();
+    await page.locator('#follow-start').click();
+    const before=(await current()).cfen;
+    await nextConfirm();
+    assert.equal((await current()).cfen,cycle[(index+1)%4].cfen);
+    await page.locator('#follow-back').click();
+    assert.equal((await current()).cfen,before,'Back changes the preview before enabling Confirm');
+    assert.equal(await page.locator('#follow-confirm').isEnabled(),true);
+    assert.equal(await page.locator('#progress').textContent(),`${index} / 4096`);
+    await page.locator('#follow-confirm').click();
+    await nextConfirm();
+    await nextConfirm();
+    assert.equal(await page.locator('#progress').textContent(),`${index+2} / 4096`);
+    assert.equal((await current()).cfen,cycle[(index+2)%4].cfen);
+    const saved=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('cube-session-v1')));
+    assert.equal(saved.history.length,2048);
+    assert.equal(saved.history[0].move,null,'trimmed history has a valid new origin');
+    assert.equal(saved.sequence.index,index+2);
+    await screenshot(`history-boundary-${index}`);
+    await page.locator('#follow-exit').click();
+    await page.locator('#session-file').setInputFiles({name:'saved-boundary.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});
+    await idle();
+    assert.equal((await current()).cfen,cycle[(index+2)%4].cfen,'bounded history restores correctly');
+    await page.locator('#undo').click();
+    assert.equal((await current()).cfen,cycle[(index+1)%4].cfen);
+    await page.locator('#redo').click();
+    assert.equal((await current()).cfen,cycle[(index+2)%4].cfen);
+    await page.locator('#follow-start').click();
+    if (index===4094) assert.equal((await current()).solved,true,'the full-length solution can finish');
+    results.push({width,case:'full-history follow controls and session round-trip',index,history:2048,position:index+2});
+  }
   // The same guide handles verified small and larger cubes, including slices,
   // wide turns and changes of grip, using their existing renderers.
   for(const [size,moves] of [[2,['R','F2']], [4,['Rw',"2U'",'x']], [5,['M',"E'",'S2','3Rw','y']]]) {

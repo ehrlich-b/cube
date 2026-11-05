@@ -13,6 +13,7 @@ const { createShowcaseCompare } = await import(new URL("./showcase-compare.js", 
 const { validateReceipt, portableReceipt, createReceiptView } = await import(new URL("./solve-receipt.js", import.meta.url));
 const { solverAssets } = await import(new URL("./solver-assets.js", import.meta.url));
 const { describeTurn, inverseTurn, colorNames } = await import(new URL("./follow-guide.js", import.meta.url));
+const { correctionTurns, recoverVerifiedPath } = await import(new URL("./follow-recovery.js", import.meta.url));
 
 const $ = id => document.getElementById(id);
 const view = new ExplorerView($("cube"), $("net"), $("camera"), $("stage"));
@@ -38,6 +39,7 @@ returnDemo.addEventListener("click", event => {
   } catch (error) { notice(error.message, true); }
 });
 let following = false, followPending = null, recovering = false;
+let followCorrections = [];
 let dimension = 3, hyperView;
 let size = 3, saved3x3Method = "kociemba";
 let computeWorker;
@@ -104,7 +106,7 @@ function updateControls(persist = true) {
   $("follow-back").disabled = followLocked || !!followPending || recovering || !sequence?.index;
   $("follow-next").disabled = followLocked || !!followPending || recovering || sequence?.index === sequence?.moves.length;
   $("follow-confirm").disabled = followLocked || !followPending || recovering;
-  for (const id of ["follow-correct", "follow-reenter", "follow-resume", "follow-mismatch", "follow-exit"]) $(id).disabled = followLocked;
+  for (const id of ["follow-correct", "follow-add-correction", "follow-clear-corrections", "follow-correction", "follow-reenter", "follow-resume", "follow-mismatch", "follow-exit"]) $(id).disabled = followLocked;
   $("keep-searching-option").hidden = size !== 3 || dimension !== 3 || $("solve-method").value !== "kociemba";
   $("keep-searching").disabled = locked || !!job;
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
@@ -247,6 +249,13 @@ function updateFocus() {
 }
 
 function record(next, move = null, label = null) {
+  // Follow positions live in the verified sequence. Keep recent undo history
+  // bounded without stopping a longer solution or repeated back/forward steps.
+  if (following && historyIndex + 1 >= HISTORY_LIMIT) {
+    history.shift(); historyMoves.shift(); historyLabels.shift(); historyPositions.shift();
+    historyMoves[0] = null;
+    historyIndex--;
+  }
   if (historyIndex + 1 >= (dimension===4?HYPER_HISTORY_LIMIT:HISTORY_LIMIT)) throw new Error("History is full. Save this session before starting another.");
   invalidateInput();
   historyMoves = historyMoves.slice(0, historyIndex + 1);
@@ -591,9 +600,15 @@ async function followNext() {
 
 function followBack() {
   if (!following || followPending || recovering || busy || job || !sequence.index) return;
-  followPending = {move:inverseTurn(sequence.moves[sequence.index-1]), ordinal:sequence.index, backward:true};
-  jump(sequence.index-1);
+  const index = sequence.index;
+  const pending = {move:inverseTurn(sequence.moves[index-1]), ordinal:index, backward:true};
+  if (jump(index-1)) followPending = pending;
   refreshFollow(); updateControls();
+}
+
+function describeCorrection() {
+  $("follow-correction-description").textContent = describeTurn($("follow-correction").value, size).words;
+  $("follow-corrections").textContent = followCorrections.length ? `${followCorrections.length} extra turns recorded. Choose the next turn.` : "";
 }
 
 function recoverFollow() {
@@ -601,12 +616,15 @@ function recoverFollow() {
   recovering = true;
   $("follow-recovery").hidden = false;
   $("follow-error").textContent = "";
+  followCorrections = [];
+  $("follow-corrections").textContent = "";
   $("follow-correction").replaceChildren();
-  for (const face of "URFDLB") for (const suffix of ["", "'", "2"]) {
+  for (const move of correctionTurns(size)) {
     const option = document.createElement("option");
-    option.value = face+suffix; option.textContent = describeTurn(face+suffix,size).words;
+    option.value = move; option.textContent = describeTurn(move,size).words;
     $("follow-correction").append(option);
   }
+  describeCorrection();
   $("follow-faces").replaceChildren();
   for (const [face,name] of Object.entries({U:"Top",R:"Right",F:"Front",D:"Bottom",L:"Left",B:"Back"})) {
     const label = document.createElement("label"); label.textContent = name;
@@ -628,33 +646,22 @@ async function replanFollow(reenter) {
       if (faces.some(face => face.length !== size*size || !/^[WYROBG]+$/.test(face))) throw new Error(`Enter ${size*size} colors for every face.`);
       next = engine({op:"state", cfen:state.cfen.split("|")[0]+"|"+faces.join("/")}).state;
     } else {
-      correction = $("follow-correction").value;
-      next = engine({op:"twist", cfen:state.cfen, moves:correction}).state;
+      correction = [...followCorrections, $("follow-correction").value];
+      next = engine({op:"twist", cfen:state.cfen, moves:correction.join(" ")}).state;
     }
     busy = true; updateControls();
-    // A verified suffix remains a solution after undoing the reported extra turn.
-    // Re-entry can also rejoin any known step, or a step one face turn away.
-    // This works at every size without relying on general solver availability.
+    // Undo any recorded drift, then follow the already verified suffix.
     let result = next.solved ? {moves:[], state:next} : null;
     if (!result && sequence.frames.at(-1).solved) {
-      if (correction) result = {moves:[inverseTurn(correction), ...sequence.moves.slice(sequence.index)], state:sequence.frames.at(-1)};
+      if (correction) result = {moves:[...correction.toReversed().map(inverseTurn), ...sequence.moves.slice(sequence.index)], state:sequence.frames.at(-1)};
       else {
-        const positions = new Map(sequence.frames.map((frame, index) => [frame.cfen, index]));
-        const join = (frame, prefix = []) => {
-          const index = positions.get(frame.cfen);
-          return index === undefined ? null : {moves:[...prefix, ...sequence.moves.slice(index)], state:sequence.frames.at(-1)};
-        };
-        result = join(next);
-        for (const face of "URFDLB") for (const suffix of ["", "'", "2"]) {
-          if (result) break;
-          const move = face + suffix;
-          result = join(engine({op:"twist", cfen:next.cfen, moves:move}).state, [move]);
-        }
+        const moves = await recoverVerifiedPath(engine, next, sequence);
+        if (moves) result = {moves, state:sequence.frames.at(-1)};
       }
     }
     // Keep the existing checkpoint recoverable until the whole replacement is verified.
     if (!result) {
-      if (!capabilities(size).solve) throw new Error("These colors are more than one face turn from your path. Match the preview or report the extra turn to continue.");
+      if (!capabilities(size).solve) throw new Error("Record the extra turns in order, including layers and grip changes, then replan. Or return to the preview.");
       result = await computeSequence({op:"solve", cfen:next.cfen, method:$("solve-method").value, prepareFrames:false}, "Replanning from your real cube…");
     }
     if (result.moves.length > MOVE_LIMIT) throw new Error("The corrected path is too long. Match the preview and try again.");
@@ -675,17 +682,29 @@ $("follow-confirm").addEventListener("click", () => {
   followPending = null; finishSequence(); refreshFollow(); updateControls();
 });
 $("follow-mismatch").addEventListener("click", recoverFollow);
+$("follow-correction").addEventListener("change", describeCorrection);
+$("follow-add-correction").addEventListener("click", () => {
+  if (!recovering || busy || job) return;
+  if (followCorrections.length >= MOVE_LIMIT - 1) { $("follow-error").textContent = "Too many extra turns. Return to the preview."; return; }
+  followCorrections.push($("follow-correction").value);
+  describeCorrection();
+});
+$("follow-clear-corrections").addEventListener("click", () => {
+  if (!recovering || busy || job) return;
+  followCorrections = [];
+  describeCorrection();
+});
 $("follow-resume").addEventListener("click", () => { recovering = false; $("follow-recovery").hidden = true; updateControls(); });
 $("follow-correct").addEventListener("click", () => safe(() => replanFollow(false)));
 $("follow-reenter").addEventListener("click", () => safe(() => replanFollow(true)));
 $("follow-exit").addEventListener("click", () => { exitFollow(); updateControls(); });
 
 function jump(index, selectedStage = null) {
-  if (inspector.active() || !sequence || busy || job) return;
+  if (inspector.active() || !sequence || busy || job) return false;
   running = false;
   index = Math.max(0, Math.min(sequence.moves.length, index));
   // 4D sessions retain the actual forward or inverse twists for every scrub.
-  if (historyIndex + 1 >= (dimension===4?HYPER_HISTORY_LIMIT:HISTORY_LIMIT)) { notice("History is full. Save this session before starting another.", true); return; }
+  if (!following && historyIndex + 1 >= (dimension===4?HYPER_HISTORY_LIMIT:HISTORY_LIMIT)) { notice("History is full. Save this session before starting another.", true); return false; }
   if(dimension===4){
     const from=sequence.index,step=index>=from?1:-1;
     if(historyIndex+Math.abs(index-from)>=HYPER_HISTORY_LIMIT){notice("History is full. Save this session before starting another.",true);return;}
@@ -700,6 +719,7 @@ function jump(index, selectedStage = null) {
   showState(sequence.frames[index]);
   refreshPlayback();
   finishSequence();
+  return true;
 }
 
 function finishSequence() {
