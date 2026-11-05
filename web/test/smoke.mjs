@@ -1355,7 +1355,7 @@ try {
   assert.equal(await page.locator("#scrubber").inputValue(), "2");
   assert.equal(await page.locator("#play").textContent(), "Play", "restored playback starts paused");
   await page.locator("#share").click();
-  assert.equal(await page.evaluate(() => globalThis.copiedText), savedPlaybackURL);
+  assert.equal(await page.evaluate(() => globalThis.copiedText), new URL("./", savedPlaybackURL).href + new URL(savedPlaybackURL).hash);
   await page.locator("#reset").click();
   await page.goto(savedPlaybackURL);
   await idle(page);
@@ -1385,7 +1385,7 @@ try {
   const sharedExperiment = JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("session"));
   assert.equal(sharedExperiment.scramble, "R U");
   assert.deepEqual(sharedExperiment.sequence.moves, ["U\'", "R\'"]);
-  assert.equal(await page.evaluate(() => globalThis.copiedText), page.url());
+  assert.equal(await page.evaluate(() => globalThis.copiedText), new URL("./", page.url()).href + new URL(page.url()).hash);
   console.log("PASS browser: relative-path hosting and shareable scramble/algorithm hash");
 
   await page.goto(`http://127.0.0.1:${port}/web/explorer.html`);
