@@ -21,7 +21,11 @@ type Solver interface {
 
 // BeginnerSolver implements the complete 3x3 beginner lesson. Returned moves
 // must satisfy the existing full-solver contract, not just a partial layer goal.
-type BeginnerSolver struct{}
+type BeginnerSolver struct {
+	// PreserveCheckpoints keeps lesson endpoints reachable during playback.
+	// The default retains the compact merged solution used by the CLI.
+	PreserveCheckpoints bool
+}
 
 func (s *BeginnerSolver) Name() string {
 	return "Beginner"
@@ -33,12 +37,15 @@ func (s *BeginnerSolver) Solve(c *Cube) (*SolverResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	var moves []Move
+	moves := lesson.Moves()
 	var stages []SolveStage
-	for _, step := range lesson.Steps {
-		part := OptimizeMoves(step.Moves())
-		moves = append(moves, part...)
-		stages = append(stages, SolveStage{Name: step.Title, Cases: []string{step.Check}, Moves: part, After: step.After.clone()})
+	if s.PreserveCheckpoints {
+		moves = nil
+		for _, step := range lesson.Steps {
+			part := OptimizeMoves(step.Moves())
+			moves = append(moves, part...)
+			stages = append(stages, SolveStage{Name: step.Title, Cases: []string{step.Check}, Moves: part, After: step.After.clone()})
+		}
 	}
 	return &SolverResult{
 		Solution: moves,

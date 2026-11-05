@@ -761,7 +761,7 @@ async function hint(parity = false) {
   const step = result.steps[0];
   if (!step) { $("lesson-content").textContent = "All six faces are solved. You’ve reached the final checkpoint."; notice("Lesson complete."); return; }
   showLesson(step);
-  await prepareSequence(step.moves, "CHECKPOINT", step.title, step.after.cfen, [{ name: step.title, cases: [step.check], moves: step.moves, turns: step.moves.length, after: step.after }]);
+  await prepareSequence(step.moves, "CHECKPOINT", step.title, step.after.cfen, [{ name: step.title, cases: [step.check], moves: step.moves, turns: step.moves.filter(move => !/^[xyz]/.test(move)).length, after: step.after }]);
   sequence.lesson = { title: step.title, check: step.check, actions: step.actions };
   updateControls();
   notice("Follow the moves, check your cube, then get the next hint. Your own turns are always recoverable.");
@@ -946,7 +946,7 @@ function sessionData() {
   if(dimension>=4)return {version:2,dimension,size,...(showcase ? {showcase} : {}),base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble,sequence:saved,positions:sequence?[...historyPositions]:history.map(()=>-1)};
   const receipt = inspector.snapshot().receipt;
   return { version: 1, size, ...(showcase ? {showcase} : {}), history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
-    explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw], mode: currentMode, view: $("net").hidden ? "3d" : "net" },
+    explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw], method: $("solve-method").value, mode: currentMode, view: $("net").hidden ? "3d" : "net" },
     cursor: historyIndex, draft: $("algorithm").value, scramble, base: baseCFEN,
     ...(receipt ? {receipt:portableReceipt(receipt)} : {}),
     sequence: sequence ? { base: sequence.frames[0].cfen, moves: sequence.moves, index: sequence.index, kind: sequence.kind,
@@ -1005,6 +1005,7 @@ async function restoreSession(source, useLatest = false) {
     showcase = data.showcase;
     freshState(prepared.history[data.cursor], data.scramble, data.base);
     if(data.dimension>=4)hyperView.restore(data.view);
+    if (data.explorer?.method) $("solve-method").value = data.explorer.method;
     $("algorithm").value = data.draft;
     if (lesson) { showLesson(lesson); setMode("lesson"); }
     if (saved) {
@@ -1103,6 +1104,7 @@ document.querySelector(".tabs").addEventListener("keydown", event => {
 $("scramble").addEventListener("click", () => safe(mix));
 $("solve-method").addEventListener("change", updateControls);
 $("solve").addEventListener("click", () => safe(solve));
+$("solve-method").addEventListener("change", () => { if (engine && state && !restoring) persistHash(); });
 $("run-algorithm").addEventListener("click", () => safe(algorithm));
 $("algorithm").addEventListener("input", () => { if (engine && state && !restoring) persistHash(); });
 $("start-lesson").addEventListener("click", () => safe(() => hint(sequence?.lesson?.focus === "wings")));

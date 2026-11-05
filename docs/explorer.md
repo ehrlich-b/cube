@@ -16,7 +16,7 @@ search, cancellation and saved links remain available in the existing controls.
 Only the 3×3 surface uses Three.js 0.180.0 and WebGL2.
 
 Share saves the current cube, editor draft, prepared sequence and playhead,
-plus the seed, log, camera, 2D/3D view and lesson in the portable version 1 session. Original
+plus the seed, log, camera, solve method, 2D/3D view and lesson in the portable version 1 session. Original
 explorer links and session files remain readable.
 The limit is 8 KiB of encoded URL bytes. A longer experiment downloads a lossless
 JSON session instead; Save session and Open session are always available.

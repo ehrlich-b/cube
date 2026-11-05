@@ -42,8 +42,9 @@ export function parseSession(source, engine) {
   validateShowcase(data.showcase, engine);
   if (data.explorer !== undefined) {
     const e = data.explorer;
-    if ((e.view !== undefined && !["3d", "net"].includes(e.view)) ||
-        (e.mode !== undefined && !["practice", "lesson", "search"].includes(e.mode)) || !keys(e, ["seed", "labels", "camera", "view", "mode"]) || !text(e.seed, 100) || !Array.isArray(e.labels) ||
+    if ((e.method !== undefined && (!["kociemba", "beginner", "cfop", "reduction"].includes(e.method) ||
+        (data.size === 3 ? e.method === "reduction" : e.method !== "reduction"))) || (e.view !== undefined && !["3d", "net"].includes(e.view)) ||
+        (e.mode !== undefined && !["practice", "lesson", "search"].includes(e.mode)) || !keys(e, ["seed", "labels", "camera", "view", "mode", "method"]) || !text(e.seed, 100) || !Array.isArray(e.labels) ||
         e.labels.length !== data.history.length || e.labels.some(label => !text(label, 256)) ||
         !Array.isArray(e.camera) || e.camera.length !== 2 || e.camera.some(value => !Number.isFinite(value) || Math.abs(value) > 36000)) fail();
   }

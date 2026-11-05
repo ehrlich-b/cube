@@ -210,14 +210,15 @@ try {
       await open({ version: 1, hash });
       await expectFrame(fixture.frames[6]);
       const before = await saved();
-      assert.deepEqual(before.explorer, { seed: explorer.seed, labels, camera: explorer.camera });
+      assert.deepEqual(before.explorer, { seed: explorer.seed, labels, camera: explorer.camera, method: "kociemba", mode: "practice", view: "3d" });
       assert.equal(before.draft, "unfinished old draft");
       assert.equal(before.history.length, 9);
       await page.reload(); await idle(); assert.deepEqual(await saved(), before);
       await page.locator("#redo").click(); await expectFrame(fixture.frames[7]);
       await page.locator("#undo").click(); assert.deepEqual(await saved(), before);
       for (const edit of [d => d.explorer.camera = [null, 0], d => d.explorer.camera = [36001, 0],
-        d => d.explorer.labels.pop(), d => d.explorer.seed = "x".repeat(101), d => d.explorer.extra = true]) {
+        d => d.explorer.labels.pop(), d => d.explorer.seed = "x".repeat(101), d => d.explorer.extra = true,
+        d => d.explorer.view = "invalid", d => d.explorer.mode = "invalid", d => d.explorer.method = "reduction"]) {
         const invalid = structuredClone(before); edit(invalid); await open(invalid);
         assert.deepEqual(await saved(), before);
         await expectFrame(fixture.frames[6]);

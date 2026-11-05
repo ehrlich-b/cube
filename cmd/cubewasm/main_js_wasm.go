@@ -251,6 +251,8 @@ func dispatch(req request) (any, error) {
 		var solver cube.Solver
 		if method == "reduction" && c.Size != 3 {
 			solver = &cube.ReductionSolver{}
+		} else if method == "beginner" {
+			solver = &cube.BeginnerSolver{PreserveCheckpoints: true}
 		} else {
 			solver, err = cube.GetSolver(method)
 			if err != nil {

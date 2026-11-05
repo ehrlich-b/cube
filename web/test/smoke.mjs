@@ -690,7 +690,18 @@ async function solveLearnRegressions(page, baseURL) {
     await page.locator("#tab-lesson").click();
     await page.locator("#start-lesson").click(); await idle(page);
     assert.ok(await page.locator("#checkpoints button").count());
-    results.push({ method, checkpoints: saved.sequence.stages.length, exactBoundaries: true, learn: true });
+    await page.locator("#step").click(); await idle(page);
+    const sharedHint = page.url();
+    assert.ok(new URLSearchParams(new URL(sharedHint).hash.slice(1)).has("session"));
+    const reopened = await page.context().newPage();
+    await reopened.goto(sharedHint); await idle(reopened);
+    assert.equal(await reopened.locator("#solve-method").inputValue(), method);
+    assert.equal(await reopened.locator("#scrubber").inputValue(), "1");
+    await reopened.locator("#lesson-content button").click(); await idle(reopened);
+    if (method === "cfop") assert.match(await reopened.locator("#sequence-title").textContent(), /^(Cross|F2L|OLL|PLL)/);
+    assert.equal(await reopened.locator("#solve-method").inputValue(), method);
+    await reopened.close();
+    results.push({ method, checkpoints: saved.sequence.stages.length, exactBoundaries: true, learn: true, sharedMethodContinuation: true });
   }
   for (const size of [2, 4, 5, 6, 7]) {
     await page.locator("#size").selectOption(String(size)); await idle(page);
