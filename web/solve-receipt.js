@@ -32,14 +32,14 @@ export function countMoves(moves, size) {
 
 // Only the synchronous engine invocation is compute. Engine/data preparation and
 // replay each have their own boundary; playback happens later on the main thread.
-export async function executeSolve({call, request, revision, onFrames, clock = () => performance.now()}) {
+export async function executeSolve({call, request, revision, onFrames, onIncumbent, clock = () => performance.now()}) {
   const initial = call({op:'state', cfen:request.cfen, size:request.size}).state;
   await call.prepare(request);
   const started = clock();
   // Loading and prepare may fetch assets. Without separate download boundaries,
   // their elapsed time cannot establish an engine-only setup duration.
   const setupMs = null;
-  const result = call(request);
+  const result = call(request, onIncumbent);
   const computeMs = clock() - started;
   let replay = call({op:'state', cfen:initial.cfen}).state;
   for (let index = 0; index < result.moves.length; index += 32) {
