@@ -65,6 +65,94 @@ try {
     assert.equal(await page.locator('#follow-next').isDisabled(),true,'confirmation required');
     await page.locator('#follow-confirm').click();
   }
+  const recovered = () => page.waitForFunction(() => document.getElementById('follow-recovery').hidden && !document.getElementById('follow-exit').disabled);
+  async function finishFollow() {
+    let count=0;
+    while (!(await page.locator('#follow-next').isDisabled())) { assert.ok(count++<200); await nextConfirm(); }
+    assert.equal((await current()).solved,true);
+    return count;
+  }
+  async function openFaces() {
+    const summary=page.locator('#follow-recovery summary');
+    if (!(await summary.evaluate(node=>node.parentElement.open))) await summary.click();
+  }
+  async function enterFaces(frame) {
+    for(const f of faces)await page.locator(`#follow-faces input[data-face="${f}"]`).fill(frame.faces[f].join(''));
+  }
+  // Large cubes have playback but no general solver. Recovery must use the
+  // supplied verified path, including while a preview awaits confirmation.
+  await page.emulateMedia({reducedMotion:'reduce'});
+  let workers=0;
+  page.on('worker',()=>workers++);
+  for (const size of [8,20]) {
+    const moves=['R','U','F2'];
+    await load(moves,'SOLUTION',size);
+    const beforeWorkers=workers;
+    await page.locator('#follow-next').click();
+    await page.waitForFunction(()=>!document.getElementById('follow-confirm').disabled);
+    const pending=await current();
+    await page.locator('#follow-mismatch').click();
+    await page.locator('#follow-correction').selectOption('L');
+    const corrected=await api({op:'twist',cfen:pending.cfen,moves:'L'});
+    await page.locator('#follow-correct').click();
+    await recovered();
+    assert.equal((await current()).cfen,corrected.state.cfen);
+    assert.equal(await page.locator('#follow-words').textContent(),'Turn the left face counterclockwise.');
+    await screenshot(`large-${size}-correction`);
+    assert.equal(await finishFollow(),3,'undo extra turn then follow the two remaining turns');
+
+    // A mismatch can also happen after the final confirmation.
+    await page.locator('#follow-mismatch').click();
+    await page.locator('#follow-correction').selectOption('R2');
+    await page.locator('#follow-correct').click();
+    await recovered();
+    assert.equal(await finishFollow(),1);
+
+    await load(moves,'SOLUTION',size);
+    await nextConfirm();
+    const known=await current();
+    await page.locator('#follow-mismatch').click();
+    const entered=await api({op:'twist',cfen:known.cfen,moves:'B2'});
+    await openFaces();
+    await enterFaces(entered.state);
+    await page.locator('#follow-reenter').click();
+    await recovered();
+    assert.equal((await current()).cfen,entered.state.cfen);
+    assert.equal(await finishFollow(),3,'re-entered extra turn rejoins the verified suffix');
+
+    await load(moves,'SOLUTION',size);
+    const skipped=await api({op:'twist',cfen:(await current()).cfen,moves:'R U'});
+    await page.locator('#follow-mismatch').click();
+    await openFaces();
+    await enterFaces(skipped.state);
+    await page.locator('#follow-reenter').click();
+    await recovered();
+    assert.equal(await finishFollow(),1,'re-entry can rejoin a later verified step');
+
+    // An unrecognized entry must keep the original preview and offer a way
+    // back, rather than invoking an unavailable solver or losing the path.
+    await load(moves,'SOLUTION',size);
+    await page.locator('#follow-next').click();
+    await page.waitForFunction(()=>!document.getElementById('follow-confirm').disabled);
+    const retained=await current();
+    await page.locator('#follow-mismatch').click();
+    await openFaces();
+    const unknown=await api({op:'twist',cfen:retained.cfen,moves:'L B'});
+    await enterFaces(unknown.state);
+    await page.locator('#follow-reenter').click();
+    await page.waitForFunction(()=>document.getElementById('follow-error').textContent.length>0);
+    assert.match(await page.locator('#follow-error').textContent(),/Match the preview or report the extra turn/);
+    assert.equal((await current()).cfen,retained.cfen);
+    assert.equal(await page.locator('#follow-next').isDisabled(),true);
+    assert.equal(await page.locator('#follow-confirm').isDisabled(),true);
+    await screenshot(`large-${size}-unrecognized-entry`);
+    await page.locator('#follow-resume').click();
+    await page.locator('#follow-confirm').click();
+    await finishFollow();
+    assert.equal(workers,beforeWorkers,'large recovery never invokes a solver worker');
+    results.push({width,case:'large-cube correction, re-entry, skipped step and retained unknown entry',size,solved:true,reducedMotion:true,solverWorkers:0});
+  }
+  if (process.env.FOLLOW_RECOVERY_ONLY) { await context.close(); continue; }
   await page.emulateMedia({reducedMotion:'reduce'});
   const stages=Array.from({length:9},(_,i)=>({name:`Checkpoint ${i+1}: align the long edge row while keeping the front color in view`,turns:2,cases:['Match the two adjacent corners before continuing'],moves:allTurns.slice(i*2,i*2+2)}));
   await load(allTurns,'SOLUTION',3,stages);
@@ -129,11 +217,25 @@ try {
   assert.equal((await current()).solved,true);
   results.push({width,case:'forced extra-turn mismatch replans',solved:true,moves:count});
   await screenshot('mismatch-solved');
+  // Re-entry away from the known path still uses the available small-cube
+  // solver, instead of limiting existing recovery to one reported turn.
+  await load(['R','U','F2']);
+  const offPath=await api({op:'twist',cfen:(await current()).cfen,moves:'L B2'});
+  const beforeSolve=workers;
+  await page.locator('#follow-mismatch').click();
+  await openFaces();
+  await enterFaces(offPath.state);
+  await page.locator('#follow-reenter').click();
+  await recovered();
+  assert.equal((await current()).cfen,offPath.state.cfen);
+  assert.ok(workers>beforeSolve,'arbitrary small-cube re-entry retains solver recovery');
+  await finishFollow();
+  results.push({width,case:'arbitrary small-cube re-entry replans',solved:true});
   // Re-entry validates all inputs and retains the pending step after bad input.
   await load(['R']);
   await screenshot('one-move');
   await page.locator('#follow-mismatch').click();
-  await page.locator('#follow-recovery summary').click();
+  await openFaces();
   await page.locator('[aria-label="Top sticker colors"]').fill('X');
   await page.locator('#follow-reenter').click();
   assert.match(await page.locator('#follow-error').textContent(),/Enter 9 colors/);

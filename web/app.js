@@ -622,15 +622,42 @@ async function replanFollow(reenter) {
   if (!following || !recovering || busy || job) return;
   $("follow-error").textContent = "";
   try {
-    let next;
+    let next, correction;
     if (reenter) {
       const faces = [...$("follow-faces").querySelectorAll("input")].map(input => input.value.trim().toUpperCase());
       if (faces.some(face => face.length !== size*size || !/^[WYROBG]+$/.test(face))) throw new Error(`Enter ${size*size} colors for every face.`);
       next = engine({op:"state", cfen:state.cfen.split("|")[0]+"|"+faces.join("/")}).state;
-    } else next = engine({op:"twist", cfen:state.cfen, moves:$("follow-correction").value}).state;
+    } else {
+      correction = $("follow-correction").value;
+      next = engine({op:"twist", cfen:state.cfen, moves:correction}).state;
+    }
     busy = true; updateControls();
-    // Keep the existing checkpoint recoverable until the solver accepts the correction.
-    const result = await computeSequence({op:"solve", cfen:next.cfen, method:$("solve-method").value, prepareFrames:false}, "Replanning from your real cube…");
+    // A verified suffix remains a solution after undoing the reported extra turn.
+    // Re-entry can also rejoin any known step, or a step one face turn away.
+    // This works at every size without relying on general solver availability.
+    let result = next.solved ? {moves:[], state:next} : null;
+    if (!result && sequence.frames.at(-1).solved) {
+      if (correction) result = {moves:[inverseTurn(correction), ...sequence.moves.slice(sequence.index)], state:sequence.frames.at(-1)};
+      else {
+        const positions = new Map(sequence.frames.map((frame, index) => [frame.cfen, index]));
+        const join = (frame, prefix = []) => {
+          const index = positions.get(frame.cfen);
+          return index === undefined ? null : {moves:[...prefix, ...sequence.moves.slice(index)], state:sequence.frames.at(-1)};
+        };
+        result = join(next);
+        for (const face of "URFDLB") for (const suffix of ["", "'", "2"]) {
+          if (result) break;
+          const move = face + suffix;
+          result = join(engine({op:"twist", cfen:next.cfen, moves:move}).state, [move]);
+        }
+      }
+    }
+    // Keep the existing checkpoint recoverable until the whole replacement is verified.
+    if (!result) {
+      if (!capabilities(size).solve) throw new Error("These colors are more than one face turn from your path. Match the preview or report the extra turn to continue.");
+      result = await computeSequence({op:"solve", cfen:next.cfen, method:$("solve-method").value, prepareFrames:false}, "Replanning from your real cube…");
+    }
+    if (result.moves.length > MOVE_LIMIT) throw new Error("The corrected path is too long. Match the preview and try again.");
     const frames = await sequenceFrames(result.moves, result.stages || [], result.state.cfen, null, next);
     freshState(next, "", next.cfen);
     await prepareSequence(result.moves, "SOLUTION", "Your corrected path to solved", result.state.cfen, result.stages || [], frames);
