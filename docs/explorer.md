@@ -48,6 +48,19 @@ is `web/test/explorer.mjs`; the independent geometry fixture is the retained
 and real Wasm. `web/release.mjs` binds release metadata and checksums to the
 current committed source after the HTTP run records its runtime requests.
 
+The four browser gates (`test-explorer-gpu`, `test-explorer-input`,
+`test-web-smoke`, `test-web-smoke-css`) use `web-browser-build` instead of the
+full website setup. They rebuild the current renderer and Go/Wasm engine but
+never install packages or export solver tables. Provision `web/node_modules`
+from the locked dependencies and supply the existing browser coordinate export
+as `WEB_COORDINATES=/path/to/coordinates-web-v1.bin.gz` (or put it in `web/`).
+`web/browser-inputs.json` pins the package lock, native coordinate table and
+its browser export; preparation checks those hashes and installed package
+versions before building. Missing or mismatched inputs fail with a setup error.
+When deliberately changing those inputs, update the manifest from the checked
+native asset and its matching export. `CHROMIUM_PATH` selects an existing
+Chromium executable; these gates do not download a browser.
+
 This is a playable static preview. Desktop Chromium and a 390×844 touch viewport
 are automated checks; physical-device timing is not measured and gates nothing.
 

@@ -52,6 +52,22 @@ web: web/node_modules/.cube-dependencies
 	node web/build-solver-assets.mjs
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
 
+# Browser verification uses provisioned inputs and never installs dependencies
+# or exports solver tables. Rebuild the engine and renderer from current source.
+# WEB_COORDINATES can point at a previously exported, hash-checked coordinate asset.
+.PHONY: web-browser-build web-browser-pages
+web-browser-build:
+	node web/prepare-browser-inputs.mjs
+	node web/build-renderer.mjs
+	mkdir -p .scratch
+	GOOS=js GOARCH=wasm go build -p 2 -trimpath -ldflags="-s -w" -o web/cube.wasm ./cmd/cubewasm
+	node web/optimize-wasm.mjs
+	node web/build-solver-assets.mjs
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
+
+web-browser-pages: web-browser-build
+	node web/build-pages.mjs
+
 # Export only runtime assets; keep test packages out of GitHub Pages.
 web-pages: web
 	node web/build-pages.mjs
@@ -71,7 +87,7 @@ test-explorer-release: web-release
 test-web: web
 	node web/test/api.test.cjs
 
-test-web-smoke: web
+test-web-smoke: web-browser-build
 	node web/test/smoke.mjs
 	node web/test/cache-switch.mjs
 
@@ -219,7 +235,7 @@ test-p0: build web
 
 # Real browser input and the existing checked solver assets (export only).
 .PHONY: test-explorer-input
-test-explorer-input: web
+test-explorer-input: web-browser-build
 	node web/test/explorer-input.mjs $(EXPLORER_ARGS)
 
 # Independent full-sticker native/Wasm oracle, public adapter and replay receipts.
@@ -247,10 +263,10 @@ test-hypercube-browser: web-pages
 
 # The retained DOM fixture exercises CSS fallback; GPU input has its own oracle.
 .PHONY: test-web-smoke-css test-explorer-gpu
-test-web-smoke-css: web
+test-web-smoke-css: web-browser-build
 	CUBE_CHROMIUM_EXE="$(CHROMIUM_PATH)" CHROMIUM_PATH="$(CURDIR)/scripts/chromium-css.sh" node web/test/smoke.mjs
 
-test-explorer-gpu: web-pages
+test-explorer-gpu: web-browser-pages
 	node web/test/explorer-gpu.mjs
 
 # Engine-verified last-layer catalog and its bounded browser fragment.
