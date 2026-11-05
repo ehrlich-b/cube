@@ -17,7 +17,10 @@ async function run(data) {
       cachedAssets: data.assets, onAsset: (key, bytes) => sendAsset(key, bytes) });
     const started = performance.now();
     send({ type: "progress", phase: "loading" });
-    const call = await engine;
+    const loading = engine;
+    let call;
+    try { call = await loading; }
+    catch (error) { if (engine === loading) engine = undefined; throw error; }
     if (!data.request) return;
     const { request } = data;
     await call.prepare(request);

@@ -93,6 +93,22 @@ try {
     await context.close();
     console.log(`PASS ${width}: legacy session opens in explorer`);
   }
+  // One transient engine download failure must be recoverable without a reload.
+  {
+    const context = await browser.newContext(); const page = await context.newPage();
+    let failed = false;
+    await page.route('**/*.wasm', route => { if (!failed) { failed = true; return route.fulfill({status:503, body:'unavailable'}); } return route.continue(); });
+    await page.goto('http://127.0.0.1:18765/');
+    await page.waitForFunction(() => !document.querySelector('#scramble').disabled);
+    assert.ok(failed);
+    assert.notEqual(await page.locator('#status').textContent(), 'Solved');
+    await page.locator('#scramble').click();
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to solve', null, {timeout:120000});
+    await page.locator('#solve').click();
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
+    await context.close();
+    console.log('PASS transient Wasm failure recovers without reload');
+  }
   const context = await browser.newContext(); const page = await context.newPage();
   await page.route('**/worker*.js', route => route.abort());
   await page.goto('http://127.0.0.1:18765/');

@@ -25,7 +25,8 @@ const server = createServer(async (request, response) => {
   } catch { response.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/web/explorer.html`;
+const origin = `http://127.0.0.1:${server.address().port}`;
+const base = `${origin}/web/explorer.html`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH,
   args: ["--no-sandbox"], headless: true });
 const context = await browser.newContext({ reducedMotion: "reduce" });
@@ -33,7 +34,7 @@ const errors = [], requests = [], screenshots = [], samples = [];
 await context.route("**/*", route => {
   const url = route.request().url();
   requests.push(url);
-  if (!url.startsWith(base)) return route.abort();
+  if (!url.startsWith(origin + "/web/")) return route.abort();
   return route.continue();
 });
 const page = await context.newPage();
@@ -115,7 +116,7 @@ try {
     samples.push({ width, twist: timing });
   }
   assert.deepEqual(errors, []);
-  assert.ok(requests.every(url => url.startsWith(base)), "all requests local");
+  assert.ok(requests.every(url => url.startsWith(origin + "/web/")), "all requests local");
   assert.equal(requests.filter(url => /\.bin\.gz/.test(url)).length, 0, "large cubes never fetch solver tables");
   await writeFile(path.join(output, "receipt.json"), JSON.stringify({ head: receipt.head,
     browser: browser.version(),

@@ -357,7 +357,7 @@ try{
     await page.reload();await idle(page);assert.deepEqual((await snap(page)).state,before.state);assert.deepEqual((await snap(page)).hyperView,before.hyperView);assert.equal((await snap(page)).historyIndex,50);
     assert.equal(await page.locator('#solve').isVisible(),false);
     await page.locator('#share').click();const shared=await page.evaluate(()=>window.copied); // Clipboard override is reset by reload; URL remains the portable source.
-    assert.equal(shared,url);const second=await context.newPage();await second.goto(url);await idle(second);assert.deepEqual((await snap(second)).hyperView,before.hyperView);assert.equal((await snap(second)).state.hash,before.state.hash);await second.close();
+    assert.equal(shared,new URL("./",url).href+new URL(url).hash);const second=await context.newPage();await second.goto(url);await idle(second);assert.deepEqual((await snap(second)).hyperView,before.hyperView);assert.equal((await snap(second)).state.hash,before.state.hash);await second.close();
     assert.equal(await page.locator('#save-session').isVisible(),true);assert.equal(await page.locator('#open-session').isVisible(),true);
     const downloadPromise=page.waitForEvent('download');await page.locator('#save-session').click();const download=await downloadPromise;
     await download.saveAs(path.join(out,`session-${n}-${width}.json`));const stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);const fileBytes=Buffer.concat(chunks);assert.equal(JSON.parse(fileBytes).version,2);
