@@ -45,6 +45,7 @@ function checkPaths(files) {
     const paths = name.endsWith("html") ? [...text.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(match => match[1]) :
       [...text.matchAll(/^\s*import\s+(?:[^"'\n]+\s+from\s+)?["']([^"']+)["']/gm), ...text.matchAll(/\bnew URL\(\s*["']([^"']+)["']/g), ...text.matchAll(/url\(\s*["']?([^\s)'";]+)/g)].map(match => match[1]);
     for (const reference of paths) {
+      if (reference === "#library" || reference === "https://gitlab.com/ehrlich-b/cube") continue;
       assert.ok(reference.startsWith("./"), `${name}: relative asset/link ${reference}`);
       if (reference === "./") continue;
       const url = new URL(reference, site);
@@ -131,6 +132,9 @@ try {
   let files = await artifact(path.join(root, "dist/web"));
   checkPaths(files);
   const originalFiles = files;
+  const explorer = [...files.keys()].find(name => /^explorer\.[a-f0-9]{16}\.html$/.test(name));
+  assert.ok(explorer, "Exported explorer exists");
+  let explorerSite = new URL(explorer, site).href;
   const requests = [], failures = [], errors = [], responseTypes = new Map();
   let assetFault, workerFault, versionFault, blockSolverAssets = false;
   context = await chromium.launchPersistentContext(path.join(temporary, "profile"), { executablePath: await executable(), headless: true, viewport: { width: 390, height: 844 }, args: ["--disable-gpu"], serviceWorkers: "block" });
@@ -182,7 +186,7 @@ try {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
-  await page.goto(site);
+  await page.goto(explorerSite);
   await idle(page);
   await page.waitForFunction(() => Number.isFinite(globalThis.pagesInteractiveMs));
   const load = await page.evaluate(() => ({ interactiveMs: Math.round(globalThis.pagesInteractiveMs), isolated: crossOriginIsolated, sharedArrayBuffer: typeof SharedArrayBuffer, privateWasmMemory: globalThis.pagesPrivateMemory, width: innerWidth, height: innerHeight }));
@@ -244,7 +248,7 @@ try {
   const checkpoint = await page.locator("#cfen").inputValue();
   await page.locator("#share").click();
   const shared = await page.evaluate(() => globalThis.copiedText);
-  assert.equal(new URL(shared).pathname, "/cube/index.html");
+  assert.equal(new URL(shared).pathname, "/cube/", "Shared links survive release fingerprints");
   assert.ok(new URL(shared).hash.length > 1);
   await page.goto(shared);
   await idle(page);
@@ -261,7 +265,7 @@ try {
   await page.keyboard.press("Enter");
   await idle(page);
   assert.equal(await page.locator("#cfen").inputValue(), solved, "Keyboard completes the restored sequence");
-  console.log("PASS Pages: direct index.html deep link, copied hash restoration and keyboard playback");
+  console.log("PASS Pages: legacy root deep link, copied hash restoration and keyboard playback");
 
   // Exercise both module-worker entry points without COOP/COEP or SAB.
   await page.locator("#stage").focus();
@@ -346,7 +350,7 @@ try {
       terminate() { globalThis.pagesWorkerStops++; return super.terminate(); }
     };
   });
-  await cachePage.goto(site);
+  await cachePage.goto(explorerSite);
   await idle(cachePage);
   const assertCachedSolve = async cubeSize => {
     const cfen = await cachePage.locator("#cfen").inputValue();
@@ -419,7 +423,7 @@ try {
   const recoveryErrors = [];
   recoveryPage.on("pageerror", error => recoveryErrors.push(error.message));
   for (const fault of ["missing", "corrupt", "offline", "worker-offline"]) {
-    await recoveryPage.goto(site);
+    await recoveryPage.goto(explorerSite);
     await idle(recoveryPage);
     await recoveryPage.locator("#stage").focus();
     await recoveryPage.keyboard.press("r");
@@ -469,7 +473,8 @@ try {
     files.set(name, Buffer.from("stale cached asset must never be requested"));
   }
   const beforeRedeploy = requests.length;
-  await page.goto(site);
+  explorerSite = new URL([...files.keys()].find(name => /^explorer\.[a-f0-9]{16}\.html$/.test(name) && !oldFiles.has(name)), site).href;
+  await page.goto(explorerSite);
   await idle(page);
   await page.locator("#stage").focus();
   await page.keyboard.press("r");
@@ -484,7 +489,8 @@ try {
   const nextFiles = await artifact(jsRelease);
   for (const name of nextFiles.keys()) if (!stableFiles.includes(name)) assert.equal(files.has(name), false, `JS change invalidates ${name}`);
   files = nextFiles;
-  await page.goto(site);
+  explorerSite = new URL([...files.keys()].find(name => /^explorer\.[a-f0-9]{16}\.html$/.test(name)), site).href;
+  await page.goto(explorerSite);
   await idle(page);
   assert.deepEqual(errors, [], "Redeploy never pairs stale WASM/runtime with fresh JS");
   assert.deepEqual(failures, [], "Redeploy references only available runtime files");
@@ -564,7 +570,8 @@ try {
     const latest = await stalePage.locator("#cfen").inputValue();
     const latestHash = await stalePage.evaluate(() => location.hash);
     await Promise.all([stalePage.waitForEvent("load"), stalePage.locator("#reload").click()]);
-    await stalePage.waitForFunction(() => document.getElementById("scrubber").value === "2");
+    await stalePage.waitForURL(url => url.pathname === new URL(explorerSite).pathname);
+    await stalePage.waitForFunction(() => document.getElementById("scrubber")?.value === "2");
     await idle(stalePage, cubeSize);
     assert.equal(await stalePage.locator("#cfen").inputValue(), latest, "Reload restores the latest cube, including edits after the prompt");
     assert.equal(await stalePage.evaluate(() => location.hash), latestHash);

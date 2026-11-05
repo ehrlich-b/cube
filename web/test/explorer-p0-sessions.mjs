@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/web/`;
+const base = `http://127.0.0.1:${server.address().port}/web/explorer.html`;
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH, args: ["--disable-gpu"] });
 const context = await browser.newContext({ acceptDownloads: true, viewport: { width: Number(process.env.EXPLORER_WIDTH || 1440), height: 1000 } });
 // Delayed worker callbacks are saved even after terminate/handler removal so

@@ -923,8 +923,10 @@ $("session-file").addEventListener("change", () => safe(async () => {
 $("share").addEventListener("click", () => safe(async () => {
   if (!engine || busy || job) return;
   const source = encodeSession(sessionData());
-  const link = location.href.split("#")[0] + sessionHash(source);
-  if (byteLength(link) > LINK_BYTES) {
+  // Shared links use the stable homepage, which routes fragments to the current explorer.
+  const hash = sessionHash(source);
+  const link = new URL("./", location.href).href + hash;
+  if (byteLength(location.href.split("#")[0] + hash) > LINK_BYTES) {
     saveSession();
     notice("Too large for a link. Share the saved session file.");
     return;
@@ -936,7 +938,7 @@ function historyReplace(hash) { window.history.replaceState(null, "", hash || lo
 $("reload").addEventListener("click", () => safe(() => {
   if (busy || job || (restoring && state)) return;
   if (engine && state && persistHash() === false) return;
-  location.reload();
+  location.replace(new URL("./", location.href).href + location.hash);
 }));
 window.addEventListener("hashchange", () => { if (engine && !busy) safe(() => restoreHash(location.hash.slice(1))); });
 let layerDigits = "", layerTypedAt = 0;

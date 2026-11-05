@@ -71,7 +71,7 @@ async function unchanged(before) {
   assert.equal(await page.locator("#undo").isDisabled(), true, "cancellation records zero turns");
 }
 try {
-  await page.goto("http://cube.local/");
+  await page.goto("http://cube.local/explorer.html");
   await idle();
   // Observe geometry only to construct a balanced ambiguous trace. State
   // expectations come independently from the public Wasm bridge.

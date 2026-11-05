@@ -25,7 +25,7 @@ const server = createServer(async (request, response) => {
   } catch { response.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/web/`;
+const base = `http://127.0.0.1:${server.address().port}/web/explorer.html`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH,
   args: ["--no-sandbox"], headless: true });
 const context = await browser.newContext({ reducedMotion: "reduce" });

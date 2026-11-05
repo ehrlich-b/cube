@@ -34,7 +34,7 @@ def verify(stage):
         assert re.fullmatch(r"[A-Za-z0-9_.-]+", name) and name != "SHA256SUMS"
         manifest[name] = checksum
     assert set(manifest) == {p.name for p in stage.iterdir()} - {"SHA256SUMS"}
-    asset = re.compile(r"[A-Za-z0-9_.-]+\." + version + r"\.(?:js|css|svg|wasm|gz|png|webp|json|txt)(?:\.gz)?")
+    asset = re.compile(r"[A-Za-z0-9_.-]+\." + version + r"\.(?:html|js|css|svg|wasm|gz|png|webp|json|txt)(?:\.gz)?")
     for p in stage.iterdir():
         assert p.is_file() and not p.is_symlink(), "Nonregular file: " + p.name
         assert p.name in DOCUMENTS or asset.fullmatch(p.name), "Unexpected asset: " + p.name

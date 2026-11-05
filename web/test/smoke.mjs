@@ -1015,7 +1015,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
-  await page.goto(`http://127.0.0.1:${port}/web/`);
+  await page.goto(`http://127.0.0.1:${port}/web/explorer.html`);
   await idle(page);
   if (process.argv.some(arg => arg.startsWith("--profile="))) {
     await profilePhone(page);
@@ -1031,13 +1031,13 @@ try {
     assert.deepEqual(errors, []);
     console.log("PASS browser: 7x7 phone frame work budget");
   } else if (process.argv.includes("--interactions-only")) {
-    await playgroundRegressions(page, `http://127.0.0.1:${port}/web/`);
+    await playgroundRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else if (process.argv.includes("--reduction-only")) {
-    await reductionRegressions(page, `http://127.0.0.1:${port}/web/`);
+    await reductionRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else if (process.argv.includes("--reduced-six-only")) {
-    await reducedSixRegression(page, `http://127.0.0.1:${port}/web/`);
+    await reducedSixRegression(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else {
   const solved = await page.locator("#cfen").inputValue();
@@ -1046,8 +1046,8 @@ try {
   assert.equal(await page.locator("#solve-method").inputValue(), "kociemba");
   await page.screenshot({ path: path.join(screens, "cube-1280x800.png") });
 
-  await savedStateRegressions(page, `http://127.0.0.1:${port}/web/`, solved);
-  await playgroundRegressions(page, `http://127.0.0.1:${port}/web/`);
+  await savedStateRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`, solved);
+  await playgroundRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
 
   await page.locator("#help-toggle").click();
   assert.equal(await page.locator("#keyboard-help").evaluate(help => help.matches(":popover-open")), true);
@@ -1374,7 +1374,7 @@ try {
   await page.locator("#speed").selectOption("70");
   console.log("PASS browser: mid-playback reload/share restores cube stickers, sequence, playhead and continuation");
 
-  await page.goto(`http://127.0.0.1:${port}/web/#scramble=R+U&alg=U%27+R%27`);
+  await page.goto(`http://127.0.0.1:${port}/web/explorer.html#scramble=R+U&alg=U%27+R%27`);
   await idle(page);
   assert.equal(await page.locator("#algorithm").inputValue(), "U' R'");
   assert.equal(await page.locator("#cube").getAttribute("data-solved"), "false");
@@ -1388,7 +1388,7 @@ try {
   assert.equal(await page.evaluate(() => globalThis.copiedText), page.url());
   console.log("PASS browser: relative-path hosting and shareable scramble/algorithm hash");
 
-  await page.goto(`http://127.0.0.1:${port}/web/`);
+  await page.goto(`http://127.0.0.1:${port}/web/explorer.html`);
   await idle(page);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -1408,9 +1408,9 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS browser: 390px phone layout, native touch turn/cancellation and no browser errors");
   await page.setViewportSize({ width: 1280, height: 800 });
-  await reductionRegressions(page, `http://127.0.0.1:${port}/web/`);
+  await reductionRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
   await nxnRegressions(page);
-  await reducedSixRegression(page, `http://127.0.0.1:${port}/web/`);
+  await reducedSixRegression(page, `http://127.0.0.1:${port}/web/explorer.html`);
   assert.deepEqual(errors, []);
   console.log(`Screenshots: ${path.relative(root, screens)}/{cube,drag,search,cfop,lesson-restored}-{1280x800,390x844}.png, touch-390x844.png, 7x7-{mid-turn,solved}-{1280x800,390x844}.png`);
   }

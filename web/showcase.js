@@ -1,5 +1,14 @@
 import { practiceMix } from './puzzle-adapter.js';
 import { examples, timings } from './showcase-data.js';
+// Existing shared links belonged to the explorer; keep their complete fragment.
+function openSessionLink() {
+  if (!location.hash || location.hash === '#library') return;
+  const explorer = new URL(document.querySelector('.explore').href);
+  explorer.hash = location.hash;
+  location.replace(explorer.href);
+}
+openSessionLink();
+addEventListener('hashchange', openSessionLink);
 const $ = id => document.getElementById(id);
 $('examples').textContent = examples.map(example => `$ ${example}`).join('\n');
 for (const row of timings) {
@@ -38,7 +47,7 @@ async function mix() {
 }
 async function solve() {
   $('status').textContent = 'Solving…';
-  const result = await request({op:'solve', cfen:state.cfen, method:'kociemba'});
+  const result = await request({op:'solve', cfen:state.cfen, method:state.size === 3 ? 'kociemba' : 'reduction'});
   $('moves').textContent = result.moves.length; $('time').textContent = `${Math.round(result.computedMs)} ms`;
   render(result.state); $('status').textContent = 'Solved';
 }
