@@ -1,8 +1,18 @@
+import {execFileSync} from 'node:child_process';
+import {historyRestore} from './history-restore.mjs';
 import assert from "node:assert/strict";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
 
+if (!process.env.EXPLORER_WIDTH) {
+  for (const width of [390, 1440]) execFileSync(process.execPath, process.argv.slice(1), {
+    stdio: 'inherit', env: { ...process.env, EXPLORER_WIDTH: String(width),
+      EXPLORER_EVIDENCE: path.join(process.env.EXPLORER_EVIDENCE, String(width)) },
+  });
+  process.exit(0);
+}
+const width = Number(process.env.EXPLORER_WIDTH);
 // Evidence must stay outside the checkout. The caller supplies a durable path.
 const evidence = process.env.EXPLORER_EVIDENCE;
 assert.ok(evidence && path.isAbsolute(evidence), "Set EXPLORER_EVIDENCE to an absolute directory outside the checkout");
@@ -11,7 +21,7 @@ assert.ok(!path.resolve(evidence).startsWith(root + path.sep));
 await mkdir(evidence, { recursive: true });
 const browser = await chromium.launch({ headless: true,
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ["--no-sandbox"] });
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: true });
 const only = process.argv.find(arg => arg.startsWith("--only="))?.split("=")[1];
 assert.ok(!only || ["A1", "A2", "A3", "A4"].includes(only));
 const results = [], metrics = [], errors = [], events = [];
@@ -246,6 +256,11 @@ try {
     await page.locator("#turn-width").selectOption("single");
     return { tokens: ["10Rw", "10Uw", "10Fw"], commits: 3 };
   });
+  await check("A2 pending history restore preserves committed moves", async () => {
+    const result = await historyRestore(page);
+    await page.locator("#reset").click();
+    return result;
+  });
   await check("A2 reduced motion follows preference changes", async () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.waitForFunction(() => inputView.reducedMotion);
@@ -285,7 +300,7 @@ try {
       assert.ok(samples.length >= 10);
       assert.ok(samples.every(s => s.mutations <= 2 && s.points === 0 && s.nodes === 0), "two writes per frame; no geometry writes or DOM rebuilds");
       const times = samples.map(s => s.ms).sort((a,b) => a-b);
-      metrics.push({ size, width: 390, samples: samples.length, p95Ms: times[Math.floor(times.length * .95)], maxMs: times.at(-1), maxMutations: Math.max(...samples.map(s => s.mutations)), points: 0, nodes: 0 });
+      metrics.push({ size, width, samples: samples.length, p95Ms: times[Math.floor(times.length * .95)], maxMs: times.at(-1), maxMutations: Math.max(...samples.map(s => s.mutations)), points: 0, nodes: 0 });
       await page.locator("#cube").evaluate(node => node.removeAttribute("data-measure-frames"));
     }
     return { metrics, realDevice: "not_measured", timingBudgets: "diagnostic; deterministic original frame-work budget enforced" };
@@ -293,7 +308,7 @@ try {
   await check("A3 desktop and phone screenshots with long sequences and empty/single/limit states", async () => {
     await page.locator("#turn-layer").selectOption("10");
     for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.locator("#reset").click();
       await shot(`20x20-empty-${width}`);
       await page.emulateMedia({ reducedMotion: "reduce" });

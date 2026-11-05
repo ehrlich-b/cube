@@ -40,7 +40,7 @@ function notice(message, error = false) {
 }
 
 function updateControls(persist = true) {
-  const locked = !engine || busy || restoring;
+  const locked = !engine || busy || restoring || pendingTurns.length > 0;
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
   for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || dimension===4) && ["solve", "solve-method"].includes(id));
@@ -56,9 +56,9 @@ function updateControls(persist = true) {
   $("checkpoints").inert = locked || !!job;
   $("play").textContent = running ? "Pause" : "Play";
   $("cancel-task").hidden = !job;
-  $("reload").disabled = busy || !!job || (restoring && !!state);
+  $("reload").disabled = busy || pendingTurns.length > 0 || !!job || (restoring && !!state);
   if (engine && state) renderLog();
-  if (persist && engine && state && !busy && !job && !restoring) persistHash();
+  if (persist && engine && state && !busy && !pendingTurns.length && !job && !restoring) persistHash();
 }
 
 function invalidateInput() {
@@ -217,21 +217,47 @@ async function turn(token, duration = Number($("speed").value), settle = null, n
   showState(next);
 }
 
-let manualActive = false;
-const manualQueue = [];
+const MAX_PENDING_TURNS = 32;
+const pendingTurns = [];
+let inputInFlight = false, queueOverflow = false, drainTimer = null;
+function updateQueue() {
+  $("turn-queue").textContent = queueOverflow ? "Queue full (32 pending); extra turn ignored. Escape clears pending turns." :
+    pendingTurns.length ? `${pendingTurns.length} turn${pendingTurns.length === 1 ? "" : "s"} queued · Escape clears pending turns` : "No turns queued";
+}
+function scheduleTurns() {
+  if (drainTimer !== null || !pendingTurns.length) return;
+  // Even a zero-duration animation yields to input before the next turn.
+  drainTimer = setTimeout(() => {
+    drainTimer = null;
+    if (busy || job || running || !pendingTurns.length) return;
+    const token = pendingTurns.shift();
+    queueOverflow = false;
+    updateQueue();
+    safe(() => executeManualTurn(token));
+  }, 0);
+}
+function clearPendingTurns() {
+  if (drainTimer !== null) { clearTimeout(drainTimer); drainTimer = null; }
+  pendingTurns.length = 0;
+  queueOverflow = false;
+  updateQueue();
+  updateControls(false);
+}
 async function manualTurn(token, settle = null) {
   if (settle) return executeManualTurn(token, settle);
-  if (!engine || running || (busy && !manualActive) || view.drag) return;
-  manualQueue.push(token);
-  if (manualActive) return;
-  manualActive = true;
-  try { while (manualQueue.length) await executeManualTurn(manualQueue.shift()); }
-  finally { manualActive = false; }
+  if (!engine || restoring || job || running) return;
+  if (!busy && !pendingTurns.length) return executeManualTurn(token);
+  if (busy && !inputInFlight) return;
+  if (pendingTurns.length >= MAX_PENDING_TURNS) queueOverflow = true;
+  else pendingTurns.push(token);
+  updateQueue();
+  updateControls(false);
 }
 
 async function executeManualTurn(token, settle = null) {
   if (!settle && (!engine || busy)) return;
   busy = true;
+  inputInFlight = true;
   updateControls();
   try {
     if (token) {
@@ -245,7 +271,7 @@ async function executeManualTurn(token, settle = null) {
     } else { await settle(); view.render(state); }
   }
   catch (error) { notice(error.message, true); view.render(state); }
-  finally { busy = false; updateControls(); }
+  finally { busy = false; inputInFlight = false; updateControls(); scheduleTurns(); }
 }
 
 const orient = view.orient.bind(view);
@@ -253,8 +279,9 @@ view.orient = () => { orient(); if (engine && state && !restoring) persistHash()
 $("mix-seed").addEventListener("input", () => { if (engine && state && !restoring) persistHash(); });
 view.selectMove = selectedMove;
 view.onTurnStart = () => {
-  if (!engine || busy || running) return false;
+  if (!engine || busy || job || running || pendingTurns.length) return false;
   busy = true;
+  inputInFlight = true;
   updateControls();
   return true;
 };
@@ -876,7 +903,7 @@ $("scrubber").addEventListener("input", event => jump(Number(event.target.value)
 $("reset").addEventListener("click", () => { freshState(initial); notice("Cube reset to solved."); });
 function restoreHistory(delta) {
   running = false;
-  if (busy || historyIndex + delta < 0 || historyIndex + delta >= history.length) return;
+  if (busy || pendingTurns.length || job || historyIndex + delta < 0 || historyIndex + delta >= history.length) return;
   invalidateInput();
   historyIndex += delta;
   const position = historyPositions[historyIndex];
@@ -936,11 +963,15 @@ $("share").addEventListener("click", () => safe(async () => {
 }));
 function historyReplace(hash) { window.history.replaceState(null, "", hash || location.pathname); }
 $("reload").addEventListener("click", () => safe(() => {
-  if (busy || job || (restoring && state)) return;
+  if (busy || pendingTurns.length || job || (restoring && state)) return;
   if (engine && state && persistHash() === false) return;
   location.replace(new URL("./", location.href).href + location.hash);
 }));
-window.addEventListener("hashchange", () => { if (engine && !busy) safe(() => restoreHash(location.hash.slice(1))); });
+window.addEventListener("hashchange", () => { if (engine && !busy && !pendingTurns.length) safe(() => restoreHash(location.hash.slice(1))); });
+// Clear queued work before a descendant handles Escape and settles its drag.
+window.addEventListener("keydown", event => {
+  if (event.key === "Escape" && pendingTurns.length) { clearPendingTurns(); event.preventDefault(); }
+}, true);
 let layerDigits = "", layerTypedAt = 0;
 window.addEventListener("keydown", event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.target.closest("input,textarea,select,[contenteditable]")) return;
@@ -995,7 +1026,7 @@ function renderLog() {
     const button=document.createElement("button"); button.textContent=`${i} · ${historyLabels[i] || "Step"}`;
     button.setAttribute("aria-label",`Restore move ${i}: ${historyLabels[i] || "Step"}`);
     button.setAttribute("aria-current",i===historyIndex?"step":"false");
-    button.disabled=busy || !!job;
+    button.disabled=busy || pendingTurns.length > 0 || !!job;
     button.onclick=()=>restoreHistory(i-historyIndex);log.append(button);
   }
   if(end<history.length) {const more=document.createElement("span");more.textContent=`+${history.length-end} more`;log.append(more);}

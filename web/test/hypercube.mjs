@@ -1,3 +1,4 @@
+import {hyperInterruptions} from './input-interruptions.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -66,22 +67,6 @@ async function lifecycleCheck(page,context,width,n,modes=['mouse','touch']){
    if(!cancel)assert.equal(after.hyperView.cell,point.cell,'drag itself selects the facet');
    return {before,point};
   };
-  // Capture loss and page interruption are synthetic supplements to trusted pointer input.
-  for(const interruption of ['capture','blur','hidden']){
-   await page.locator('[data-cell="0"]').click();await page.locator('#hyper-stage').scrollIntoViewIfNeeded();
-   const before=await snap(page);
-   const point=await page.evaluate(()=>{const b=document.querySelector('#hyper-stage').getBoundingClientRect();for(let y=Math.max(20,b.y+20);y<Math.min(innerHeight-35,b.bottom-35);y+=7)for(let x=b.x+20;x<b.right-35;x+=7)if(hyperExplorer.pick(x,y)!==null)return {x,y};});
-   assert.ok(point,'interrupted drag starts on a sticker');
-   await page.evaluate(()=>{window.interruptionEvents=[];for(const type of ['pointerdown','pointerup','lostpointercapture','blur','visibilitychange'])window.addEventListener(type,e=>interruptionEvents.push({type,isTrusted:e.isTrusted,pointerId:e.pointerId}),true);});
-   if(mode==='mouse'){await page.mouse.move(point.x,point.y);await page.mouse.down();await page.mouse.move(point.x+25,point.y+15);}
-   else {await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:0,force:1,x:point.x,y:point.y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:0,force:1,x:point.x+25,y:point.y+15}]});}
-   await page.screenshot({path:path.join(out,'screenshots',`interrupt-before-${interruption}-${mode}-${width}-${n}.png`)});
-   await page.evaluate(kind=>{const stage=document.querySelector('#hyper-stage');if(kind==='capture'){const id=window.interruptionEvents.find(e=>e.type==='pointerdown').pointerId;stage.dispatchEvent(new PointerEvent('lostpointercapture',{pointerId:id,bubbles:true}));}else if(kind==='blur')window.dispatchEvent(new Event('blur'));else{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;}},interruption);
-   if(mode==='mouse')await page.mouse.up();else await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   const after=await snap(page);await page.screenshot({path:path.join(out,'screenshots',`interrupt-after-${interruption}-${mode}-${width}-${n}.png`)});
-   await writeFile(path.join(out,`interrupt-${interruption}-${mode}-${width}-${n}.json`),JSON.stringify({interruption,syntheticSupplement:true,before,after,events:await page.evaluate(()=>window.interruptionEvents)},null,2));
-   viewOnly(before,after);assert.deepEqual(after.hyperView,before.hyperView,'stale release cannot select');await prompt(page,false);
-  }
   // Baseline reaches the commit assertion without Escape masking its residue.
   const {before,point}=await drag();const choice=page.locator('#hyper-twists button').nth(7),token=await choice.getAttribute('data-hyper-move');
   const pendingFile=`pending-${mode}-${width}-${n}.png`;await page.screenshot({path:path.join(out,'screenshots',pendingFile)});
@@ -280,6 +265,8 @@ try{
   for(const n of (process.env.HYPER_SIZES||'2,3').split(',').map(Number)){
    await page.locator('#size').selectOption('h'+n);
    await page.waitForFunction(n=>cubeExplorer.snapshot().state?.dimension===4&&cubeExplorer.snapshot().state?.size===n,n);await idle(page);
+   await check(`${width}/${n}: interrupted drag`,async()=>{await hyperInterruptions(page,context,out,`${width}-${n}`,committed);});
+   if(process.env.HYPER_ONLY==='interrupted drag')continue;
    await check(`${width}/${n}: held Enter`,async()=>{await heldEnterCheck(page,context,width,n);});
    if(process.env.HYPER_ONLY==='held Enter')continue;
    await check(`${width}/${n}: prompt and focus lifecycle`,async()=>{
@@ -433,7 +420,7 @@ try{
      }
      return {frameMs,inputMs,colorCalls:hyperExplorer.drawCalls(),lazy4DResources:performance.getEntriesByType('resource').filter(r=>r.name.includes('hyper-view')).map(r=>({url:r.name,decodedBodySize:r.decodedBodySize,transferSize:r.transferSize})),userAgent:navigator.userAgent,jsHeapUsed:performance.memory?.usedJSHeapSize??null};
     });
-    await writeFile(path.join(out,`raw-linux-chromium-${width}.json`),JSON.stringify({source,host:os.hostname(),platform:os.platform(),osVersion:os.release(),browser:browser.version(),viewport:{width,height},dimension:4,size:3,measurement:'headless-browser-emulation',qualification:false,note:'Headless Linux software rendering; not named hardware; JS heap is not whole-tab memory.',...raw},null,2)+'\n');
+    await writeFile(path.join(out,`raw-linux-chromium-${width}.json`),JSON.stringify({source,machine:{cores:os.cpus().length,memoryBytes:os.totalmem()},platform:os.platform(),osVersion:os.release(),browser:browser.version(),viewport:{width,height},dimension:4,size:3,measurement:'headless-browser-emulation',qualification:false,note:'Headless Linux software rendering; not named hardware; JS heap is not whole-tab memory.',...raw},null,2)+'\n');
    }
    await page.locator('[data-cell="1"]').click();await page.evaluate(()=>scrollTo(0,0));
    for(const button of await page.locator('#hyper-twists button, #cell-atlas button').all()){
@@ -442,7 +429,7 @@ try{
    const file=`hyper-${n}-${width}-selected.png`;await page.screenshot({path:path.join(out,'screenshots',file)});screens.push({file,sha256:createHash('sha256').update(await readFile(path.join(out,'screenshots',file))).digest('hex'),source,viewport:{width,height},size:n,selectedCell:1,selectedPiece:(await snap(page)).hyperView.piece});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   }
-  if(process.env.HYPER_ONLY==='held Enter'){await context.close();continue;}
+  if(['held Enter','interrupted drag'].includes(process.env.HYPER_ONLY)){await context.close();continue;}
   const beforeError=await snap(page);
   await page.evaluate(()=>{location.hash=new URLSearchParams({session:JSON.stringify({version:2})});});
   await page.waitForFunction(()=>document.getElementById('notice').classList.contains('error'));
