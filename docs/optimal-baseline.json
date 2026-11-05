@@ -1,0 +1,411 @@
+{
+  "base_head": "0ea1d095693620c8fffc112c6a3900aeb163f66a",
+  "workers": 2,
+  "limit_seconds": 180,
+  "cold_initialization_seconds": 684.69103443,
+  "warm_initialization_seconds": 4.006660941,
+  "raw_log_sha256": "ea7b5bc8929fa7a70d283493be24fc9f35984d6f7235b3d9309063da68f426ed",
+  "warm_log_sha256": "76d9d019a0dfddf47265b5017aeedb8a64a6bbae8612ebd265566a12906795c0",
+  "states": [
+    {
+      "state": 0,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 44.375544027,
+      "nodes": 39150373,
+      "nodes_per_second_per_thread": 441125.5552853529
+    },
+    {
+      "state": 1,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 72.436880699,
+      "nodes": 80058493,
+      "nodes_per_second_per_thread": 552608.6451228512
+    },
+    {
+      "state": 2,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 5.962295793,
+      "nodes": 5629483,
+      "nodes_per_second_per_thread": 472090.2145285431
+    },
+    {
+      "state": 3,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 91.137565143,
+      "nodes": 83363547,
+      "nodes_per_second_per_thread": 457350.0886774727
+    },
+    {
+      "state": 4,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 6.444336107,
+      "nodes": 5491644,
+      "nodes_per_second_per_thread": 426082.9904600133
+    },
+    {
+      "state": 5,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 87.08547939,
+      "nodes": 65573121,
+      "nodes_per_second_per_thread": 376487.11047647824
+    },
+    {
+      "state": 6,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 15.905673163,
+      "nodes": 12874027,
+      "nodes_per_second_per_thread": 404699.21857654356
+    },
+    {
+      "state": 7,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 6.536693917,
+      "nodes": 4513683,
+      "nodes_per_second_per_thread": 345257.33171177335
+    },
+    {
+      "state": 8,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 160.91376537600001,
+      "nodes": 148427627,
+      "nodes_per_second_per_thread": 461202.392017786
+    },
+    {
+      "state": 9,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 58.125126781,
+      "nodes": 64636017,
+      "nodes_per_second_per_thread": 556007.5356354172
+    },
+    {
+      "state": 10,
+      "proven_length": null,
+      "timeout": true,
+      "seconds": 180.001459194,
+      "nodes": 190367104,
+      "nodes_per_second_per_thread": 528793.2243783319
+    },
+    {
+      "state": 11,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 52.830136388,
+      "nodes": 51081006,
+      "nodes_per_second_per_thread": 483445.71387101983
+    },
+    {
+      "state": 12,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 39.328999267,
+      "nodes": 38210385,
+      "nodes_per_second_per_thread": 485778.7601026172
+    },
+    {
+      "state": 13,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 17.258743651,
+      "nodes": 17258922,
+      "nodes_per_second_per_thread": 500005.16691723355
+    },
+    {
+      "state": 14,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 10.882419211,
+      "nodes": 11138127,
+      "nodes_per_second_per_thread": 511748.6647059842
+    },
+    {
+      "state": 15,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 106.64807143499999,
+      "nodes": 125423460,
+      "nodes_per_second_per_thread": 588024.9793192147
+    },
+    {
+      "state": 16,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 31.489586624,
+      "nodes": 41305019,
+      "nodes_per_second_per_thread": 655852.0359952757
+    },
+    {
+      "state": 17,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 17.683016609,
+      "nodes": 20565593,
+      "nodes_per_second_per_thread": 581506.9186083577
+    },
+    {
+      "state": 18,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 53.496986401,
+      "nodes": 65569601,
+      "nodes_per_second_per_thread": 612834.5296733793
+    },
+    {
+      "state": 19,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 4.771236833,
+      "nodes": 6093179,
+      "nodes_per_second_per_thread": 638532.4406720768
+    },
+    {
+      "state": 20,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 27.639698401,
+      "nodes": 34447603,
+      "nodes_per_second_per_thread": 623154.4660913104
+    },
+    {
+      "state": 21,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 48.738883723,
+      "nodes": 59644601,
+      "nodes_per_second_per_thread": 611879.0218809788
+    },
+    {
+      "state": 22,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 37.295922492,
+      "nodes": 44202563,
+      "nodes_per_second_per_thread": 592592.4343268553
+    },
+    {
+      "state": 23,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 24.433619733,
+      "nodes": 29152743,
+      "nodes_per_second_per_thread": 596570.2855035098
+    },
+    {
+      "state": 24,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 20.576260745,
+      "nodes": 24742584,
+      "nodes_per_second_per_thread": 601241.0200918651
+    },
+    {
+      "state": 25,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 104.75328034399999,
+      "nodes": 134287252,
+      "nodes_per_second_per_thread": 640969.1971411931
+    },
+    {
+      "state": 26,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 17.665526909,
+      "nodes": 22807285,
+      "nodes_per_second_per_thread": 645530.8442676693
+    },
+    {
+      "state": 27,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 5.675884895,
+      "nodes": 7294541,
+      "nodes_per_second_per_thread": 642590.6387236557
+    },
+    {
+      "state": 28,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 57.687385992,
+      "nodes": 75062588,
+      "nodes_per_second_per_thread": 650597.9314993538
+    },
+    {
+      "state": 29,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 5.946566868,
+      "nodes": 7695834,
+      "nodes_per_second_per_thread": 647082.1039121964
+    },
+    {
+      "state": 30,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 93.860332796,
+      "nodes": 120032563,
+      "nodes_per_second_per_thread": 639421.14535692
+    },
+    {
+      "state": 31,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 19.170776414,
+      "nodes": 24128659,
+      "nodes_per_second_per_thread": 629308.3409595077
+    },
+    {
+      "state": 32,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 108.698688893,
+      "nodes": 144017730,
+      "nodes_per_second_per_thread": 662463.0502294609
+    },
+    {
+      "state": 33,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 31.907035157,
+      "nodes": 32736588,
+      "nodes_per_second_per_thread": 512999.5287703503
+    },
+    {
+      "state": 34,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 13.47009719,
+      "nodes": 13058750,
+      "nodes_per_second_per_thread": 484731.0979201628
+    },
+    {
+      "state": 35,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 32.445332933,
+      "nodes": 30811286,
+      "nodes_per_second_per_thread": 474818.4594626548
+    },
+    {
+      "state": 36,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 136.716655226,
+      "nodes": 135643317,
+      "nodes_per_second_per_thread": 496074.5886292138
+    },
+    {
+      "state": 37,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 7.311531692,
+      "nodes": 6982787,
+      "nodes_per_second_per_thread": 477518.7535356169
+    },
+    {
+      "state": 38,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 137.735921507,
+      "nodes": 145686585,
+      "nodes_per_second_per_thread": 528861.9824298918
+    },
+    {
+      "state": 39,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 3.65202783,
+      "nodes": 3721237,
+      "nodes_per_second_per_thread": 509475.4439480818
+    },
+    {
+      "state": 40,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 29.539942153,
+      "nodes": 31091550,
+      "nodes_per_second_per_thread": 526262.8789007703
+    },
+    {
+      "state": 41,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 158.569682936,
+      "nodes": 173694395,
+      "nodes_per_second_per_thread": 547691.0585427117
+    },
+    {
+      "state": 42,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 6.779817402,
+      "nodes": 6947382,
+      "nodes_per_second_per_thread": 512357.60405218066
+    },
+    {
+      "state": 43,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 37.348360471,
+      "nodes": 38863058,
+      "nodes_per_second_per_thread": 520277.96548360033
+    },
+    {
+      "state": 44,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 51.449608479,
+      "nodes": 53991905,
+      "nodes_per_second_per_thread": 524706.6653776158
+    },
+    {
+      "state": 45,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 118.4205745,
+      "nodes": 133123936,
+      "nodes_per_second_per_thread": 562081.1103225985
+    },
+    {
+      "state": 46,
+      "proven_length": 18,
+      "timeout": false,
+      "seconds": 43.411471485,
+      "nodes": 47322095,
+      "nodes_per_second_per_thread": 545041.3609724245
+    },
+    {
+      "state": 47,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 6.043335583,
+      "nodes": 6997922,
+      "nodes_per_second_per_thread": 578978.4386362117
+    },
+    {
+      "state": 48,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 8.11875445,
+      "nodes": 9823797,
+      "nodes_per_second_per_thread": 605006.4120365162
+    },
+    {
+      "state": 49,
+      "proven_length": 17,
+      "timeout": false,
+      "seconds": 18.371915638,
+      "nodes": 21531586,
+      "nodes_per_second_per_thread": 585991.8591032667
+    }
+  ]
+}
