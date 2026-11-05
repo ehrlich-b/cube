@@ -120,8 +120,8 @@ export function sessionSize(text) {
 
 // Version 2 stores exact twist provenance once; v1 readers above are retained.
 function parseHyperSession(d,engine) {
- if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','sequence','positions','showcase'])||!((d.dimension===4&&[2,3].includes(d.size))||(d.dimension===5&&d.size===3))||
-  !text(d.base,4808)||!d.base.startsWith(`H${d.dimension}|`)||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HYPER_HISTORY_LIMIT||
+ if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','sequence','positions','showcase'])||!((d.dimension===4&&[2,3].includes(d.size))||(d.dimension>=5&&d.dimension<=7&&d.size===3))||
+  !text(d.base,400000)||!d.base.startsWith(`H${d.dimension}|`)||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HYPER_HISTORY_LIMIT||
   d.moves.some(m=>!hyperMoveToken(m))||!integer(d.cursor,0,d.moves.length))fail();
  validateShowcase(d.showcase,engine);
  const v=d.view;

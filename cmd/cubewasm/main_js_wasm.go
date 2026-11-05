@@ -107,16 +107,16 @@ func tokens(moves []cube.Move) []string {
 }
 
 func dispatch(req request) (any, error) {
-	if req.Dimension != 0 && req.Dimension != 3 && req.Dimension != 4 && req.Dimension != 5 {
-		return nil, fmt.Errorf("dimension must be 3, 4 or 5")
+	if req.Dimension != 0 && req.Dimension != 3 && req.Dimension != 4 && req.Dimension != 5 && req.Dimension != 6 && req.Dimension != 7 {
+		return nil, fmt.Errorf("dimension must be 3 through 7")
 	}
-	if req.Dimension == 4 || req.Dimension == 5 || strings.HasPrefix(req.CFEN, "H4|") || strings.HasPrefix(req.CFEN, "H5|") {
+	if req.Dimension >= 4 || strings.HasPrefix(req.CFEN, "H4|") || strings.HasPrefix(req.CFEN, "H5|") || strings.HasPrefix(req.CFEN, "H6|") || strings.HasPrefix(req.CFEN, "H7|") {
 		switch req.Op {
 		case "state", "twist":
 			state, err := hypercube.DispatchND(req.Dimension, req.Size, req.CFEN, req.Moves)
 			return map[string]any{"state": state, "moves": strings.Fields(req.Moves)}, err
 		case "solve", "sequence":
-			if req.Dimension == 5 || strings.HasPrefix(req.CFEN, "H5|") {
+			if req.Dimension >= 5 || strings.HasPrefix(req.CFEN, "H5|") || strings.HasPrefix(req.CFEN, "H6|") || strings.HasPrefix(req.CFEN, "H7|") {
 				return nil, fmt.Errorf("hypercubes support explicit twists; no solver is available")
 			}
 			var p *hypercube.Puzzle

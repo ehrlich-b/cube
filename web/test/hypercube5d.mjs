@@ -18,7 +18,7 @@ process.env.TMPDIR=process.env.TMP=process.env.TEMP=temporary;
 const source=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const probe=path.join(temporary,'hyper5-probe');
 execFileSync('go',['build','-p','2','-o',probe,'./test/hyperprobe'],{cwd:root});
-const native=q=>JSON.parse(execFileSync(probe,[],{input:JSON.stringify(q)+'\n',encoding:'utf8'}));
+const native=q=>JSON.parse(execFileSync(probe,[],{input:JSON.stringify(q)+'\n',encoding:'utf8',maxBuffer:16*1024*1024}));
 const fixture=JSON.parse(await readFile(path.join(root,'test/fixtures/hypercube5d.json'),'utf8'));
 const errors=[],checks=[];
 const server=http.createServer(async(req,res)=>{
@@ -42,9 +42,9 @@ async function fileSession(page,name){
  return {file,data:JSON.parse(await readFile(file,'utf8'))};
 }
 try{
- browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const base=`http://127.0.0.1:${server.address().port}/`;
- for(const width of [390,1440]){
+ for(const width of (process.env.HYPER_HIGH_ONLY?[]:[390,1440])){
   const context=await browser.newContext({viewport:{width,height:width===390?844:900},hasTouch:width===390,reducedMotion:'reduce'});
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
@@ -54,7 +54,7 @@ try{
   await page.waitForFunction(()=>cubeExplorer.snapshot().state?.dimension===5);await idle(page);
   const home=await snap(page);assert.deepEqual(home.state,native({dimension:5,size:3}));
   const rejected=await page.evaluate(cfen=>[
-   {op:'state',dimension:6,size:3},{op:'state',dimension:4,cfen},{op:'state',dimension:3,cfen},{op:'solve',cfen}
+   {op:'state',dimension:8,size:3},{op:'state',dimension:4,cfen},{op:'state',dimension:3,cfen},{op:'solve',cfen}
   ].map(q=>JSON.parse(cubeAPI(JSON.stringify(q))).ok),home.state.cfen);
   assert.deepEqual(rejected,[false,false,false,false]);
   assert.equal(home.state.ids.length,810);assert.equal(home.state.pieces,242);
@@ -179,6 +179,71 @@ try{
   checks.push({width,metrics,matrix,viewChecks,mixHash:mixed.state.hash,moves:fixture.moves,projection,session:'file, fresh context, reload, partial history with redo tail',screenshots:[`five-${width}-zero.png`,`five-${width}-one.png`,`five-${width}-mix.png`]});
   await context.close();console.log(`PASS 3^5 at ${width}: 120 exact turns, ten rotations, 30-move undo/redo and session reopen`);
  }
+ const perf=[];
+ for(const dimension of [6,7])for(const width of [390,1440]){
+  const context=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce'});
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{errors.push('Unexpected dialog');d.dismiss();});
+  page.setDefaultTimeout(120000);
+  await page.goto(base);await idle(page);await page.locator('#size').selectOption(`h${dimension}-3`);
+  await page.waitForFunction(d=>cubeExplorer.snapshot().state?.dimension===d,dimension,{timeout:120000});await idle(page);
+  const home=await snap(page);assert.deepEqual(home.state,native({dimension,size:3}));
+  assert.equal(await page.locator('#cell-atlas button').count(),2*dimension);
+  assert.match(await page.locator('#hyper-selection').textContent(),/simplified overview/);
+  const metrics=await page.evaluate(()=>hyperExplorer.metrics());assert.ok(metrics&&metrics.finite&&metrics.inFrame);
+  const k=dimension-1;assert.equal(metrics.triangles,2*(k*(k-1)/2)*2**(k-2)*3**k+2*81*(2*dimension-1));
+  const projection=await page.evaluate(async d=>{const {projectND,rotateND}=await import('./hyper-view.js');const p=Array.from({length:d},(_,i)=>i+1);return {rotated:rotateND(p,Array(d*(d-1)/2).fill(.31)),singular:projectND(Array(d).fill(6))};},dimension);
+  assert.ok(projection.singular.every(Number.isFinite));assert.ok(Math.abs(projection.rotated.reduce((a,v)=>a+v*v,0)-Array.from({length:dimension},(_,i)=>(i+1)**2).reduce((a,v)=>a+v,0))<1e-9);
+  await capture(page,`d${dimension}-${width}-zero.png`);
+  await page.locator('#hyper-stage').scrollIntoViewIfNeeded();
+  const point=await page.evaluate(()=>{
+   const s=cubeExplorer.snapshot(),b=document.getElementById('hyper-stage').getBoundingClientRect();
+   for(let slot=0;slot<s.state.slots.length;slot++){
+    if(s.state.slots[slot].cell!==s.hyperView.cell)continue;
+    const p=hyperExplorer.screenPoint(slot);if(!p)continue;const [x,y]=p;
+    if(x<b.left||x>=b.right||y<b.top||y>=b.bottom)continue;
+    const id=hyperExplorer.pick(x,y);
+    if(id!==null&&s.state.slots[id].cell===s.hyperView.cell&&hyperExplorer.visiblePixelMatches(x,y,id)&&hyperExplorer.referencePick(x,y)===id)return {x,y,id};
+   }
+  });
+  assert.ok(point,'a focused sticker agrees with raster and geometric picking');
+  const beforePick=await snap(page);await page.mouse.click(point.x,point.y);const picked=await snap(page);sameView(beforePick,picked);assert.equal(picked.hyperView.piece,picked.state.ids[point.id]);
+  await page.locator('summary').filter({hasText:'Rotate the view'}).click();
+  const sliders=await page.locator('[data-view-plane]').all();assert.equal(sliders.length,dimension*(dimension-1)/2);
+  const viewChecks=[];
+  for(const slider of sliders){
+   const before=await snap(page);await slider.evaluate(el=>{el.value=String(Number(el.value)+.01);el.dispatchEvent(new Event('input',{bubbles:true}));});
+   const after=await snap(page);sameView(before,after);assert.notDeepEqual(before.hyperView.angles,after.hyperView.angles);
+   viewChecks.push({pair:await slider.getAttribute('data-view-plane'),hash:after.state.hash});
+  }
+  await page.locator('summary').filter({hasText:'Rotate the view'}).click();
+  const turns=[];
+  for(let cell=0;cell<2*dimension;cell++){
+   await page.locator(`[data-cell="${cell}"]`).click();
+   const token=await page.locator('#hyper-twists button').first().getAttribute('data-hyper-move');
+   const before=await snap(page);await page.locator('#hyper-twists button').first().click();await idle(page);
+   const after=await snap(page);assert.equal(after.historyLength,before.historyLength+1);assert.equal(after.historyIndex,before.historyIndex+1);
+   assert.deepEqual(after.state,native({cfen:before.state.cfen,moves:token}));turns.push({cell,token,hash:after.state.hash});
+   if(cell===0)await capture(page,`d${dimension}-${width}-one.png`);
+  }
+  const mixed=await snap(page);await capture(page,`d${dimension}-${width}-mix.png`);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.equal(await page.locator('#session-file-note').isVisible(),true);
+  const saved=await fileSession(page,`d${dimension}-${width}-session.json`);
+  const reopened=await browser.newContext({viewport:{width,height:width===390?844:900}}),other=await reopened.newPage();other.setDefaultTimeout(120000);
+  other.on('pageerror',e=>errors.push(e.message));other.on('dialog',d=>{errors.push('Unexpected dialog');d.dismiss();});
+  await other.goto(base);await idle(other);await other.locator('#session-file').setInputFiles(saved.file);
+  await other.waitForFunction(hash=>cubeExplorer.snapshot().state?.hash===hash,mixed.state.hash,{timeout:120000});await idle(other);
+  const opened=await snap(other);assert.deepEqual(opened.state,mixed.state);assert.deepEqual(opened.hyperView,mixed.hyperView);assert.deepEqual(opened.log,mixed.log);
+  await reopened.close();await page.bringToFront();await page.locator('#hyper-stage').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const renderer=await page.evaluate(()=>{const gl=document.querySelector('#hyper-stage canvas').getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info');return ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);});
+  assert.match(renderer,/swiftshader/i);
+  const frameMs=await page.evaluate(()=>{const samples=[];for(let i=0;i<5;i++)samples.push(hyperExplorer.frameTime());return samples;});
+  perf.push({dimension,width,renderer,frameMs,metrics});
+  checks.push({dimension,width,viewChecks,turns,session:'file fallback, fresh context',screenshots:[`d${dimension}-${width}-zero.png`,`d${dimension}-${width}-one.png`,`d${dimension}-${width}-mix.png`]});
+  await context.close();console.log(`PASS 3^${dimension} at ${width}: ${turns.length} exact turns, ${viewChecks.length} rotations and file session`);
+ }
+ await writeFile(path.resolve(out,'../perf.json'),JSON.stringify({renderer:'headless Chromium software GL',machine:{cores:os.cpus().length,memoryBytes:os.totalmem()},samples:perf},null,2)+'\n');
  assert.deepEqual(errors,[]);
  await writeFile(path.join(out,'browser.json'),JSON.stringify({source,browser:browser.version(),machine:{cores:os.cpus().length,memoryBytes:os.totalmem()},checks,errors},null,2)+'\n');
 }catch(error){

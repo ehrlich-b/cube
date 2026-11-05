@@ -70,8 +70,12 @@ body:is([data-dimension="4"],[data-dimension="5"]) #rewind-hyper {margin:8px 18p
 @media(max-width:600px){#hypercube{padding:0 10px 12px}#hyper-stage{height:240px}.hyper-heading{font-size:10px}.hyper-heading .eyebrow{font-size:10px}#cell-atlas button{font-size:10px}body[data-dimension="4"] .intro .lede{display:none}body[data-dimension="4"] .intro h1{font-size:26px}body[data-dimension="4"] .intro .eyebrow{display:none}}
 
 body[data-dimension="5"] .solve-actions {display:none}
+body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .control-card,body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .view-toggle,body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .viewer-foot,body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .solve-actions {display:none}
+body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .workspace {grid-template-columns:1fr;max-width:850px;margin:auto}
+body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #rewind-hyper {margin:8px 18px}body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .intro {margin-bottom:14px}
+@media(max-width:600px){#hypercube{padding:0 10px 12px}#hyper-stage{height:240px}.hyper-heading{font-size:10px}.hyper-heading .eyebrow{font-size:10px}#cell-atlas button{font-size:10px}body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .intro .lede{display:none}body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .intro h1{font-size:26px}body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .intro .eyebrow{display:none}}
 
-body:is([data-dimension="4"],[data-dimension="5"]) #cfen,body:is([data-dimension="4"],[data-dimension="5"]) #import,body:is([data-dimension="4"],[data-dimension="5"]) #export {display:none}
+body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #cfen,body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #import,body:is([data-dimension="4"],[data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #export {display:none}
 @media(min-width:900px){.hyper-controls {grid-template-columns:1fr 1fr;column-gap:24px}#hyper-stage {height:260px}}
 @media(max-width:600px){#hyper-stage {height:230px}}
 
@@ -222,3 +226,15 @@ body[data-dimension="5"] #hyper-stage {height:280px}
 /* Keep both stickers of every wing visible in the unfolded parity view. */
 [data-parity-lesson] #net .net-face span[data-wing] { outline:2px solid #172f26; outline-offset:-2px; box-shadow:inset 0 0 0 4px #ffffff90; }
 [data-parity-lesson] .sticker[data-wing] { outline:2px solid white; outline-offset:-3px; }
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #cell-atlas {grid-template-columns:repeat(5,minmax(0,1fr))}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-twists {display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .plane-row {gap:3px;flex-wrap:wrap}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .plane-row strong {width:100%}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .plane-row button {padding:5px 7px;flex:1;min-height:36px}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .atlas-colors {grid-template-columns:repeat(9,1fr)}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .atlas-colors i {height:2px}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #cell-atlas button {min-height:44px}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .hyper-heading {flex-wrap:wrap;margin-bottom:6px}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-selection {font-weight:600}
+body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-stage {height:280px}
+@media(max-width:600px){body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .intro {display:none}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-stage {height:220px}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .hyper-controls {gap:10px}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #cell-atlas button {padding:5px 3px;font-size:10px}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-selection {font-size:12px}}

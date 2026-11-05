@@ -101,7 +101,7 @@ function updateControls(persist = true) {
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
   $("paint-use").disabled=locked;
-  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method") || dimension===5) && ["solve", "solve-method"].includes(id));
+  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method") || dimension>=5) && ["solve", "solve-method"].includes(id));
   for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
   for (const id of ["tab-lesson", "start-lesson", "parity-example"]) $(id).disabled = locked || !!job || size > 7 || dimension === 4;
   for (const id of ["tab-search", "find"]) $(id).disabled = locked || !!job || size !== 3 || dimension === 4;
@@ -148,7 +148,7 @@ function showState(next) {
 function configureSize(nextSize,nextDimension=3) {
   const dimensionChanged=dimension!==nextDimension;
   dimension=nextDimension;
-  document.querySelector('footer span:first-child').textContent=dimension===5?'Ten facets. Five dimensions.':dimension===4?'Eight cells. New perspectives.':'Six faces. Endless possibilities.';
+  document.querySelector('footer span:first-child').textContent=dimension>=5?`${dimension*2} facets. ${dimension} dimensions.`:dimension===4?'Eight cells. New perspectives.':'Six faces. Endless possibilities.';
   document.querySelector('footer span:last-child').textContent=dimension>=4?'Explicit planes · No account needed':'WCA notation · No account needed';
   document.body.dataset.dimension=dimension;
   document.querySelector('.state-card p.muted').textContent=dimension>=4?'Save every move, your selected piece and view.':'CFEN records every sticker, including rotated grips.';
@@ -167,13 +167,13 @@ function configureSize(nextSize,nextDimension=3) {
   if (size === 3) saved3x3Method = $("solve-method").value;
   size = nextSize;
   initial = engine({ op: "state", size, dimension }).state;
-  $("size").value = dimension===5?`h5-${size}`:dimension===4?`h${size}`:size;
-  $("size-label").textContent = dimension>=4?`${size}${dimension===5?"⁵":"⁴"}`:`${size} × ${size}`;
+  $("size").value = dimension>=5?`h${dimension}-${size}`:dimension===4?`h${size}`:size;
+  $("size-label").textContent = dimension>=4?`${size}${({4:'⁴',5:'⁵',6:'⁶',7:'⁷'})[dimension]}`:`${size} × ${size}`;
   $("layer-max").textContent = size;
   $("slice-focus").hidden = size < 8;
   $("slice-rail").max = size;
   $("size-note").hidden = size === 3 && dimension<4;
-  $("size-note").textContent = dimension===5 ? "Choose a facet, then a twist plane." : dimension===4 ? "Eight cells. Choose a cell, then a twist plane." : size > 7 ? "Explore every layer. Solve supports 2 × 2 to 7 × 7." : "Solve and Learn: 2–7. Beginner, CFOP and Search: 3 × 3.";
+  $("size-note").textContent = dimension>=5 ? "Choose a facet, then a twist plane." : dimension===4 ? "Eight cells. Choose a cell, then a twist plane." : size > 7 ? "Explore every layer. Solve supports 2 × 2 to 7 × 7." : "Solve and Learn: 2–7. Beginner, CFOP and Search: 3 × 3.";
   for (const option of $("solve-method").options) {
     option.hidden = option.disabled = (option.value === "reduction") === (size === 3);
   }
@@ -827,7 +827,7 @@ async function mix() {
       // Save each committed frame even while the next scramble turn animates.
       persistHash();
     }
-    notice(dimension>=4?`${dimension===5?30:50}-move practice mix. Rewind follows your move history.`:size === 3 ? "Fresh scramble. Try a sequence, a lesson, or a full solution." : size > 7 ? "Fresh scramble. Explore every layer." : "Fresh scramble. Explore layers or play a full solution.");
+    notice(dimension>=4?`${dimension>=5?30:50}-move practice mix. Rewind follows your move history.`:size === 3 ? "Fresh scramble. Try a sequence, a lesson, or a full solution." : size > 7 ? "Fresh scramble. Explore every layer." : "Fresh scramble. Explore layers or play a full solution.");
   }
   finally { busy = false; updateControls(); }
 }
@@ -855,7 +855,7 @@ async function restoreHash(text, allowLarge = false) {
   if (portable.has("session")) return restoreSession(portable.get("session"), true);
   const params = new URLSearchParams(text);
   let newBase = params.get("state") || "";
-  if(/^H[45]\|/.test(newBase))throw new Error("Open a hypercube session link instead.");
+  if(/^H[4567]\|/.test(newBase))throw new Error("Open a hypercube session link instead.");
   const newScramble = params.get("scramble") || "";
   const alg = params.get("alg") || "";
   const sizeText = params.get("size") || "3";
@@ -1110,7 +1110,7 @@ $("cancel-search").addEventListener("click", () => job?.cancel());
 $("cancel-task").addEventListener("click", () => job?.cancel());
 $("size").addEventListener("change", () => safe(async()=>{
  const value=$("size").value;if(value.startsWith('h'))await ensureHyperView();
- configureSize(value==='h5-3'?3:Number(value.replace('h','')),value==='h5-3'?5:value.startsWith('h')?4:3);freshState(initial);notice(dimension>=4?`${size}${dimension===5?'⁵':'⁴'} ready. Select a facet and plane.`:`${size} × ${size} cube ready.`);
+ const higher=/^h([5-7])-3$/.exec(value);configureSize(higher?3:Number(value.replace('h','')),higher?Number(higher[1]):value.startsWith('h')?4:3);freshState(initial);notice(dimension>=4?`${size}${({4:'⁴',5:'⁵',6:'⁶',7:'⁷'})[dimension]} ready. Select a facet and plane.`:`${size} × ${size} cube ready.`);
 }));
 $("rewind-hyper").addEventListener("click",()=>safe(async()=>{
  if(busy||dimension<4||!scramble)return;
@@ -1160,7 +1160,7 @@ for (const mode of ["3d", "net"]) $(`view-${mode}`).addEventListener("click", ()
 $("import").addEventListener("click", () => safe(() => {
   const cfen = $("cfen").value.trim();
   if (!cfen) throw new Error("Enter a CFEN cube state before importing.");
-  if(/^H[45]\|/.test(cfen))throw new Error("Open a hypercube session file or link instead.");
+  if(/^H[4567]\|/.test(cfen))throw new Error("Open a hypercube session file or link instead.");
   const next = engine({ op: "state", cfen }).state;
   freshState(next, "", next.cfen);
   notice("Physical cube state imported.");
@@ -1272,7 +1272,7 @@ function renderLog() {
 }
 globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,comparison:comparison.snapshot(),inspection:inspector.snapshot(),receipt:inspector.snapshot().receipt,session:structuredClone(sessionData()),camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension>=4?hyperView.export():null,rendered:dimension>=4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
 
-globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, metrics:()=>hyperView?.metrics(), diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
+globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, metrics:()=>hyperView?.metrics(), frameTime:()=>{const start=performance.now();hyperView.draw();hyperView.renderer.getContext().finish();return performance.now()-start;}, diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
 
 // Face grids are viewed from outside, with the top and front held fixed.
 const paintFaces = ['U','R','F','D','L','B'];
