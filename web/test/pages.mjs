@@ -522,7 +522,7 @@ try {
             if (!data.ok) reject(new Error(data.error));
             else resolve();
           };
-          worker.postMessage({ request: { op: "state", size: 7 } });
+          worker.postMessage({ id: 1, request: { op: "state", size: 7 } });
         });
         worker.onmessage = worker.onerror = null;
         globalThis.Worker = function (requestedURL, options) {

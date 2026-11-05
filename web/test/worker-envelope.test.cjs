@@ -202,6 +202,26 @@ test('load, preparation, bridge and playback errors each terminate once and rele
   }
 });
 
+test('Pages 7x7 worker warmup reaches the bridge and permits the next request', async () => {
+  const pages = fs.readFileSync(process.env.PAGES_SOURCE || path.join(__dirname, 'pages.mjs'), 'utf8');
+  const warmup = pages.match(/worker\.postMessage\([\s\S]*?\);/);
+  assert.ok(warmup, 'exercise the Pages worker warmup message');
+  const worker = harness();
+  let pending;
+  vm.runInNewContext(warmup[0], { worker: { postMessage: data => { pending = worker.send(data); } } });
+  await pending;
+  assert.equal(worker.calls.length, 1);
+  assert.equal(worker.calls[0].op, 'state');
+  assert.equal(worker.calls[0].size, 7);
+  assert.equal(terminals(worker).length, 1);
+  assert.equal(terminals(worker)[0].ok, true);
+  assert.equal(terminals(worker)[0].id, 1);
+  await worker.send(envelope(2));
+  assert.equal(worker.calls.length, 2);
+  assert.equal(terminals(worker).at(-1).ok, true);
+  assert.equal(terminals(worker).at(-1).id, 2);
+});
+
 test('browser caller attaches IDs and ignores replies for another request', async () => {
   const app = fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8');
   const compute = app.slice(app.indexOf('function compute(request, label) {'), app.indexOf('\nfunction setMode('));
