@@ -35,7 +35,11 @@ const reopen=async(page,link)=>{
 const reset=async page=>{await page.locator('#reset').click();await expectState(page,'');};
 try {
  const files=await readdir(path.join(root,'dist/web'));
+ const explorerFiles=files.filter(f=>/^explorer\.[a-f0-9]{16}\.html$/.test(f));
+ assert.equal(explorerFiles.length,1,'export has one fingerprinted explorer page');
+ const explorerPath='/'+explorerFiles[0];
  for(const p of ['/','/index.html']){const response=await fetch(origin+p);assert.equal(response.status,200);serverChecks.push({path:p,status:response.status,mime:response.headers.get('content-type')});}
+ {const response=await fetch(origin+explorerPath);assert.equal(response.status,200);serverChecks.push({path:explorerPath,status:response.status,mime:response.headers.get('content-type')});}
  for(const extension of ['js','wasm']){
   const response=await fetch(origin+'/'+files.find(f=>f.endsWith('.'+extension)));assert.equal(response.headers.get('content-type'),types['.'+extension]);serverChecks.push({path:response.url,status:response.status,mime:response.headers.get('content-type')});
  }
@@ -51,7 +55,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>consoleLog.push({type:m.type(),text:m.text()}));
   page.on('response',r=>requests.push({url:new URL(r.url()).pathname,status:r.status()}));
   const firstRequest=requests.length,loadStarted=Date.now();
-  await page.goto(origin+(viewport.width===390?'/':'/index.html'));await expectState(page,'');
+  await page.goto(origin+explorerPath);await expectState(page,'');
   assert.equal(await page.locator('.explorer-canvas').isVisible(),true);
   assert.equal(await page.locator('#net [role=img][aria-label]').count(),54);
   assert.equal(requests.slice(firstRequest).some(r=>r.url.endsWith('.gz')),false,'initial visit has no solver data');
@@ -118,7 +122,7 @@ try {
   await page.locator('[data-move=F]').click();await expectState(page,mix+' F');assert.equal(new URL(page.url()).hash,'#local');
   const downloadEvent=page.waitForEvent('download');await page.locator('#share').click();const download=await downloadEvent;
   const sessionPath=path.join(out,`session-${viewport.width}.json`);await download.saveAs(sessionPath);
-  const stale=await context.newPage();await stale.goto(page.url());await idle(stale);assert.match(await stale.locator('#notice').textContent(),/saved session file/);await stale.close();
+  const stale=await context.newPage();await stale.goto(page.url());await idle(stale);assert.match(await stale.locator('#notice').textContent(),/saved session file/);assert.equal(new URL(stale.url()).hash,'#local');await stale.close();
   await reset(page);await page.locator('#algorithm').fill('');await page.locator('#session-file').setInputFiles(sessionPath);await page.waitForFunction(draft=>document.getElementById('algorithm').value===draft,draft);await expectState(page,mix+' F');assert.equal(await page.locator('#algorithm').inputValue(),draft);
   // Invalid batches and imports retain the current state, history and recovery.
   const saved=await snapshot(page);
@@ -162,10 +166,8 @@ try {
   const context=await fallbackBrowser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   const page=await context.newPage();page.on('pageerror',e=>fallbackErrors.push(e.message));page.on('console',m=>{if(m.type()==='error')fallbackErrors.push(m.text());});
-  for(const entry of ['/','/index.html']) {
-   await page.goto(origin+entry);await expectState(page,'');assert(await page.locator('#renderer-note').isVisible());assert.equal(await page.locator('.explorer-canvas').count(),0);
-   await page.locator('[data-move=R]').click();await expectState(page,'R');await page.locator('#undo').click();await expectState(page,'');await page.locator('#redo').click();await expectState(page,'R');
-  }
+  await page.goto(origin+explorerPath);await expectState(page,'');assert(await page.locator('#renderer-note').isVisible());assert.equal(await page.locator('.explorer-canvas').count(),0);
+  await page.locator('[data-move=R]').click();await expectState(page,'R');await page.locator('#undo').click();await expectState(page,'');await page.locator('#redo').click();await expectState(page,'R');
   for(const size of [2,3,4,5,6,7]) {
    await page.locator('#size').selectOption(String(size));await idle(page);await page.locator('#reset').click();await idle(page);
    assert.equal(await page.locator('#renderer-note').isVisible(),size===3);
@@ -173,7 +175,7 @@ try {
    await page.locator('#play').click();await page.waitForFunction(()=>document.getElementById('play').textContent==='Play');assert.equal(await page.locator('#cube').getAttribute('data-solved'),'true');
   }
   await page.locator('#size').selectOption('3');await idle(page);await page.screenshot({path:path.join(out,'fallback-390.png'),fullPage:true});
-  assert.deepEqual(fallbackErrors,[]);console.log('PASS WebGL disabled: root/index, CSS turns, undo/redo and known-state solve/playback 2–7');
+  assert.deepEqual(fallbackErrors,[]);console.log('PASS WebGL disabled: exported explorer, CSS turns, undo/redo and known-state solve/playback 2–7');
  } finally {await fallbackBrowser.close();}
  assert.deepEqual(errors,[]);
  const screenshots={source,files:{}};
