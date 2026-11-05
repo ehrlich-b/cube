@@ -50,8 +50,8 @@ async function ensureHyperView() {
  hyperView=new HyperView($("hypercube"),()=>{if(engine&&state&&!restoring)persistHash();},token=>safe(()=>manualTurn(token)));
 }
 const render3=view.render.bind(view),animate3=view.animate.bind(view);
-view.render=next=>next.dimension===4?hyperView.render(next):render3(next);
-view.animate=(token,duration)=>dimension===4?Promise.resolve():animate3(token,duration);
+view.render=next=>next.dimension>=4?hyperView.render(next):render3(next);
+view.animate=(token,duration)=>dimension>=4?Promise.resolve():animate3(token,duration);
 const inspector = createShowcaseInspector($("solve-inspector"), {
   decode: cfen => engine({op:"state", cfen}).state,
   display: next => view.render(next), current: () => state,
@@ -101,7 +101,7 @@ function updateControls(persist = true) {
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
   $("paint-use").disabled=locked;
-  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method")) && ["solve", "solve-method"].includes(id));
+  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method") || dimension===5) && ["solve", "solve-method"].includes(id));
   for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
   for (const id of ["tab-lesson", "tab-search", "start-lesson", "find"]) $(id).disabled = locked || !!job || size !== 3;
   $("undo").disabled = locked || historyIndex === 0;
@@ -147,15 +147,15 @@ function showState(next) {
 function configureSize(nextSize,nextDimension=3) {
   const dimensionChanged=dimension!==nextDimension;
   dimension=nextDimension;
-  document.querySelector('footer span:first-child').textContent=dimension===4?'Eight cells. New perspectives.':'Six faces. Endless possibilities.';
-  document.querySelector('footer span:last-child').textContent=dimension===4?'Explicit planes · No account needed':'WCA notation · No account needed';
+  document.querySelector('footer span:first-child').textContent=dimension===5?'Ten facets. Five dimensions.':dimension===4?'Eight cells. New perspectives.':'Six faces. Endless possibilities.';
+  document.querySelector('footer span:last-child').textContent=dimension>=4?'Explicit planes · No account needed':'WCA notation · No account needed';
   document.body.dataset.dimension=dimension;
-  document.querySelector('.state-card p.muted').textContent=dimension===4?'Save every move, your selected piece and view.':'CFEN records every sticker, including rotated grips.';
-  $("hypercube").hidden=dimension!==4;
+  document.querySelector('.state-card p.muted').textContent=dimension>=4?'Save every move, your selected piece and view.':'CFEN records every sticker, including rotated grips.';
+  $("hypercube").hidden=dimension<4;
   const netSelected = $("view-net").getAttribute("aria-pressed") === "true";
-  $("stage").hidden=dimension===4 || netSelected;
-  $("net").hidden=dimension===4 || !netSelected;
-  $("rewind-hyper").hidden=dimension!==4;
+  $("stage").hidden=dimension>=4 || netSelected;
+  $("net").hidden=dimension>=4 || !netSelected;
+  $("rewind-hyper").hidden=dimension<4;
   // Reduction tables are sizable. Reuse them for this size, without keeping
   // several dimensions' caches alive when a phone switches cube sizes.
   if (nextSize !== size || dimensionChanged) invalidateInput();
@@ -166,13 +166,13 @@ function configureSize(nextSize,nextDimension=3) {
   if (size === 3) saved3x3Method = $("solve-method").value;
   size = nextSize;
   initial = engine({ op: "state", size, dimension }).state;
-  $("size").value = dimension===4?`h${size}`:size;
-  $("size-label").textContent = dimension===4?`${size}⁴`:`${size} × ${size}`;
+  $("size").value = dimension===5?`h5-${size}`:dimension===4?`h${size}`:size;
+  $("size-label").textContent = dimension>=4?`${size}${dimension===5?"⁵":"⁴"}`:`${size} × ${size}`;
   $("layer-max").textContent = size;
   $("slice-focus").hidden = size < 8;
   $("slice-rail").max = size;
-  $("size-note").hidden = size === 3 && dimension!==4;
-  $("size-note").textContent = dimension===4 ? "Eight cells. Choose a cell, then a twist plane." : size > 7 ? "Explore every layer. Solve supports 2 × 2 to 7 × 7." : "Lessons, CFOP and Search are available on 3 × 3.";
+  $("size-note").hidden = size === 3 && dimension<4;
+  $("size-note").textContent = dimension===5 ? "Choose a facet, then a twist plane." : dimension===4 ? "Eight cells. Choose a cell, then a twist plane." : size > 7 ? "Explore every layer. Solve supports 2 × 2 to 7 × 7." : "Lessons, CFOP and Search are available on 3 × 3.";
   for (const option of $("solve-method").options) {
     option.hidden = option.disabled = (option.value === "reduction") === (size === 3);
   }
@@ -770,7 +770,7 @@ async function find() {
 }
 
 function randomScramble() {
-  return dimension===4?hyperMix($("mix-seed").value||"practice"):practiceMix($("mix-seed").value || "practice", size);
+  return dimension>=4?hyperMix($("mix-seed").value||"practice",dimension):practiceMix($("mix-seed").value || "practice", size);
 }
 
 async function mix() {
@@ -784,7 +784,7 @@ async function mix() {
       // Save each committed frame even while the next scramble turn animates.
       persistHash();
     }
-    notice(dimension===4?"50-move practice mix. Rewind follows your move history.":size === 3 ? "Fresh scramble. Try a sequence, a lesson, or a full solution." : size > 7 ? "Fresh scramble. Explore every layer." : "Fresh scramble. Explore layers or play a full solution.");
+    notice(dimension>=4?`${dimension===5?30:50}-move practice mix. Rewind follows your move history.`:size === 3 ? "Fresh scramble. Try a sequence, a lesson, or a full solution." : size > 7 ? "Fresh scramble. Explore every layer." : "Fresh scramble. Explore layers or play a full solution.");
   }
   finally { busy = false; updateControls(); }
 }
@@ -812,7 +812,7 @@ async function restoreHash(text, allowLarge = false) {
   if (portable.has("session")) return restoreSession(portable.get("session"), true);
   const params = new URLSearchParams(text);
   let newBase = params.get("state") || "";
-  if(newBase.startsWith("H4|"))throw new Error("Open a 4D session link instead.");
+  if(/^H[45]\|/.test(newBase))throw new Error("Open a hypercube session link instead.");
   const newScramble = params.get("scramble") || "";
   const alg = params.get("alg") || "";
   const sizeText = params.get("size") || "3";
@@ -896,7 +896,7 @@ function sessionData() {
   const saved = sequence ? { base: sequence.frames[0].cfen, moves: sequence.moves, index: sequence.index, kind: sequence.kind,
     title: sequence.title, selectedStage: sequence.selectedStage,
     stages: sequence.stages.map(stage => ({ ...stage, after: stage.after ? { cfen: stage.after.cfen } : undefined })) } : null;
-  if(dimension===4)return {version:2,dimension:4,size,...(showcase ? {showcase} : {}),base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble,sequence:saved,positions:sequence?[...historyPositions]:history.map(()=>-1)};
+  if(dimension>=4)return {version:2,dimension,size,...(showcase ? {showcase} : {}),base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble,sequence:saved,positions:sequence?[...historyPositions]:history.map(()=>-1)};
   const receipt = inspector.snapshot().receipt;
   return { version: 1, size, ...(showcase ? {showcase} : {}), history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
     explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw] },
@@ -944,7 +944,7 @@ async function restoreSession(source, useLatest = false) {
   busy = true;
   updateControls();
   try {
-    if(data.dimension===4)await ensureHyperView();
+    if(data.dimension>=4)await ensureHyperView();
     let lesson;
     if (saved?.kind === "CHECKPOINT") {
       const result = await compute({ op: "learn", cfen: saved.base }, "Restoring your beginner checkpoint…");
@@ -957,7 +957,7 @@ async function restoreSession(source, useLatest = false) {
     view.cancelDrag();
     showcase = data.showcase;
     freshState(prepared.history[data.cursor], data.scramble, data.base);
-    if(data.dimension===4)hyperView.restore(data.view);
+    if(data.dimension>=4)hyperView.restore(data.view);
     $("algorithm").value = data.draft;
     if (lesson) { showLesson(lesson); setMode("lesson"); }
     if (saved) {
@@ -1061,10 +1061,10 @@ $("cancel-search").addEventListener("click", () => job?.cancel());
 $("cancel-task").addEventListener("click", () => job?.cancel());
 $("size").addEventListener("change", () => safe(async()=>{
  const value=$("size").value;if(value.startsWith('h'))await ensureHyperView();
- configureSize(Number(value.replace('h','')),value.startsWith('h')?4:3);freshState(initial);notice(dimension===4?`${size}⁴ ready. Select a cell and plane.`:`${size} × ${size} cube ready.`);
+ configureSize(value==='h5-3'?3:Number(value.replace('h','')),value==='h5-3'?5:value.startsWith('h')?4:3);freshState(initial);notice(dimension>=4?`${size}${dimension===5?'⁵':'⁴'} ready. Select a facet and plane.`:`${size} × ${size} cube ready.`);
 }));
 $("rewind-hyper").addEventListener("click",()=>safe(async()=>{
- if(busy||dimension!==4||!scramble)return;
+ if(busy||dimension<4||!scramble)return;
  // This is history navigation, not a search or a general solution.
  restoreHistory(-historyIndex);notice("Rewound to before the practice mix. Redo retraces the saved moves.");
 }));
@@ -1109,7 +1109,7 @@ for (const mode of ["3d", "net"]) $(`view-${mode}`).addEventListener("click", ()
 $("import").addEventListener("click", () => safe(() => {
   const cfen = $("cfen").value.trim();
   if (!cfen) throw new Error("Enter a CFEN cube state before importing.");
-  if(cfen.startsWith("H4|"))throw new Error("Open a 4D session file or link instead.");
+  if(/^H[45]\|/.test(cfen))throw new Error("Open a hypercube session file or link instead.");
   const next = engine({ op: "state", cfen }).state;
   freshState(next, "", next.cfen);
   notice("Physical cube state imported.");
@@ -1165,7 +1165,7 @@ window.addEventListener("keydown", event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.target.closest("input,textarea,select,[contenteditable]")) return;
   if (event.key === "?") { event.preventDefault(); $("keyboard-help").togglePopover(); return; }
   if ($("keyboard-help").matches(":popover-open")) return;
-  if(dimension===4)return;
+  if(dimension>=4)return;
   const key = event.key.toLowerCase();
   if (/^[0-9]$/.test(key) && !busy && !job) {
     event.preventDefault();
@@ -1219,9 +1219,9 @@ function renderLog() {
   }
   if(end<history.length) {const more=document.createElement("span");more.textContent=`+${history.length-end} more`;log.append(more);}
 }
-globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,comparison:comparison.snapshot(),inspection:inspector.snapshot(),receipt:inspector.snapshot().receipt,session:structuredClone(sessionData()),camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension===4?hyperView.export():null,rendered:dimension===4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
+globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,comparison:comparison.snapshot(),inspection:inspector.snapshot(),receipt:inspector.snapshot().receipt,session:structuredClone(sessionData()),camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension>=4?hyperView.export():null,rendered:dimension>=4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
 
-globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
+globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, metrics:()=>hyperView?.metrics(), diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
 
 // Face grids are viewed from outside, with the top and front held fixed.
 const paintFaces = ['U','R','F','D','L','B'];

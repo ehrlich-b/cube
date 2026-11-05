@@ -107,15 +107,18 @@ func tokens(moves []cube.Move) []string {
 }
 
 func dispatch(req request) (any, error) {
-	if req.Dimension != 0 && req.Dimension != 3 && req.Dimension != 4 {
-		return nil, fmt.Errorf("dimension must be 3 or 4")
+	if req.Dimension != 0 && req.Dimension != 3 && req.Dimension != 4 && req.Dimension != 5 {
+		return nil, fmt.Errorf("dimension must be 3, 4 or 5")
 	}
-	if req.Dimension == 4 || strings.HasPrefix(req.CFEN, "H4|") {
+	if req.Dimension == 4 || req.Dimension == 5 || strings.HasPrefix(req.CFEN, "H4|") || strings.HasPrefix(req.CFEN, "H5|") {
 		switch req.Op {
 		case "state", "twist":
-			state, err := hypercube.Dispatch(req.Size, req.CFEN, req.Moves)
+			state, err := hypercube.DispatchND(req.Dimension, req.Size, req.CFEN, req.Moves)
 			return map[string]any{"state": state, "moves": strings.Fields(req.Moves)}, err
 		case "solve", "sequence":
+			if req.Dimension == 5 || strings.HasPrefix(req.CFEN, "H5|") {
+				return nil, fmt.Errorf("hypercubes support explicit twists; no solver is available")
+			}
 			var p *hypercube.Puzzle
 			var err error
 			if req.CFEN != "" {
@@ -552,7 +555,7 @@ func browserValue(value any) any {
 		}
 		return out
 	case hypercube.State:
-		return browserValue(map[string]any{"size": v.Size, "dimension": 4, "cfen": v.CFEN, "hash": v.Hash, "solved": v.Solved, "slots": v.Slots, "ids": v.IDs, "pieces": v.Pieces, "unverified": v.Unverified})
+		return browserValue(map[string]any{"size": v.Size, "dimension": v.Dimension, "cfen": v.CFEN, "hash": v.Hash, "solved": v.Solved, "slots": v.Slots, "ids": v.IDs, "pieces": v.Pieces, "unverified": v.Unverified})
 	case []hypercube.Slot:
 		out := make([]any, len(v))
 		for i, slot := range v {
@@ -560,7 +563,11 @@ func browserValue(value any) any {
 		}
 		return out
 	case hypercube.Vec:
-		return []any{v[0], v[1], v[2], v[3]}
+		out := make([]any, len(v))
+		for i, coordinate := range v {
+			out[i] = coordinate
+		}
+		return out
 	case snapshot:
 		return browserValue(map[string]any{"size": v.Size, "cfen": v.CFEN, "solved": v.Solved, "faces": v.Faces})
 	case *cube.ReductionReceipt:

@@ -2,12 +2,37 @@ import * as THREE from './three.module.js';
 export const axes = 'XYZW';
 export const viewPlanes = ['XY','XZ','XW','YZ','YW','ZW'];
 export const cellNames = ['X− · left','X+ · right','Y− · below','Y+ · above','Z− · back','Z+ · front','W− · inner','W+ · outer'];
-const palette = ['#e68542','#ed5261','#ead45a','#e9ece5','#578ee0','#56bb83','#a67ce3','#4bc7cf'];
+export const axes5 = 'XYZWV';
+export const viewPlanes5 = [...axes5].flatMap((a,i)=>[...axes5].slice(i+1).map(b=>a+b));
+export const facetNames = [...cellNames,'V− · near','V+ · far'];
+const palette = ['#e68542','#ed5261','#ead45a','#e9ece5','#578ee0','#56bb83','#a67ce3','#4bc7cf','#e599c7','#8aa16b'];
 const faces = [0,2,3,0,3,1,4,5,7,4,7,6,0,1,5,0,5,4,2,6,7,2,7,3,0,4,6,0,6,2,1,3,7,1,7,5];
 export function rotate4(point, angles) {
  const p=[...point];
  viewPlanes.forEach((plane,i)=>{const a=axes.indexOf(plane[0]),b=axes.indexOf(plane[1]),c=Math.cos(angles[i]),s=Math.sin(angles[i]);[p[a],p[b]]=[c*p[a]-s*p[b],s*p[a]+c*p[b]];});
  return p;
+}
+// Rotate in the full space before either perspective reduction. A bounded
+// positive denominator keeps the projection finite at and behind an eye point.
+export function rotate5(point, angles) {
+ const p=[...point];
+ viewPlanes5.forEach((plane,i)=>{const a=axes5.indexOf(plane[0]),b=axes5.indexOf(plane[1]),c=Math.cos(angles[i]),s=Math.sin(angles[i]);[p[a],p[b]]=[c*p[a]-s*p[b],s*p[a]+c*p[b]];});
+ return p;
+}
+export function project5(point, angles=null) {
+ const q=angles?rotate5(point,angles):point,f5=6/Math.max(.25,6-q[4]);
+ const p=q.slice(0,4).map(v=>v*f5),f4=6/Math.max(.25,6-p[3]);
+ return p.slice(0,3).map(v=>v*f4);
+}
+// The 24 square faces of a 4D sticker: six varying pairs, four fixed corners.
+// Each square has two triangles, sharing the same sixteen projected vertices.
+const sticker4Faces=[];
+for(let a=0;a<4;a++)for(let b=a+1;b<4;b++){
+ const fixed=[0,1,2,3].filter(i=>i!==a&&i!==b);
+ for(let bits=0;bits<4;bits++){
+  const base=((bits&1)<<fixed[0])+(((bits>>1)&1)<<fixed[1]);
+  sticker4Faces.push(base,base|(1<<a),base|(1<<a)|(1<<b),base,base|(1<<a)|(1<<b),base|(1<<b));
+ }
 }
 export class HyperView {
  constructor(root,onChange,onTwist) {
@@ -28,16 +53,7 @@ export class HyperView {
    // Moving focus must not activate the newly focused turn button.
    if(e.key==='Enter'&&e.target===this.stage){e.preventDefault();root.querySelector('#hyper-twists button').focus();}
   });
-  for(let cell=0;cell<8;cell++) {
-   const button=document.createElement('button');button.dataset.cell=cell;button.setAttribute('aria-label',`Focus ${cellNames[cell]}`);
-   button.innerHTML=`<span>${cellNames[cell]}</span><span class="atlas-colors" aria-hidden="true"></span>`;
-   button.onclick=()=>this.focusCell(cell);root.querySelector('#cell-atlas').append(button);
-  }
-  viewPlanes.forEach((plane,i)=>{
-   const label=document.createElement('label');label.textContent=plane;
-   const input=document.createElement('input');input.type='range';input.min=-3.14;input.max=3.14;input.step=.01;input.dataset.viewPlane=plane;input.setAttribute('aria-label',`Rotate view ${plane}`);
-   input.oninput=()=>{this.settings.angles[i]=Number(input.value);this.refresh();};label.append(input);root.querySelector('#hyper-rotations').append(label);
-  });
+  this.configureDimension(4);
   for(const [id,key] of [['face-shrink','faceShrink'],['sticker-shrink','stickerShrink'],['hyper-clip','clip']])root.querySelector('#'+id).oninput=e=>{this.settings[key]=Number(e.target.value);this.refresh();};
   try {
    this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.stage.append(this.renderer.domElement);
@@ -58,6 +74,36 @@ export class HyperView {
    new ResizeObserver(()=>this.draw()).observe(this.stage);
   }catch{this.stage.textContent='3D view unavailable. Choose a cell and plane below.';this.renderer=null;}
  }
+ configureDimension(dimension){
+  this.dimension=dimension;this.axes=dimension===5?axes5:axes;this.viewPlanes=dimension===5?viewPlanes5:viewPlanes;
+  this.names=dimension===5?facetNames:cellNames;
+  this.settings={angles:dimension===5?[.12,-.18,.2,.08,.1,-.12,.15,.1,-.15,.12]:[.18,-.28,.27,.1,.15,-.2],cell:1,piece:null,faceShrink:.66,stickerShrink:.82,clip:3};
+  this.root.querySelector('.eyebrow').textContent=dimension===5?'FIVE DIMENSIONS':'FOUR DIMENSIONS';
+  this.stage.setAttribute('aria-label',dimension===5?'Focused 5D facet and nine linked previews; choose a facet and twist plane':'4D puzzle; select a sticker, then choose its tangent plane');
+  this.root.querySelector('#cell-atlas').setAttribute('aria-label',dimension===5?'All ten facets':'All eight cells');
+  this.root.querySelector('#cell-atlas').previousElementSibling.textContent=dimension===5?'Which facet?':'Which cell?';
+  this.root.querySelector('#plane-chooser h2').textContent=dimension===5?'Twist this facet':'Twist this cell';
+  this.root.querySelector('#hyper-rotations').previousElementSibling.textContent=`Rotate the view · ${this.viewPlanes.length} planes`;
+  this.root.querySelector('#hyper-clip').closest('label').hidden=dimension===5;
+  this.root.querySelector('#face-shrink').closest('details').querySelector('summary').textContent=dimension===5?'Spacing':'Spacing & clipping';
+  const atlas=this.root.querySelector('#cell-atlas');atlas.replaceChildren();
+  this.names.forEach((name,cell)=>{
+   const button=document.createElement('button');button.dataset.cell=cell;button.title=name;button.setAttribute('aria-label',`Focus ${name}`);
+   button.innerHTML=`<span>${name}</span><span class="atlas-colors" aria-hidden="true"></span>`;
+   button.onclick=()=>this.focusCell(cell);atlas.append(button);
+  });
+  const rotations=this.root.querySelector('#hyper-rotations');rotations.replaceChildren();
+  this.viewPlanes.forEach((plane,i)=>{
+   const label=document.createElement('label');label.textContent=plane;
+   const input=document.createElement('input');input.type='range';input.min=-3.14;input.max=3.14;input.step=.01;input.dataset.viewPlane=plane;input.setAttribute('aria-label',`Rotate view ${plane}`);
+   input.oninput=()=>{this.settings.angles[i]=Number(input.value);this.refresh();};label.append(input);rotations.append(label);
+  });
+  if(this.renderer){
+   this.camera=dimension===5?new THREE.OrthographicCamera(-5,5,3.2,-3.2,.1,80):new THREE.PerspectiveCamera(40,1,.1,80);
+   if(dimension===5)this.camera.position.set(0,0,20);else this.camera.position.set(5,3.8,8);
+   this.camera.lookAt(0,0,0);this.renderer.domElement.setAttribute('aria-label',`${dimension}D puzzle`);
+  }
+ }
  export(){return structuredClone(this.settings);}
  clearChoice(focus=false){
   const drag=this.drag;this.drag=null;
@@ -70,6 +116,7 @@ export class HyperView {
  restore(settings){this.clearChoice();this.settings=structuredClone(settings);this.refresh(false);}
  focusCell(cell){
   this.clearChoice();this.settings.cell=cell;
+  if(this.dimension===5){this.refresh();return;}
   // A proper plane rotation brings either W facet into the spatial view.
   const axis=Math.floor(cell/2),sign=cell%2?1:-1;
   this.settings.angles=[0,0,0,0,0,0];
@@ -80,7 +127,7 @@ export class HyperView {
   this.refresh();
  }
  select(slot){this.clearChoice();const id=this.state.ids[slot];this.settings.piece=id;this.settings.cell=this.state.slots[slot].cell;this.refresh();}
- render(state){if(this.state?.size!==state.size)this.settings.piece=null;this.state=state;this.refresh(false);}
+ render(state){if(this.dimension!==state.dimension)this.configureDimension(state.dimension);if(this.state?.size!==state.size)this.settings.piece=null;this.state=state;this.refresh(false);}
  refresh(notify=true){
   if(!this.state)return;
   const s=this.settings,n=this.state.size;
@@ -88,14 +135,14 @@ export class HyperView {
    const cell=Number(button.dataset.cell);button.setAttribute('aria-pressed',String(cell===s.cell));
    button.querySelector('.atlas-colors').replaceChildren(...this.state.slots.flatMap((slot,i)=>slot.cell===cell?[Object.assign(document.createElement('i'),{style:`background:${palette[this.state.slots[this.state.ids[i]].cell]}`})]:[]));
   }
-  this.root.querySelector('#hyper-selection').textContent=s.piece===null?`${this.state.pieces} pieces · ${this.state.ids.length} stickers`:`Piece ${this.state.slots[s.piece].position.join(', ')} selected`;
-  const tangent=[...axes].filter((_,i)=>i!==Math.floor(s.cell/2));
-  const planes=[tangent[0]+tangent[1],tangent[0]+tangent[2],tangent[1]+tangent[2]];
+  this.root.querySelector('#hyper-selection').textContent=this.dimension===5?`${this.names[s.cell]} · 81 stickers${s.piece===null?'':` · piece ${this.state.slots[s.piece].position.join(',')}`}`:s.piece===null?`${this.state.pieces} pieces · ${this.state.ids.length} stickers`:`Piece ${this.state.slots[s.piece].position.join(', ')} selected`;
+  const tangent=[...this.axes].filter((_,i)=>i!==Math.floor(s.cell/2));
+  const planes=tangent.flatMap((a,i)=>tangent.slice(i+1).map(b=>a+b));
   const twistRoot=this.root.querySelector('#hyper-twists'),focusedToken=twistRoot.contains(document.activeElement)?document.activeElement.dataset.hyperMove:null;twistRoot.replaceChildren();
   for(const plane of planes){
    const row=document.createElement('div');row.className='plane-row';const name=document.createElement('strong');name.textContent=plane;row.append(name);
    for(const [suffix,label] of [['','+90°'],["'",'−90°'],['2','180°']]){
-    const token=axes[Math.floor(s.cell/2)]+(s.cell%2?'+':'-')+':'+plane+suffix;
+    const token=this.axes[Math.floor(s.cell/2)]+(s.cell%2?'+':'-')+':'+plane+suffix;
     const button=document.createElement('button');button.textContent=label;button.dataset.hyperMove=token;button.setAttribute('aria-label',`Twist ${token}`);button.onclick=()=>{this.stage.focus({preventScroll:true});this.onTwist(token);};row.append(button);
    }twistRoot.append(row);
   }
@@ -106,10 +153,11 @@ export class HyperView {
   if(notify)this.onChange();
  }
  geometry(){
+  if(this.dimension===5){this.geometry5();return;}
   const positions=[],colors=[],picks=[];this.centers=[];this.visibleSlots=[];
   const s=this.settings,n=this.state.size;
   const selected=s.piece===null?null:this.state.slots[s.piece].position;
-  const project=p=>{const q=rotate4(p,s.angles);const factor=4/(4-q[3]);return q.slice(0,3).map(v=>v*factor);};
+  const project=p=>{const q=rotate4(p,s.angles);const factor=4/Math.max(.25,4-q[3]);return q.slice(0,3).map(v=>v*factor);};
   for(let i=0;i<this.state.slots.length;i++){
    const slot=this.state.slots[i],normalAxis=Math.floor(slot.cell/2),tangent=[0,1,2,3].filter(a=>a!==normalAxis),id=this.state.ids[i];
    const center=slot.position.map((v,a)=>a===normalAxis?(slot.cell%2?1:-1)*1.55:v/n*s.faceShrink*1.5);
@@ -126,10 +174,43 @@ export class HyperView {
   const pickGeometry=geometry.clone();pickGeometry.setAttribute('color',new THREE.Float32BufferAttribute(picks,3));this.pickMesh?.geometry.dispose();
   this.pickMesh=new THREE.Mesh(pickGeometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}));this.pickScene.add(this.pickMesh);
  }
+ geometry5(){
+  const positions=[],colors=[],picks=[];this.centers=[];this.visibleSlots=[];
+  const s=this.settings,n=this.state.size,other=Array.from({length:10},(_,i)=>i).filter(i=>i!==s.cell);
+  const selected=s.piece===null?null:this.state.slots[s.piece].position;
+  for(let i=0;i<this.state.slots.length;i++){
+   const slot=this.state.slots[i],normal=Math.floor(slot.cell/2),tangent=[0,1,2,3,4].filter(a=>a!==normal),id=this.state.ids[i];
+   // Align each facet's four tangent axes with the four local coordinates.
+   // A sign correction keeps the alignment a proper rotation.
+   const orient=p=>[...tangent.map(a=>p[a]),p[normal]*(normal%2?-1:1)];
+   const center=slot.position.map((v,a)=>a===normal?(slot.cell%2?1:-1)*1.55:v/n*s.faceShrink*1.5);
+   const tile=other.indexOf(slot.cell),focused=slot.cell===s.cell,scale=focused?1.65:.38;
+   const offset=focused?[-1.65,0]:[2.05+tile%3*.95,1.2-Math.floor(tile/3)*1.2];
+   const project=p=>{const q=project5(orient(rotate5(p,s.angles)));return [q[0]*scale+offset[0],q[1]*scale+offset[1],q[2]*scale];};
+   this.centers.push(project(center));this.visibleSlots.push(i);
+   const corners=[];
+   for(let corner=0;corner<16;corner++){
+    const p=[...center];tangent.forEach((a,j)=>p[a]+=((corner>>j&1)?1:-1)*s.faceShrink*s.stickerShrink*.73/n);corners.push(project(p));
+   }
+   const same=selected&&this.state.slots[id].position.every((v,a)=>v===selected[a]);
+   const color=new THREE.Color(same?'#fff4b6':palette[this.state.slots[id].cell]);
+   for(const corner of sticker4Faces){positions.push(...corners[corner]);colors.push(color.r,color.g,color.b);picks.push(((i+1)&255)/255,((i+1)>>8)/255,0);}
+  }
+  this.mesh?.geometry.dispose();this.mesh?.material.dispose();this.pickMesh?.geometry.dispose();this.pickMesh?.material.dispose();
+  if(this.mesh)this.scene.remove(this.mesh);if(this.pickMesh)this.pickScene.remove(this.pickMesh);
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  this.mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));this.scene.add(this.mesh);
+  const pickGeometry=geometry.clone();pickGeometry.setAttribute('color',new THREE.Float32BufferAttribute(picks,3));
+  this.pickMesh=new THREE.Mesh(pickGeometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}));this.pickScene.add(this.pickMesh);
+ }
+ metrics(){
+  this.draw();
+  return this.renderer?{triangles:this.renderer.info.render.triangles,calls:this.renderer.info.render.calls,stickers:this.visibleSlots.length,finite:[...this.mesh.geometry.attributes.position.array].every(Number.isFinite)}:null;
+ }
  draw(){
   if(!this.renderer||this.root.hidden)return;
   const {width,height}=this.stage.getBoundingClientRect();if(!width||!height)return;
-  this.renderer.setSize(width,height,false);this.camera.aspect=width/height;this.camera.updateProjectionMatrix();
+  this.renderer.setSize(width,height,false);if(this.dimension===5){const halfHeight=Math.max(2.7,5*height/width);this.camera.left=-5;this.camera.right=5;this.camera.top=halfHeight;this.camera.bottom=-halfHeight;}else this.camera.aspect=width/height;this.camera.updateProjectionMatrix();
   this.renderer.setRenderTarget(null);this.renderer.render(this.scene,this.camera);
  }
  pick(x,y){
@@ -158,7 +239,7 @@ export class HyperView {
   x=box.left+(Math.floor((x-box.left)/box.width*width)+.5)/width*box.width;
   y=box.top+(Math.floor((y-box.top)/box.height*height)+.5)/height*box.height;
   ray.setFromCamera(new THREE.Vector2((x-box.left)/box.width*2-1,1-(y-box.top)/box.height*2),this.camera);
-  this.mesh.updateMatrixWorld(true);const hit=ray.intersectObject(this.mesh)[0];return hit?this.visibleSlots[Math.floor(hit.faceIndex/12)]:null;
+  this.mesh.updateMatrixWorld(true);const hit=ray.intersectObject(this.mesh)[0];return hit?this.visibleSlots[Math.floor(hit.faceIndex/(this.dimension===5?48:12))]:null;
  }
  screenPoint(slot){if(!this.centers[slot])return null;const box=this.stage.getBoundingClientRect(),p=new THREE.Vector3(...this.centers[slot]).project(this.camera);return [box.left+(p.x+1)*box.width/2,box.top+(1-p.y)*box.height/2];}
 }

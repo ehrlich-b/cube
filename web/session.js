@@ -8,7 +8,7 @@ export const HYPER_MOVE_LIMIT = 8192;
 export const MOVE_LIMIT = 4096;
 export const byteLength = text => new TextEncoder().encode(text).length;
 const moveToken = value => text(value, 8) && /^(?:(?:[1-9]|1[0-9]|20)?[URFDLB]w?|[MESxyz])(?:'|2)?$/.test(value);
-const hyperMoveToken = value => text(value, 6) && /^[XYZW][+-]:[XYZW]{2}(?:2|')?$/.test(value);
+const hyperMoveToken = value => text(value, 6) && /^[XYZWV][+-]:[XYZWV]{2}(?:2|')?$/.test(value);
 const fail = () => { throw new Error("Invalid session file."); };
 const text = (value, max) => typeof value === "string" && value.length <= max;
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
@@ -49,7 +49,7 @@ export function parseSession(source, engine) {
   const state = cfen => {
     if (!text(cfen, 4808) || !cfen) fail();
     const next = engine({ op: "state", size: data.size, cfen }).state;
-    if (next.dimension === 4 || next.cfen !== cfen) fail();
+    if (next.dimension >= 4 || next.cfen !== cfen) fail();
     return next;
   };
   // Validate provenance too, even though it is only displayed as a label.
@@ -109,25 +109,25 @@ export function sessionSize(text) {
 
 // Version 2 stores exact twist provenance once; v1 readers above are retained.
 function parseHyperSession(d,engine) {
- if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','sequence','positions','showcase'])||d.dimension!==4||![2,3].includes(d.size)||
-  !text(d.base,4808)||!d.base.startsWith('H4|')||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HYPER_HISTORY_LIMIT||
+ if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','sequence','positions','showcase'])||!((d.dimension===4&&[2,3].includes(d.size))||(d.dimension===5&&d.size===3))||
+  !text(d.base,4808)||!d.base.startsWith(`H${d.dimension}|`)||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HYPER_HISTORY_LIMIT||
   d.moves.some(m=>!hyperMoveToken(m))||!integer(d.cursor,0,d.moves.length))fail();
  validateShowcase(d.showcase,engine);
  const v=d.view;
- if(!keys(v,['angles','cell','piece','faceShrink','stickerShrink','clip'])||!Array.isArray(v.angles)||v.angles.length!==6||
-  v.angles.some(a=>!Number.isFinite(a)||Math.abs(a)>Math.PI)||!integer(v.cell,0,7)||
-  !(v.piece===null||integer(v.piece,0,8*d.size**3-1))||!Number.isFinite(v.faceShrink)||v.faceShrink<.35||v.faceShrink>.88||
+ if(!keys(v,['angles','cell','piece','faceShrink','stickerShrink','clip'])||!Array.isArray(v.angles)||v.angles.length!==d.dimension*(d.dimension-1)/2||
+  v.angles.some(a=>!Number.isFinite(a)||Math.abs(a)>Math.PI)||!integer(v.cell,0,2*d.dimension-1)||
+  !(v.piece===null||integer(v.piece,0,2*d.dimension*d.size**(d.dimension-1)-1))||!Number.isFinite(v.faceShrink)||v.faceShrink<.35||v.faceShrink>.88||
   !Number.isFinite(v.stickerShrink)||v.stickerShrink<.45||v.stickerShrink>.96||!Number.isFinite(v.clip)||v.clip< -2||v.clip>3)fail();
  const state=cfen=>{
-  if(!text(cfen,4808)||!cfen.startsWith('H4|'))fail();
-  const next=engine({op:'state',dimension:4,size:d.size,cfen}).state;
-  if(next.cfen!==cfen||next.dimension!==4||next.size!==d.size)fail();
+  if(!text(cfen,4808)||!cfen.startsWith(`H${d.dimension}|`))fail();
+  const next=engine({op:'state',dimension:d.dimension,size:d.size,cfen}).state;
+  if(next.cfen!==cfen||next.dimension!==d.dimension||next.size!==d.size)fail();
   return next;
  };
  const history=[state(d.base)];
  for(const move of d.moves)history.push(engine({op:'twist',cfen:history.at(-1).cfen,moves:move}).state);
  // Provenance is bounded and must use the same explicit tangent-plane syntax.
- if(d.scramble)engine({op:'twist',dimension:4,size:d.size,moves:d.scramble});
+ if(d.scramble)engine({op:'twist',dimension:d.dimension,size:d.size,moves:d.scramble});
  let sequence=null;
  if(d.sequence!==undefined&&d.sequence!==null){
   const s=d.sequence;
@@ -137,7 +137,7 @@ function parseHyperSession(d,engine) {
    !Array.isArray(s.stages)||s.stages.length>32||JSON.stringify(s.stages).length>262144||
    !(s.selectedStage===null||integer(s.selectedStage,0,s.stages.length-1)))fail();
   const frames=[state(s.base)];
-  for(const move of s.moves)frames.push(engine({op:'twist',dimension:4,size:d.size,cfen:frames.at(-1).cfen,moves:move}).state);
+  for(const move of s.moves)frames.push(engine({op:'twist',dimension:d.dimension,size:d.size,cfen:frames.at(-1).cfen,moves:move}).state);
   if(s.stages.length&&s.stages.flatMap(stage=>stage?.moves).join(' ')!==s.moves.join(' '))fail();
   let end=0;
   for(const stage of s.stages){

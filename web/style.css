@@ -63,13 +63,15 @@ button.primary, button.secondary, .algorithm-actions button, .checkpoints button
 #plane-prompt {font-size:12px;margin:0}.needs-choice {outline:2px solid #b17c20;outline-offset:6px}
 #hyper-rotations {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .hyper-controls label {display:flex;align-items:center;font-size:12px;gap:8px}.hyper-controls input {min-width:0;width:100%}.hyper-controls summary {font-size:12px;cursor:pointer}
-body[data-dimension="4"] .control-card,body[data-dimension="4"] .view-toggle,body[data-dimension="4"] .viewer-foot {display:none}
+body:is([data-dimension="4"],[data-dimension="5"]) .control-card,body:is([data-dimension="4"],[data-dimension="5"]) .view-toggle,body:is([data-dimension="4"],[data-dimension="5"]) .viewer-foot {display:none}
 body[data-dimension="4"] #solve-method {display:none}
-body[data-dimension="4"] .workspace {grid-template-columns:1fr;max-width:850px;margin:auto}
-body[data-dimension="4"] #rewind-hyper {margin:8px 18px}body[data-dimension="4"] .intro {margin-bottom:14px}
+body:is([data-dimension="4"],[data-dimension="5"]) .workspace {grid-template-columns:1fr;max-width:850px;margin:auto}
+body:is([data-dimension="4"],[data-dimension="5"]) #rewind-hyper {margin:8px 18px}body[data-dimension="4"] .intro {margin-bottom:14px}
 @media(max-width:600px){#hypercube{padding:0 10px 12px}#hyper-stage{height:240px}.hyper-heading{font-size:10px}.hyper-heading .eyebrow{font-size:10px}#cell-atlas button{font-size:10px}body[data-dimension="4"] .intro .lede{display:none}body[data-dimension="4"] .intro h1{font-size:26px}body[data-dimension="4"] .intro .eyebrow{display:none}}
 
-body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimension="4"] #export {display:none}
+body[data-dimension="5"] .solve-actions {display:none}
+
+body:is([data-dimension="4"],[data-dimension="5"]) #cfen,body:is([data-dimension="4"],[data-dimension="5"]) #import,body:is([data-dimension="4"],[data-dimension="5"]) #export {display:none}
 @media(min-width:900px){.hyper-controls {grid-template-columns:1fr 1fr;column-gap:24px}#hyper-stage {height:260px}}
 @media(max-width:600px){#hyper-stage {height:230px}}
 
@@ -203,3 +205,17 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
 .paint-grid button { min-width:0; width:100%; aspect-ratio:1; padding:0; border:1px solid #666; border-radius:3px; }
 .paint-face > button { padding:3px; font-size:12px; }
 #paint-error { color:#a12c20; }
+
+/* A focused facet sits beside nine small linked previews. */
+body[data-dimension="5"] #cell-atlas {grid-template-columns:repeat(5,minmax(0,1fr))}
+body[data-dimension="5"] #hyper-twists {display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+body[data-dimension="5"] .plane-row {gap:3px;flex-wrap:wrap}
+body[data-dimension="5"] .plane-row strong {width:100%}
+body[data-dimension="5"] .plane-row button {padding:5px 7px;flex:1;min-height:36px}
+body[data-dimension="5"] .atlas-colors {grid-template-columns:repeat(9,1fr)}
+body[data-dimension="5"] .atlas-colors i {height:2px}
+body[data-dimension="5"] #cell-atlas button {min-height:44px}
+body[data-dimension="5"] .hyper-heading {flex-wrap:wrap;margin-bottom:6px}
+body[data-dimension="5"] #hyper-selection {font-weight:600}
+body[data-dimension="5"] #hyper-stage {height:280px}
+@media(max-width:600px){body[data-dimension="5"] .intro {display:none}body[data-dimension="5"] #hyper-stage {height:220px}body[data-dimension="5"] .hyper-controls {gap:10px}body[data-dimension="5"] #cell-atlas button {padding:5px 3px;font-size:10px}body[data-dimension="5"] #hyper-selection {font-size:12px}}
