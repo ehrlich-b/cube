@@ -62,7 +62,7 @@ try{
   assert.equal(await page.locator('.atlas-colors i').count(),810);
   assert.equal(home.capabilities.knownStateSolve,false);
   const metrics=await page.evaluate(()=>hyperExplorer.metrics());
-  assert.ok(metrics&&metrics.finite);assert.equal(metrics.stickers,810);
+  assert.ok(metrics&&metrics.finite&&metrics.inFrame);assert.equal(metrics.stickers,810);
   assert.equal(metrics.triangles,38880);assert.equal(metrics.calls,1);
   const projection=await page.evaluate(async()=>{
    const {project5,rotate5}=await import('./hyper-view.js'),zero=Array(10).fill(0);
@@ -104,7 +104,7 @@ try{
    const box=await slider.boundingBox();await page.mouse.click(box.x+box.width*.62,box.y+box.height/2);
    await slider.focus();await page.keyboard.press('ArrowRight');const after=await snap(page);
    sameView(before,after);assert.notDeepEqual(after.hyperView.angles,before.hyperView.angles);
-   assert.ok((await page.evaluate(()=>hyperExplorer.metrics())).finite);
+   const rotatedMetrics=await page.evaluate(()=>hyperExplorer.metrics());assert.ok(rotatedMetrics.finite&&rotatedMetrics.inFrame);
    viewChecks.push({pair:await slider.getAttribute('data-view-plane'),hash:after.state.hash});
   }
   await page.locator('summary').filter({hasText:'Rotate the view'}).click();

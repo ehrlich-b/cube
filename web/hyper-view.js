@@ -178,22 +178,35 @@ export class HyperView {
   const positions=[],colors=[],picks=[];this.centers=[];this.visibleSlots=[];
   const s=this.settings,n=this.state.size,other=Array.from({length:10},(_,i)=>i).filter(i=>i!==s.cell);
   const selected=s.piece===null?null:this.state.slots[s.piece].position;
+  const stickers=[],bounds=Array.from({length:10},()=>({min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]}));
   for(let i=0;i<this.state.slots.length;i++){
    const slot=this.state.slots[i],normal=Math.floor(slot.cell/2),tangent=[0,1,2,3,4].filter(a=>a!==normal),id=this.state.ids[i];
    // Align each facet's four tangent axes with the four local coordinates.
    // A sign correction keeps the alignment a proper rotation.
    const orient=p=>[...tangent.map(a=>p[a]),p[normal]*(normal%2?-1:1)];
    const center=slot.position.map((v,a)=>a===normal?(slot.cell%2?1:-1)*1.55:v/n*s.faceShrink*1.5);
-   const tile=other.indexOf(slot.cell),focused=slot.cell===s.cell,scale=focused?1.65:.38;
-   const offset=focused?[-1.65,0]:[2.05+tile%3*.95,1.2-Math.floor(tile/3)*1.2];
-   const project=p=>{const q=project5(orient(rotate5(p,s.angles)));return [q[0]*scale+offset[0],q[1]*scale+offset[1],q[2]*scale];};
-   this.centers.push(project(center));this.visibleSlots.push(i);
+   const project=p=>project5(orient(rotate5(p,s.angles)));
    const corners=[];
    for(let corner=0;corner<16;corner++){
     const p=[...center];tangent.forEach((a,j)=>p[a]+=((corner>>j&1)?1:-1)*s.faceShrink*s.stickerShrink*.73/n);corners.push(project(p));
    }
-   const same=selected&&this.state.slots[id].position.every((v,a)=>v===selected[a]);
-   const color=new THREE.Color(same?'#fff4b6':palette[this.state.slots[id].cell]);
+   const bound=bounds[slot.cell];
+   for(const p of corners)for(let a=0;a<3;a++){bound.min[a]=Math.min(bound.min[a],p[a]);bound.max[a]=Math.max(bound.max[a],p[a]);}
+   stickers.push({center:project(center),corners,cell:slot.cell,id});
+  }
+  // Fit the complete projected facet, including its depth displacement, into
+  // its allotted preview. Uniform scale preserves shape during view rotation.
+  const transforms=bounds.map((b,cell)=>{
+   const focused=cell===s.cell,tile=other.indexOf(cell),half=b.max.map((v,a)=>Math.max(.001,(v-b.min[a])/2));
+   const scale=focused?Math.min(2.4/half[0],2.35/half[1],5/half[2]):.38/Math.max(...half);
+   const center=b.max.map((v,a)=>(v+b.min[a])/2),offset=focused?[-1.65,0]:[2.05+tile%3*.95,1.2-Math.floor(tile/3)*1.2];
+   return p=>p.map((v,a)=>(v-center[a])*scale+(offset[a]||0));
+  });
+  for(let i=0;i<stickers.length;i++){
+   const sticker=stickers[i],transform=transforms[sticker.cell],corners=sticker.corners.map(transform);
+   this.centers.push(transform(sticker.center));this.visibleSlots.push(i);
+   const same=selected&&this.state.slots[sticker.id].position.every((v,a)=>v===selected[a]);
+   const color=new THREE.Color(same?'#fff4b6':palette[this.state.slots[sticker.id].cell]);
    for(const corner of sticker4Faces){positions.push(...corners[corner]);colors.push(color.r,color.g,color.b);picks.push(((i+1)&255)/255,((i+1)>>8)/255,0);}
   }
   this.mesh?.geometry.dispose();this.mesh?.material.dispose();this.pickMesh?.geometry.dispose();this.pickMesh?.material.dispose();
@@ -205,7 +218,10 @@ export class HyperView {
  }
  metrics(){
   this.draw();
-  return this.renderer?{triangles:this.renderer.info.render.triangles,calls:this.renderer.info.render.calls,stickers:this.visibleSlots.length,finite:[...this.mesh.geometry.attributes.position.array].every(Number.isFinite)}:null;
+  if(!this.renderer)return null;
+  const points=this.mesh.geometry.attributes.position.array;
+  const inFrame=this.dimension!==5||points.every((v,i)=>i%3===0?v>=this.camera.left&&v<=this.camera.right:i%3===1?v>=this.camera.bottom&&v<=this.camera.top:true);
+  return {triangles:this.renderer.info.render.triangles,calls:this.renderer.info.render.calls,stickers:this.visibleSlots.length,finite:points.every(Number.isFinite),inFrame};
  }
  draw(){
   if(!this.renderer||this.root.hidden)return;
