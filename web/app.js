@@ -628,15 +628,16 @@ async function replanFollow(reenter) {
       if (faces.some(face => face.length !== size*size || !/^[WYROBG]+$/.test(face))) throw new Error(`Enter ${size*size} colors for every face.`);
       next = engine({op:"state", cfen:state.cfen.split("|")[0]+"|"+faces.join("/")}).state;
     } else next = engine({op:"twist", cfen:state.cfen, moves:$("follow-correction").value}).state;
+    busy = true; updateControls();
     // Keep the existing checkpoint recoverable until the solver accepts the correction.
     const result = await computeSequence({op:"solve", cfen:next.cfen, method:$("solve-method").value, prepareFrames:false}, "Replanning from your real cube…");
     const frames = await sequenceFrames(result.moves, result.stages || [], result.state.cfen, null, next);
     freshState(next, "", next.cfen);
     await prepareSequence(result.moves, "SOLUTION", "Your corrected path to solved", result.state.cfen, result.stages || [], frames);
-    startFollow();
+    busy = false; startFollow();
     notice("New solution ready. Continue with your corrected cube.");
   } catch (error) { $("follow-error").textContent = error.message; }
-  updateControls();
+  finally { busy = false; updateControls(); }
 }
 
 $("follow-start").addEventListener("click", startFollow);
