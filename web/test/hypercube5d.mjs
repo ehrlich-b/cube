@@ -238,8 +238,29 @@ try{
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const renderer=await page.evaluate(()=>{const gl=document.querySelector('#hyper-stage canvas').getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info');return ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);});
   assert.match(renderer,/swiftshader/i);
-  const frameMs=await page.evaluate(()=>{const samples=[];for(let i=0;i<5;i++)samples.push(hyperExplorer.frameTime());return samples;});
-  perf.push({dimension,width,renderer,frameMs,metrics});
+  await page.locator('summary').filter({hasText:'Rotate the view'}).click();
+  await page.locator('#hyper-stage').scrollIntoViewIfNeeded();
+  const beforeTiming=await snap(page);
+  const frameMs=await page.evaluate(()=>{
+   const slider=document.querySelector('[data-view-plane]'),canvas=document.querySelector('#hyper-stage canvas');
+   const gl=canvas.getContext('webgl2'),pixel=new Uint8Array(4),samples=[];
+   const box=canvas.getBoundingClientRect();
+   if(box.bottom<=0||box.top>=innerHeight||box.right<=0||box.left>=innerWidth)throw Error('Canvas is outside the viewport');
+   // Complete any earlier work before timing the input handler, including its
+   // geometry rebuild and draw, through synchronous framebuffer readback.
+   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+   for(let i=0;i<5;i++){
+    const start=performance.now();
+    slider.value=String(Number(slider.value)+(i%2===0?.01:-.01));
+    slider.dispatchEvent(new Event('input',{bubbles:true}));
+    gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+    samples.push(performance.now()-start);
+   }
+   if(gl.getError()!==gl.NO_ERROR)throw Error('Framebuffer readback failed');
+   return samples;
+  });
+  sameView(beforeTiming,await snap(page));
+  perf.push({dimension,width,renderer,measurement:'view slider input through synchronous framebuffer readback',frameMs,metrics});
   checks.push({dimension,width,viewChecks,turns,session:'file fallback, fresh context',screenshots:[`d${dimension}-${width}-zero.png`,`d${dimension}-${width}-one.png`,`d${dimension}-${width}-mix.png`]});
   await context.close();console.log(`PASS 3^${dimension} at ${width}: ${turns.length} exact turns, ${viewChecks.length} rotations and file session`);
  }
