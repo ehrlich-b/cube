@@ -827,31 +827,30 @@ supported public solver package for external Go modules; use the CLI boundary
 for external integration. The example demonstrates internal implementation use.
 
 
+The public `solver` package accepts concrete, physically legal 3×3 CFEN. It
+uses the default Kociemba search; it does not offer wildcard solving, tuning,
+or a cancellation guarantee. `*solver.Error` exposes a stable `Kind`
+(`InvalidCFEN`, `UnsupportedSize`, `InvalidState`, or `SolveFailure`) and a
+diagnostic `Message`. The returned `Result` has `Solution` (move notation)
+and `FinalCFEN` (canonical YB orientation). Install or distribute the module
+only when a release is available; the existing clone/build route remains the
+way to run the application.
+
 ```go
 package main
 
 import (
-	"fmt"
+    "fmt"
+    "log"
 
-	"github.com/ehrlich-b/cube/internal/cfen"
-	"github.com/ehrlich-b/cube/internal/cube"
+    "github.com/ehrlich-b/cube/solver"
 )
 
 func main() {
-	c := cube.NewCube(3)
-	moves, _ := cube.ParseMoves("R U R' U'")
-	c.ApplyMoves(moves)
-
-	fmt.Println(c.String())               // ASCII unfolded layout
-	fmt.Println(c.StringWithColor(true))  // colored
-	fmt.Println("solved:", c.IsSolved())
-
-	cfenStr, _ := cfen.GenerateCFEN(c)    // YB|... state string
-	fmt.Println(cfenStr)
-
-	for _, alg := range cube.LookupAlgorithm("Sune") {
-		fmt.Printf("%s (%s): %s\n", alg.Name, alg.CaseID, alg.Moves)
-	}
+    result, err := solver.Solve3x3("YB|YYBYYBYYB/R9/BBWBBWBBW/WWGWWGWWG/O9/YGGYGGYGG")
+    if err != nil { log.Fatal(err) }
+    fmt.Println(result.Solution)
+    fmt.Println(result.FinalCFEN)
 }
 ```
 
