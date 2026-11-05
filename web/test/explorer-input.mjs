@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {historyRestore} from './history-restore.mjs';
+import {manualDuringCompute,queuedPlayback} from './input-availability.mjs';
 import assert from "node:assert/strict";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -255,6 +256,17 @@ try {
     await page.locator("#reset").click();
     await page.locator("#turn-width").selectOption("single");
     return { tokens: ["10Rw", "10Uw", "10Fw"], commits: 3 };
+  });
+  await check("A2 enabled manual turns interrupt computation", async () => {
+    const records = await manualDuringCompute(page);
+    await page.locator('#reset').click();
+    return { records };
+  });
+  await check("A2 pending manual turns exclude playback", async () => {
+    const record = await queuedPlayback(page);
+    await page.locator('#reset').click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    return record;
   });
   await check("A2 pending history restore preserves committed moves", async () => {
     const result = await historyRestore(page);

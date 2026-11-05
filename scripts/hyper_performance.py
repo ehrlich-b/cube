@@ -17,8 +17,12 @@ def summarize(sample, source, width, height):
     assert sample['dimension'] == 4 and sample['size'] == 3, 'expected 3⁴'
     assert sample['measurement'] == 'headless-browser-emulation', 'emulation label'
     assert sample['qualification'] is False, 'physical qualification forbidden'
-    for key in ('platform', 'osVersion', 'browser', 'userAgent', 'host'):
+    for key in ('platform', 'osVersion', 'browser', 'userAgent'):
         assert isinstance(sample[key], str) and sample[key], key
+    machine = sample.get('machine')
+    assert isinstance(machine, dict), 'machine'
+    for key in ('cores', 'memoryBytes'):
+        assert type(machine.get(key)) is int and machine[key] > 0, key
     for key in ('frameMs', 'inputMs'):
         values = sample[key]
         assert isinstance(values, list) and len(values) == 120, key
@@ -31,6 +35,7 @@ def summarize(sample, source, width, height):
     return {
         'measurement': sample['measurement'], 'qualification': False,
         'dimension': 4, 'size': 3, 'viewport': sample['viewport'],
+        'machine': {key: machine[key] for key in ('cores', 'memoryBytes')},
         'samples': len(sample['frameMs']),
         'frameP95': percentile(sample['frameMs'], .95),
         'frameP99': percentile(sample['frameMs'], .99),

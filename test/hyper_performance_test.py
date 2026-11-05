@@ -14,7 +14,8 @@ class PerformanceReceiptTests(unittest.TestCase):
             'source': 'candidate', 'viewport': {'width': 390, 'height': 844},
             'dimension': 4, 'size': 3, 'measurement': 'headless-browser-emulation',
             'qualification': False, 'platform': 'linux', 'osVersion': 'test',
-            'browser': 'test', 'userAgent': 'test', 'host': 'test-host',
+            'browser': 'test', 'userAgent': 'test',
+            'machine': {'cores': 4, 'memoryBytes': 8589934592},
             'frameMs': list(range(1, 121)), 'inputMs': [0] * 120,
             'colorCalls': 1, 'lazy4DResources': [{'decodedBodySize': 100}],
         }
@@ -24,12 +25,17 @@ class PerformanceReceiptTests(unittest.TestCase):
         self.assertEqual((report['frameP95'], report['frameP99']), (114, 119))
         self.assertFalse(report['qualification'])
         self.assertIsNone(report['wholeTabMiB'])
+        self.assertEqual(report['machine'], self.sample['machine'])
 
     def test_reject_invalid_receipts(self):
         edits = [
             ('source', 'stale'), ('viewport', {'width': 1440, 'height': 900}),
             ('dimension', 3), ('size', 2), ('measurement', 'physical'),
-            ('qualification', True), ('host', ''), ('frameMs', []),
+            ('qualification', True), ('machine', None), ('machine', {}),
+            ('machine', {'cores': 0, 'memoryBytes': 1024}),
+            ('machine', {'cores': 2, 'memoryBytes': -1}),
+            ('machine', {'cores': True, 'memoryBytes': 1024}),
+            ('machine', {'cores': 2, 'memoryBytes': '1024'}), ('frameMs', []),
             ('frameMs', [float('nan')] * 120), ('frameMs', [float('inf')] * 120),
             ('frameMs', [0] * 120), ('inputMs', [-1] * 120),
             ('colorCalls', 0), ('lazy4DResources', []),

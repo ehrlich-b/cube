@@ -50,7 +50,7 @@ function updateControls(persist = true) {
   $("redo").disabled = locked || historyIndex === history.length - 1;
   $("back-step").disabled = locked || !!job || !sequence || sequence.index === 0;
   $("step").disabled = locked || !!job || !sequence || sequence.index === sequence.moves.length;
-  $("play").disabled = !engine || !!job || !sequence || (busy && !running) || (!running && sequence.index === sequence.moves.length);
+  $("play").disabled = !engine || !!job || pendingTurns.length > 0 || !sequence || (busy && !running) || (!running && sequence.index === sequence.moves.length);
   $("scrubber").disabled = locked || !!job;
   $("sequence-moves").inert = locked || !!job;
   $("checkpoints").inert = locked || !!job;
@@ -245,7 +245,7 @@ function clearPendingTurns() {
 }
 async function manualTurn(token, settle = null) {
   if (settle) return executeManualTurn(token, settle);
-  if (!engine || restoring || job || running) return;
+  if (!engine || restoring || running) return;
   if (!busy && !pendingTurns.length) return executeManualTurn(token);
   if (busy && !inputInFlight) return;
   if (pendingTurns.length >= MAX_PENDING_TURNS) queueOverflow = true;
@@ -458,7 +458,7 @@ async function stepSequence() {
 
 async function playSequence() {
   if (running) { running = false; updateControls(); return; }
-  if (!sequence || busy || job) return;
+  if (!sequence || busy || job || pendingTurns.length) return;
   running = true;
   updateControls();
   while (running && sequence && sequence.index < sequence.moves.length) await stepSequence();
