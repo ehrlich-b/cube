@@ -628,7 +628,7 @@ func continueTwoPhase(base [6]twoPhase, t *coordinateTables, best []Move, target
 				}
 				v := &g.views[i]
 				before := v.nodes
-				path, done := v.advance(t, len(best)-1-len(v.preMoves), 1024)
+				path, done := v.advance(t, len(best)-1-v.preCount, 1024)
 				visited := v.nodes - before
 				search.nodes += visited
 				work += int(visited)

@@ -84,8 +84,12 @@ func TestCacheReadOnlyContract(t *testing.T) {
 					t.Fatalf("writable cache: %v", err)
 				}
 				data, err := os.ReadFile(coordinateCachePath())
-				if err != nil || !bytes.Equal(data, marked) {
+				if err != nil || !bytes.Equal(data, encodeFlatCoordinates(asset)) {
 					t.Fatalf("cache contents: %v", err)
+				}
+				loaded := loadCoordinateTables()
+				if loaded == nil || loaded.NearPhase1Keys[len(loaded.NearPhase1Keys)-1] != marker || loaded.NearPhase1Distances[len(loaded.NearPhase1Distances)-1] != 42 {
+					t.Fatal("cache lost the marked embedded asset")
 				}
 			} else {
 				if err == nil {
