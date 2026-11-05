@@ -609,7 +609,7 @@ async function solve() {
   const startCFEN = state.cfen;
   const progressive = size === 3 && $("solve-method").value === "kociemba" && $("keep-searching").checked;
   const present = async result => {
-    await prepareSequence(result.moves, "SOLUTION", `Your path to solved · ${result.method}${result.method === "kociemba" ? " · not proven shortest" : ""}`, result.state.cfen, result.stages, result.frames);
+    await prepareSequence(result.moves, "SOLUTION", `Your path to solved${result.method === "kociemba" ? " · not proven shortest" : ""} · ${result.method}`, result.state.cfen, result.stages, result.frames);
   };
   const result = await computeSequence({ op: "solve", keepSearching: progressive, cfen: startCFEN, method: $("solve-method").value, prepareFrames: size !== 3, profile: $("cube").hasAttribute("data-profile-solve") }, "Finding a verified solution…", async result => {
     await present(result);

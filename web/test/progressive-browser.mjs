@@ -41,11 +41,10 @@ try {
     // existing 64-move display limit with an inline overflow control.
     await page.screenshot({ fullPage: true, path: path.join(output, `empty-${width}.png`) });
     for (const [name, moves] of [["one", "R"], ["limit", Array(65).fill("R").join(" ")]]) {
-      await page.locator("#algorithm").fill(moves);
-      await page.locator("#run-algorithm").click();
-      await page.waitForFunction(() => document.getElementById("play").textContent === "Pause");
-      await page.locator("#play").click();
+      await page.goto(`http://127.0.0.1:${port}/web/#alg=${encodeURIComponent(moves)}`);
+      await page.waitForFunction(count => document.getElementById("sequence-count").textContent === `${count} moves`, moves.split(" ").length);
       await page.waitForFunction(() => !document.getElementById("reset").disabled);
+      assert.equal(await page.locator("#play").textContent(), "Play");
       if (name === "limit") assert.equal(await page.locator("[data-more]").textContent(), "+1 more");
       await page.screenshot({ fullPage: true, path: path.join(output, `${name}-${width}.png`) });
     }
