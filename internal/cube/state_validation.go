@@ -1,6 +1,9 @@
 package cube
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // These ordered facelets define cubie orientation. Corner triples wind in the
 // same direction, starting with U/D; edges start with U/D or, in the belt, F/B.
@@ -64,6 +67,7 @@ func Validate3x3(c *Cube) error {
 	ep := make([]int, 12)
 	seenEdges := [12]bool{}
 	flips := 0
+	var flipped, twisted, movedEdges, movedCorners []string
 	for slot, coords := range edgeFacelets {
 		a, b := sticker(work, coords[0]), sticker(work, coords[1])
 		found := false
@@ -74,8 +78,12 @@ func Validate3x3(c *Cube) error {
 					return fmt.Errorf("duplicate edge %s-%s", x, y)
 				}
 				seenEdges[id], ep[slot], found = true, id, true
+				if id != slot {
+					movedEdges = append(movedEdges, fmt.Sprintf("%s-%s", x, y))
+				}
 				if a != x {
 					flips++
+					flipped = append(flipped, fmt.Sprintf("%s-%s", x, y))
 				}
 				break
 			}
@@ -99,6 +107,12 @@ func Validate3x3(c *Cube) error {
 					}
 					seenCorners[id], cp[slot], found = true, id, true
 					twists += twist
+					if twist != 0 {
+						twisted = append(twisted, fmt.Sprintf("%s-%s-%s", want[0], want[1], want[2]))
+					}
+					if id != slot {
+						movedCorners = append(movedCorners, fmt.Sprintf("%s-%s-%s", want[0], want[1], want[2]))
+					}
 				}
 			}
 		}
@@ -107,13 +121,13 @@ func Validate3x3(c *Cube) error {
 		}
 	}
 	if flips%2 != 0 {
-		return fmt.Errorf("unreachable state: an odd number of flipped edges; check sticker entry")
+		return fmt.Errorf("unreachable state: an odd number of flipped edges: %s; check these pieces against your cube", strings.Join(flipped, ", "))
 	}
 	if twists%3 != 0 {
-		return fmt.Errorf("unreachable state: corner twists do not balance; check sticker entry")
+		return fmt.Errorf("unreachable state: corner twists do not balance: %s; check these pieces against your cube", strings.Join(twisted, ", "))
 	}
 	if permutationParity(ep) != permutationParity(cp) {
-		return fmt.Errorf("unreachable state: edge and corner permutation parity differ; check sticker entry")
+		return fmt.Errorf("unreachable state: edge and corner permutation parity differ; check moved edges (%s) and corners (%s) against your cube", strings.Join(movedEdges, ", "), strings.Join(movedCorners, ", "))
 	}
 	return nil
 }

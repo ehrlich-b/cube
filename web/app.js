@@ -1234,9 +1234,9 @@ $('paint-use').onclick=()=>{
   try { const next=engine({op:'state',size:3,cfen}).state; freshState(next,'',next.cfen); $('paint-error').textContent='Cube ready. Choose Solve this cube.'; }
   catch(error) {
     let message=error.message;
-    if (/odd number of flipped edges/.test(message)) message='An edge is flipped. Check the two colors on each edge against your cube.';
-    else if (/corner twists do not balance/.test(message)) message='A corner is twisted. Check the three colors on each corner against your cube.';
-    else if (/permutation parity differ/.test(message)) message='The pieces cannot be arranged this way. Check the positions of the edges and corners against your cube.';
+    if (/odd number of flipped edges/.test(message)) message=message.replace(/.*odd number of flipped edges: (.*); check.*/, 'Edge orientations do not balance. Check these pieces: $1.');
+    else if (/corner twists do not balance/.test(message)) message=message.replace(/.*corner twists do not balance: (.*); check.*/, 'Corner orientations do not balance. Check these pieces: $1.');
+    else if (/permutation parity differ/.test(message)) message=message.replace(/.*permutation parity differ; check moved edges \((.*)\) and corners \((.*)\) against your cube/, 'Piece positions do not balance. Check these moved edges: $1; corners: $2.');
     else if (/duplicate (edge|corner)/.test(message)) message=message.replace(/duplicate (edge|corner) (.*)/, 'The $2 $1 appears twice. Check both pieces against your cube.');
     else if (/centers do not match/.test(message)) message='The center colors do not match a possible orientation. Check the top and front and all six centers.';
     $('paint-error').textContent=message;
