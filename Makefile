@@ -230,12 +230,16 @@ test-explorer-bridge: web
 	python3 test/explorer_bridge.py --output "$(BRIDGE_OUTPUT)"
 	node web/test/bridge-browser.mjs "$(BRIDGE_OUTPUT)/browser"
 
-# Exact coupled 4D kernel, independent coordinate and pinned prior-art oracles.
-.PHONY: test-hypercube test-hypercube-browser
+# Exact coupled ND model, independent coordinates and pinned prior-art oracles.
+.PHONY: test-hypercube test-hypercube-browser hypercube-wasm
 HYPER_EVIDENCE ?= ../evidence/cube-explorer-p1
-test-hypercube: web
+hypercube-wasm:
+	GOOS=js GOARCH=wasm go build -p 2 -trimpath -ldflags="-s -w" -o web/cube.wasm ./cmd/cubewasm
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
+
+test-hypercube: hypercube-wasm
 	go test -p 2 ./internal/hypercube -v -count=1
-	python3 test/hypercube_oracle.py "$(HYPER_EVIDENCE)/oracle"
+	python3 test/hypercube_oracle.py "$(HYPER_EVIDENCE)/oracle" --wasm
 
 test-hypercube-browser: web-pages
 	HYPER_EVIDENCE="$(HYPER_EVIDENCE)" node web/test/hypercube.mjs
@@ -266,3 +270,7 @@ test-web-progressive: web
 four-tables:
 	mkdir -p .scratch/cube-cache
 	CUBE_FOUR_TABLES=1 CUBE_CACHE_DIR="$(CURDIR)/.scratch/cube-cache" go test -p 2 ./internal/cube -run '^TestPrepareFourEdgeTables$$' -count=1 -v
+# Compare prepared browser serialization as well as the dimension-generic model.
+.PHONY: test-hypercube-wasm
+test-hypercube-wasm: hypercube-wasm
+	python3 test/hypercube_oracle.py "$(HYPER_EVIDENCE)/wasm-oracle" --wasm

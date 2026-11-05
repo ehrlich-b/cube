@@ -1,0 +1,125 @@
+{
+  "source_commit": "3269c0031ee2327aa62ba903799377d44203bf02",
+  "seed": 311486,
+  "generators": [
+    "X+:YZ",
+    "X+:YZ'",
+    "X+:YZ2",
+    "W-:XY",
+    "W-:XY'",
+    "W-:XY2",
+    "X[1]:YZ",
+    "X[1]:YZ'",
+    "X[1]:YZ2",
+    "X[0,1]:YZ",
+    "X[0,1]:YZ'",
+    "X[0,1]:YZ2"
+  ],
+  "states": [
+    {
+      "id": "shallow-01",
+      "dimension": 4,
+      "size": 2,
+      "depth": 1,
+      "moves": [
+        "X[1]:YZ"
+      ],
+      "hash": "4a41b723987e7b915126ad15538ec5f2945b1d51a3adc42f8c7d375684905369"
+    },
+    {
+      "id": "shallow-02",
+      "dimension": 4,
+      "size": 3,
+      "depth": 2,
+      "moves": [
+        "X[1]:YZ",
+        "W-:XY2"
+      ],
+      "hash": "427a20c985f3d61098f22f217ede8dbd1770621e0d38cc8ce73259194ce72fe8"
+    },
+    {
+      "id": "shallow-03",
+      "dimension": 4,
+      "size": 4,
+      "depth": 1,
+      "moves": [
+        "X+:YZ2"
+      ],
+      "hash": "e04c333ad717b80774f0e4c5ad8dda0f3106fa1fee42a01b03479fda50977eb5"
+    },
+    {
+      "id": "shallow-04",
+      "dimension": 4,
+      "size": 5,
+      "depth": 2,
+      "moves": [
+        "X+:YZ",
+        "X[0,1]:YZ"
+      ],
+      "hash": "b06c3b99245e1006c359b6028f38309612615bb4275e639afdea1d67af86b994"
+    },
+    {
+      "id": "shallow-05",
+      "dimension": 4,
+      "size": 9,
+      "depth": 1,
+      "moves": [
+        "W-:XY2"
+      ],
+      "hash": "67120debe978166a164e4a3f560b70ef7f4561b9fff1180b2d01b9a23f286948"
+    },
+    {
+      "id": "shallow-06",
+      "dimension": 5,
+      "size": 2,
+      "depth": 2,
+      "moves": [
+        "X+:YZ2",
+        "W-:XY2"
+      ],
+      "hash": "9fcd607e6d94c8779cd12b5a7ba017e3795859fa95240911ad4003f2a247ff08"
+    },
+    {
+      "id": "shallow-07",
+      "dimension": 5,
+      "size": 3,
+      "depth": 1,
+      "moves": [
+        "X[0,1]:YZ"
+      ],
+      "hash": "7f6533d48c461573fc3223691092626adbf64bf87a5cabd7e95bc6cae19720ad"
+    },
+    {
+      "id": "shallow-08",
+      "dimension": 5,
+      "size": 7,
+      "depth": 2,
+      "moves": [
+        "X+:YZ2",
+        "X[0,1]:YZ'"
+      ],
+      "hash": "7775dfdb12c043a99d43f1b698b4b143a548acb9f6b8ca78da7e74bbfb604cfe"
+    },
+    {
+      "id": "shallow-09",
+      "dimension": 6,
+      "size": 3,
+      "depth": 1,
+      "moves": [
+        "X+:YZ"
+      ],
+      "hash": "82c177e686cd27a2f04b98087e6b9c8a67f22c118bfb02a95a1ac0283aa4cf76"
+    },
+    {
+      "id": "shallow-10",
+      "dimension": 7,
+      "size": 3,
+      "depth": 2,
+      "moves": [
+        "X[1]:YZ2",
+        "X[1]:YZ'"
+      ],
+      "hash": "b6af07acd39fd5851573de4980598aff01fc402994948265a068c7771332d5ba"
+    }
+  ]
+}

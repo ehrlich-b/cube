@@ -1,0 +1,42 @@
+[
+  {
+    "size": 2,
+    "moves": "",
+    "hash": "bd30802ece62bd46d0bc558434ff7aadc704219ad14b530bce66998133ada866"
+  },
+  {
+    "size": 2,
+    "moves": "X+:YZ W-:XY2 Y+:XW' Z-:YW W+:XZ X-:ZW2",
+    "hash": "cc90691ed5d7d3ebc0a94d7be9bb1e629546a81ae1b3aa3f9b9c8410ad9b0a7e"
+  },
+  {
+    "size": 2,
+    "moves": "W+:XY W+:XZ W+:XY' W+:XZ'",
+    "hash": "38dd9dc299e105f9ee34c16899fc13001d316439065dcea0454a79fb6bf397ad"
+  },
+  {
+    "size": 2,
+    "moves": "X+:YW X-:YW' X+:YW' X-:YW",
+    "hash": "bd30802ece62bd46d0bc558434ff7aadc704219ad14b530bce66998133ada866"
+  },
+  {
+    "size": 3,
+    "moves": "",
+    "hash": "2ea0321c28beac2dbf0b330b9ca242f213d5017870b759a7ec2fe796141b11ed"
+  },
+  {
+    "size": 3,
+    "moves": "X+:YZ W-:XY2 Y+:XW' Z-:YW W+:XZ X-:ZW2",
+    "hash": "b2c33d6758be0d33325808d2a1c973aaf22c119aa9d61c80b1fbde9ccbd41df2"
+  },
+  {
+    "size": 3,
+    "moves": "W+:XY W+:XZ W+:XY' W+:XZ'",
+    "hash": "8638cd82fb3e10d1d261422e360ee0e81662492bbeb5dd7560db5f3cd4cab8ef"
+  },
+  {
+    "size": 3,
+    "moves": "X+:YW X-:YW' X+:YW' X-:YW",
+    "hash": "2ea0321c28beac2dbf0b330b9ca242f213d5017870b759a7ec2fe796141b11ed"
+  }
+]

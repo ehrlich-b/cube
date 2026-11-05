@@ -1,108 +1,233 @@
-"""Independent complex-coordinate replay and pinned upstream permutation mapping."""
-import itertools,json,subprocess,pathlib,sys,hashlib,random,statistics,os
-ROOT=pathlib.Path(__file__).resolve().parents[1]
-OUT=pathlib.Path(sys.argv[1]).resolve();OUT.mkdir(parents=True,exist_ok=True)
-assert not OUT.is_relative_to(ROOT)
-subprocess.run(['go','build','-p','2','-o',str(OUT/'hyperprobe'),'./test/hyperprobe'],cwd=ROOT,check=True)
-p=subprocess.Popen([str(OUT/'hyperprobe')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
-wasm_requests=[];native_states=[]
-def call(n,moves):
- p.stdin.write(json.dumps({'size':n,'moves':' '.join(moves)})+'\n');p.stdin.flush();state=json.loads(p.stdout.readline());wasm_requests.append({'op':'twist','dimension':4,'size':n,'moves':' '.join(moves)});native_states.append(state);return state
-def slots(n):
- out=[]
- for axis in range(4):
-  for sign in [-1,1]:
-   tangent=[a for a in range(4) if a!=axis]
-   for values in itertools.product(range(-(n-1),n,2),repeat=3):
-    point=[0]*4;point[axis]=sign*n
-    for a,v in zip(tangent,values):point[a]=v
-    out.append(tuple(point))
- return out
-def replay(n,moves):
- # Each sticker is a unique point: its normal coordinate lies beyond its piece.
- # Complex multiplication rotates that point without calling kernel helpers.
- points=slots(n);labels=dict(zip(points,range(len(points))))
- for token in moves:
-  axis='XYZW'.index(token[0]);sign=1 if token[1]=='+' else -1;a,b=map('XYZW'.index,token[3:5]);q=2 if token.endswith('2') else -1 if token.endswith("'") else 1
-  next_={}
-  for point,label in labels.items():
-   moved=list(point)
-   if sign*point[axis]>=n-1:
-    z=complex(point[a],point[b])*(1j**q);moved[a],moved[b]=round(z.real),round(z.imag)
-   next_[tuple(moved)]=label
-  assert len(next_)==len(labels);labels=next_
- return [labels[x] for x in points]
-if '--solve' in sys.argv:
- fixture=json.loads((ROOT/'test/fixtures/hypercube-solver.json').read_text())
- rng=random.Random(fixture['seed']);cases=[]
- tokens=[a+s+':'+b+c+suffix for a in 'XYZW' for s in ['-','+'] for b,c in itertools.combinations([x for x in 'XYZW' if x!=a],2) for suffix in ['',"'",'2']]
- for group in fixture['sizes']:
-  n=group['size']
-  for case in range(group['count']):
-   scramble=[rng.choice(tokens) for _ in range(fixture['scramble_twists'])]
-   ids=replay(n,scramble)
-   def base36(value):
-    digits='0123456789abcdefghijklmnopqrstuvwxyz';out=''
-    while value:out=digits[value%36]+out;value//=36
-    return out or '0'
-   cfen='H4|'+str(n)+'|' + '.'.join(map(base36,ids))
-   p.stdin.write(json.dumps({'op':'solve','size':n,'cfen':cfen})+'\n');p.stdin.flush()
-   result=json.loads(p.stdout.readline());assert 'error' not in result,result
-   elapsed=result['solveMs'];assert 0<=elapsed<2000,(n,case,elapsed)
-   solution=result['moves'];actual=replay(n,scramble+solution)
-   # Cell color is derived solely from this independent point ordering.
-   assert all(label//(n**3)==slot//(n**3) for slot,label in enumerate(actual)),(n,case,'colors')
-   assert actual==list(range(len(actual))),(n,case,'sticker identity')
-   assert result['state']['solved']
-   assert result['state']['ids']==actual
-   offset=0
-   for stage in result['stages']:
-    offset+=len(stage['moves']);checkpoint=replay(n,scramble+solution[:offset])
-    assert checkpoint==stage['after']['ids']
-    if stage['name']!='Orientation':
-     k=int(stage['name'][0]);points=slots(n)
-     # A unique normal lies outside the piece; all other nonzero axes are boundaries.
-     for dest,src in enumerate(checkpoint):
-      piece=lambda point:tuple(max(-(n-1),min(n-1,v)) for v in point)
-      if sum(abs(v)==n-1 for v in piece(points[dest]))>=k:
-       assert piece(points[dest])==piece(points[src]),(n,case,stage['name'])
-   cases.append({'size':n,'case':case,'scramble':scramble,'cfen':cfen,'solution':solution,'twists':len(solution),'native_ms':elapsed,'color_solved':True,'identity_solved':True})
- means={str(n):statistics.mean(c['twists'] for c in cases if c['size']==n) for n in [2,3]}
- assert means['3']<=2500,means
- p.stdin.close();assert p.wait()==0
- report={'source':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'seed':fixture['seed'],'scramble_twists':fixture['scramble_twists'],'machine':{'cores':os.cpu_count(),'memory_bytes':os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')},'cases':cases,'summary':{'solved':len(cases),'total':len(cases),'mean_twists':means,'max_native_ms':max(c['native_ms'] for c in cases)}}
- (OUT/'solver.json').write_text(json.dumps(report,indent=2)+'\n')
- print(json.dumps(report['summary'],sort_keys=True));sys.exit(0)
-prior=json.load(open(ROOT/'test/fixtures/hypercube-prior-art.json'));checks=[]
-for fixture in prior['puzzles']:
- n=fixture['size'];canonical=slots(n);index={p:i for i,p in enumerate(canonical)};mapping=[]
- for q in fixture['coordinates']:
-  v=q[:4];normal=q[4:];a=next(i for i,x in enumerate(normal) if x);v[a]=normal[a]*n;mapping.append(index[tuple(v)])
- assert sorted(mapping)==list(range(len(canonical)))
- for move in fixture['moves']:
-  actual=call(n,[move['token']]);expected=replay(n,[move['token']]);assert actual['ids']==expected
-  for dest,src in enumerate(move['permutation']):assert actual['ids'][mapping[dest]]==mapping[src]
- checks.append({'size':n,'prior_art_mappings':len(fixture['moves']),'pieces':actual['pieces'],'stickers':len(actual['ids'])})
- # Exhaust every legal facet/plane/direction independently before browser input.
- for axis in range(4):
-  tangent=[a for a in 'XYZW' if a!='XYZW'[axis]]
-  for sign in ['-','+']:
-   for a,b in itertools.combinations(tangent,2):
-    for suffix in ['', "'", '2']:
-     token='XYZW'[axis]+sign+':'+a+b+suffix
-     actual=call(n,[token]);assert actual['ids']==replay(n,[token]),token
-     checks.append({'size':n,'exhaustive_turn':token,'hash':actual['hash']})
- sequences=json.load(open(ROOT/'test/fixtures/hypercube-sequences.json'))
- for sequence in sequences:
-  actual=call(n,sequence['moves']);expected=replay(n,sequence['moves']);assert actual['ids']==expected,sequence['name']
-  assert hashlib.sha256(actual['cfen'].encode()).hexdigest()==actual['hash']
-  checks.append({'size':n,'sequence':sequence['name'],'hash':actual['hash']})
-p.stdin.close();assert p.wait()==0
-wasm=json.loads(subprocess.check_output(['node','scripts/check_p0_wasm.cjs'],input=json.dumps(wasm_requests),cwd=ROOT,text=True))
-for actual,want in zip(wasm,native_states):
- assert actual['ok'],actual
- assert actual['data']['state']==want,'native/Wasm full snapshot differs'
-assert len(wasm)==len(native_states)
-checks.append({'native_wasm_complete_snapshots':len(wasm)})
-(OUT/'oracle.json').write_text(json.dumps({'source':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'prior_art_commit':prior['commit'],'checks':checks},indent=2)+'\n')
-print('PASS independent complex-coordinate sequences and 192 prior-art quarter-turn mappings')
+"""Independent sticker-center oracle, pinned legacy mappings and shallow solves.
+
+Only the line-oriented test probe invokes Go. Geometry, notation, permutations,
+CFEN hashes and the shallow search below are implemented with Python's stdlib.
+"""
+import argparse
+import runpy
+import sys
+import pathlib
+
+if "--solve" in sys.argv:
+    runpy.run_path(str(pathlib.Path(__file__).with_name("hypercube_solver_oracle.py")), run_name="__main__")
+import hashlib
+import itertools
+import json
+import pathlib
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+AXES = "XYZWVUT"
+PAIRS = [(4, n) for n in range(2, 10)] + [(5, n) for n in range(2, 8)] + [(6, 3), (7, 3)]
+
+
+def slots(d, n):
+    result = []
+    for axis in range(d):
+        tangent = [a for a in range(d) if a != axis]
+        for sign in (-1, 1):
+            for values in itertools.product(range(1-n, n, 2), repeat=d-1):
+                point = [0] * d
+                point[axis] = sign * n
+                for a, v in zip(tangent, values):
+                    point[a] = v
+                result.append(tuple(point))
+    return result
+
+
+def decode(token, n):
+    selector, rotation = token.split(":")
+    axis = AXES.index(selector[0])
+    a, b = map(AXES.index, rotation[:2])
+    turns = 2 if rotation.endswith("2") else -1 if rotation.endswith("'") else 1
+    if selector[1] == "[":
+        layers = set(map(int, selector[2:-1].split(",")))
+    else:
+        layers = {n-1 if selector[1] == "+" else 0}
+    return axis, layers, a, b, turns
+
+
+def replay(d, n, moves, initial=None, mutation=None):
+    points = slots(d, n)
+    labels = dict(zip(points, range(len(points)) if initial is None else initial))
+    for token in moves:
+        axis, layers, a, b, turns = decode(token, n)
+        if mutation == "wrong-sign":
+            turns = -turns
+        if mutation == "wrong-slice":
+            layers = {(i+1) % n for i in layers}
+        next_labels = {}
+        for index, (point, label) in enumerate(labels.items()):
+            coordinate = point[axis]
+            if abs(coordinate) == n:
+                coordinate = (n-1) if coordinate > 0 else (1-n)
+            layer = (coordinate+n-1)//2
+            moved = list(point)
+            if layer in layers and not (mutation == "partial-mutation" and index % 2):
+                z = complex(point[a], point[b]) * (1j ** turns)
+                moved[a], moved[b] = round(z.real), round(z.imag)
+            next_labels[tuple(moved)] = label
+        labels = next_labels
+    # Missing destinations in a partial-mutation control are explicit bad IDs.
+    return [labels.get(point, -1) for point in points]
+
+
+def base36(value):
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    if value == 0:
+        return "0"
+    text = ""
+    while value:
+        value, remainder = divmod(value, 36)
+        text = digits[remainder] + text
+    return text
+
+
+def cfen(d, n, ids):
+    return f"H{d}|{n}|" + ".".join(map(base36, ids))
+
+
+def verify(state, d, n, expected):
+    assert state["dimension"] == d and state["size"] == n
+    assert state["ids"] == expected, "sticker permutation differs"
+    assert state["cfen"] == cfen(d, n, expected), "CFEN differs"
+    assert state["hash"] == hashlib.sha256(state["cfen"].encode()).hexdigest()
+    assert state["pieces"] == n**d - (n-2)**d
+    assert len(state["ids"]) == 2*d*n**(d-1)
+    assert state["solved"] == (expected == list(range(len(expected))))
+    actual_points = []
+    for slot in state["slots"]:
+        point = slot["position"][:]
+        assert len(point) == d and len(slot["normal"]) == d
+        normal_axis = next(i for i, x in enumerate(slot["normal"]) if x)
+        point[normal_axis] += slot["normal"][normal_axis]
+        assert slot["cell"] == 2*normal_axis + int(slot["normal"][normal_axis] > 0)
+        actual_points.append(tuple(point))
+    assert actual_points == slots(d, n), "slot geometry differs"
+
+
+def solve_shallow(d, n, ids, generators, depth):
+    """Bounded breadth-first search on independently generated permutations."""
+    identity = tuple(range(len(ids)))
+    permutations = [replay(d, n, [move]) for move in generators]
+    frontier = [(tuple(ids), [])]
+    seen = {tuple(ids)}
+    for level in range(depth+1):
+        following = []
+        for state, solution in frontier:
+            if state == identity:
+                return solution
+            if level == depth:
+                continue
+            for move, perm in zip(generators, permutations):
+                after = tuple(state[source] for source in perm)
+                if after not in seen:
+                    seen.add(after)
+                    following.append((after, solution+[move]))
+        frontier = following
+    raise AssertionError("shallow fixture has no solution within its declared depth")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=pathlib.Path)
+    parser.add_argument("--wasm", action="store_true", help="also compare prepared browser Wasm for legacy states")
+    args = parser.parse_args()
+    out = args.output.resolve()
+    assert out != ROOT and not out.is_relative_to(ROOT)
+    out.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["go", "build", "-p", "2", "-o", str(out/"hyperprobe"), "./test/hyperprobe"], cwd=ROOT, check=True)
+    checks, wasm_requests, native_states = [], [], []
+    process = subprocess.Popen([str(out/"hyperprobe")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def call(d, n, moves, source=""):
+        request = {"dimension": d, "size": n, "moves": " ".join(moves), "cfen": source}
+        process.stdin.write(json.dumps(request)+"\n")
+        process.stdin.flush()
+        line = process.stdout.readline()
+        assert line, "native probe exited unexpectedly"
+        actual = json.loads(line)
+        if args.wasm and d == 4 and n in (2, 3) and not source:
+            wasm_requests.append(dict(request, op="twist"))
+            native_states.append(actual)
+        return actual
+
+    try:
+        prior = json.loads((ROOT/"test/fixtures/hypercube-prior-art.json").read_text())
+        assert prior["commit"] == "6e0a75c2789e4bcde961c00e4096e178e479f035"
+        sequences = json.loads((ROOT/"test/fixtures/hypercube-sequences.json").read_text())
+        legacy = json.loads((ROOT/"test/fixtures/hypercube-legacy-hashes.json").read_text())
+        for fixture in prior["puzzles"]:
+            n = fixture["size"]
+            canonical = slots(4, n)
+            index = {p: i for i, p in enumerate(canonical)}
+            mapping = []
+            for q in fixture["coordinates"]:
+                v, normal = q[:4], q[4:]
+                a = next(i for i, x in enumerate(normal) if x)
+                v[a] = normal[a]*n
+                mapping.append(index[tuple(v)])
+            assert sorted(mapping) == list(range(len(canonical)))
+            for move in fixture["moves"]:
+                actual = call(4, n, [move["token"]])
+                verify(actual, 4, n, replay(4, n, [move["token"]]))
+                for dest, src in enumerate(move["permutation"]):
+                    assert actual["ids"][mapping[dest]] == mapping[src]
+            for axis in range(4):
+                tangent = [a for a in AXES[:4] if a != AXES[axis]]
+                for sign, (a, b), suffix in itertools.product("-+", itertools.combinations(tangent, 2), ("", "'", "2")):
+                    token = AXES[axis]+sign+":"+a+b+suffix
+                    verify(call(4, n, [token]), 4, n, replay(4, n, [token]))
+            for sequence in sequences:
+                verify(call(4, n, sequence["moves"]), 4, n, replay(4, n, sequence["moves"]))
+            checks.append({"dimension": 4, "size": n, "prior_art_mappings": len(fixture["moves"]), "legacy_sequences": len(sequences), "exhaustive_turns": 72})
+        for fixture in legacy:
+            actual = call(4, fixture["size"], fixture["moves"].split())
+            assert actual["hash"] == fixture["hash"], "legacy state hash changed"
+        for d, n in PAIRS:
+            moves = ["X+:YZ", "X[1]:YZ'", "X[0,1]:YZ2", AXES[d-1]+"-:XY", f"X[0,{n-1}]:ZW", "X+:"+AXES[d-2]+AXES[d-1], "Y[0,1]:X"+AXES[d-1]+"'" ]
+            actual = call(d, n, moves)
+            verify(actual, d, n, replay(d, n, moves))
+            restored = call(d, n, [], actual["cfen"])
+            assert actual == restored
+            controls = []
+            control = call(d, n, ["X+:YZ"])
+            for mutation in ("wrong-sign", "wrong-slice", "partial-mutation"):
+                try:
+                    verify(control, d, n, replay(d, n, ["X+:YZ"], mutation=mutation))
+                except AssertionError:
+                    controls.append(mutation)
+                else:
+                    raise AssertionError(f"undetected {mutation} control")
+            checks.append({"dimension": d, "size": n, "pieces": actual["pieces"], "stickers": len(actual["ids"]), "layer_set_roundtrip": True, "rejected_controls": controls})
+        shallow = json.loads((ROOT/"test/fixtures/hypercube-shallow.json").read_text())
+        assert shallow["source_commit"] == "3269c0031ee2327aa62ba903799377d44203bf02"
+        assert shallow["seed"] == 0x4c0be and len(shallow["states"]) == 10
+        for fixture in shallow["states"]:
+            d, n, moves = fixture["dimension"], fixture["size"], fixture["moves"]
+            actual = call(d, n, moves)
+            expected = replay(d, n, moves)
+            verify(actual, d, n, expected)
+            assert actual["hash"] == fixture["hash"], "fixture identity changed"
+            solution = solve_shallow(d, n, expected, shallow["generators"], fixture["depth"])
+            solved = call(d, n, solution, actual["cfen"])
+            verify(solved, d, n, list(range(len(expected))))
+            checks.append({"fixture": fixture["id"], "scramble": moves, "hash": actual["hash"], "solution": solution, "shallow_solved": True})
+    finally:
+        process.stdin.close()
+        process.stdout.close()
+        assert process.wait() == 0
+    if args.wasm:
+        wasm = json.loads(subprocess.check_output(["node", "scripts/check_p0_wasm.cjs"], input=json.dumps(wasm_requests), cwd=ROOT, text=True))
+        assert len(wasm) == len(native_states)
+        for actual, expected in zip(wasm, native_states):
+            assert actual["ok"] and actual["data"]["state"] == expected, "native/Wasm full snapshot differs"
+        checks.append({"native_wasm_complete_snapshots": len(wasm)})
+    report = {"source": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(), "prior_art_commit": prior["commit"], "checks": checks, "full_run": "DEFERRED", "not_before": "2026-11-06T23:27:00Z"}
+    (out/"oracle.json").write_text(json.dumps(report, indent=2)+"\n")
+    print("PASS: independent ND layer sets, pinned legacy mappings/hashes, 48 negative controls, 10 shallow solver states")
+    print("DEFERRED: 10000 traces per supported pair and <=1ms benchmark verdict")
+
+
+if __name__ == "__main__":
+    main()

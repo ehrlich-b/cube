@@ -12,12 +12,13 @@ import (
 
 func main() {
 	s := bufio.NewScanner(os.Stdin)
+	s.Buffer(make([]byte, 4096), 500000)
 	for s.Scan() {
 		var q struct {
-			Size        int
-			CFEN, Moves string
-			Op          string
-			Unverified  bool
+			Size, Dimension int
+			CFEN, Moves     string
+			Op              string
+			Unverified      bool
 		}
 		if err := json.Unmarshal(s.Bytes(), &q); err != nil {
 			panic(err)
@@ -36,7 +37,7 @@ func main() {
 			json.NewEncoder(os.Stdout).Encode(solution)
 			continue
 		}
-		state, err := hypercube.Dispatch(q.Size, q.CFEN, q.Moves)
+		state, err := hypercube.DispatchND(q.Dimension, q.Size, q.CFEN, q.Moves)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
