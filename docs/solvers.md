@@ -464,6 +464,6 @@ the script independently replays every result using sticker geometry.
 
 | Scramble | Maximum moves | Seconds |
 | --- | ---: | ---: |
-| `R U F L D B R2 U2 F2 L2` | 10 | 0.069 |
-| `R U F L D B R2 U2 F2 L2 D2 B2` | 12 | 0.321 |
-| `R U F L D B R2 U2 F2 L2 D2 B2 R U` | 14 | 73.351 |
+| `R U F L D B R2 U2 F2 L2` | 10 | 0.055 |
+| `R U F L D B R2 U2 F2 L2 D2 B2` | 12 | 0.332 |
+| `R U F L D B R2 U2 F2 L2 D2 B2 R U` | 14 | 76.029 |

@@ -150,3 +150,56 @@ func TestFindPatternsDuplicateAlphabet(t *testing.T) {
 		})
 	}
 }
+
+func TestFindPatternsRejectsInvalidCompleteTargets(t *testing.T) {
+	for _, kind := range []string{"flipped edge", "twisted corner", "permutation parity", "color count"} {
+		t.Run(kind, func(t *testing.T) {
+			state := identityCubie()
+			switch kind {
+			case "flipped edge":
+				state.eo[0] = 1
+			case "twisted corner":
+				state.co[0] = 1
+			case "permutation parity":
+				state.ep[0], state.ep[1] = state.ep[1], state.ep[0]
+			}
+			invalid := cubeFromCoordinates(state)
+			if kind == "color count" {
+				invalid.Faces[Up][0][0] = invalid.Faces[Down][0][0]
+			}
+			for _, orientation := range []string{"", "x2 y"} {
+				start, target := NewCube(3), invalid.clone()
+				rotation, err := ParseMoves(orientation)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, c := range []*Cube{start, target} {
+					if err := c.ApplyMoves(rotation); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if Validate3x3(start) != nil || Validate3x3(target) == nil {
+					t.Fatal("fixture must have a valid start and an invalid target")
+				}
+				beforeStart, beforeTarget := start.String(), target.String()
+				restricted, _ := ParseMoves("R R' U U'")
+				for _, alphabet := range [][]Move{nil, restricted} {
+					for _, raw := range []bool{false, true} {
+						// Check dispatch first: a regression must fail immediately,
+						// rather than hang in an exhaustive sticker traversal.
+						paths, supported := enumerateExactPatterns(start, target, alphabet, 8, 1, 1, raw)
+						if !supported || len(paths) != 0 {
+							t.Fatalf("orientation=%q raw=%t: invalid target fell back: %v, %t", orientation, raw, paths, supported)
+						}
+						if paths := FindPatterns(start, target, alphabet, 8, 1, 1, raw); len(paths) != 0 {
+							t.Fatalf("invalid target returned paths: %v", paths)
+						}
+					}
+				}
+				if start.String() != beforeStart || target.String() != beforeTarget {
+					t.Fatal("search mutated its inputs")
+				}
+			}
+		})
+	}
+}

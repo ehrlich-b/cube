@@ -75,6 +75,15 @@ def main():
                    '--max-moves', '8', '--json', *flags]
         assert json.loads(subprocess.check_output(command, text=True, timeout=5)) == []
 
+    # A complete target with a single flipped edge is also unreachable even
+    # though its centers match. Enumeration must reject it before traversing
+    # the depth-eight sticker tree, in both canonical and raw modes.
+    for flags in ([], ['--all', '--limit', '1'], ['--all', '--raw'],
+                  ['--all', '--moves', "R R' U U'", '--extra', '1']):
+        command = [binary, 'find', '--target', 'YB|Y9/R9/B9/W3OW5/O7WO/G9',
+                   '--max-moves', '8', '--json', *flags]
+        assert json.loads(subprocess.check_output(command, text=True, timeout=5)) == []
+
     # The two reported failures plus aliases and overlapping wide/layer turns.
     cases = [(3, 'Rw L', "Rw' L'", 2, 0),
              (3, 'R L', "R' R' L' M", 2, 0),

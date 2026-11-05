@@ -502,7 +502,9 @@ func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, 
 		}
 	}
 	if Validate3x3(goal) != nil {
-		return nil, false
+		// A complete target that violates cubie invariants is unreachable.
+		// This is a supported empty search, not a sticker fallback.
+		return nil, true
 	}
 	work := start.clone()
 	for f := range work.Faces {
