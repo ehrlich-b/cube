@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdir, copyFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const evidence = process.env.CUBE_WEB_EVIDENCE || '../evidence';
+await mkdir(evidence, {recursive:true});
+const videoDir = process.env.CUBE_VIDEO_SCRATCH || '../video-scratch';
+await mkdir(videoDir, {recursive:true});
+const server = spawn('python3', ['-m','http.server','18765','--bind','127.0.0.1','--directory',process.env.SITE_DIR || 'web'], {stdio:'ignore'});
+const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_PATH || undefined, args:['--no-sandbox','--enable-unsafe-swiftshader']});
+try {
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({viewport:{width,height:width===390?844:900}, ...(width===390?{recordVideo:{dir:videoDir,size:{width:390,height:844}}}:{})});
+    const page = await context.newPage();
+    const errors = [], requests = [];
+    context.on('request', request => requests.push({url:request.url(), at:Date.now()}));
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('dialog', dialog => { errors.push(`Unexpected dialog: ${dialog.message()}`); dialog.dismiss(); });
+    page.on('console', msg => { if (msg.type()==='error') errors.push(msg.text()); });
+    await page.addInitScript(() => { new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.name === 'first-contentful-paint') window.firstPaintTime = e.startTime; }).observe({type:'paint',buffered:true}); });
+    await page.goto('http://127.0.0.1:18765/', {waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
+    assert.equal(await page.locator('#cube').getAttribute('data-solved'), 'true');
+    assert.equal(await page.locator('.face-f span').count(), 9);
+    assert.ok(await page.locator('.face-f span').first().evaluate(e => !!e.style.background));
+    assert.match(await page.locator('#time').textContent(), /^\d+ ms$/);
+    const network = await page.evaluate(() => ({paint:window.firstPaintTime, resources:[...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].map(e=>({name:e.name,start:e.startTime,end:e.responseEnd,bytes:e.transferSize}))}));
+    assert.ok(network.paint > 0);
+    const before = network.resources.filter(e=>e.end <= network.paint).reduce((sum,e)=>sum+e.bytes,0);
+    const paintAt = await page.evaluate(() => performance.timeOrigin + window.firstPaintTime);
+    const tables = requests.filter(e=>/\.bin(?:\.[a-f0-9]+)?\.gz/.test(e.url));
+    assert.ok(tables.length && tables.every(e=>e.at >= paintAt), JSON.stringify({paintAt, requests}));
+    console.log(`${width}: first paint ${network.paint} ms; completed response bytes before paint ${before} bytes; table after paint ${Math.round(tables[0].at-paintAt)} ms`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    for (const selector of ['#size','#scramble','#solve','.explore']) { const box = await page.locator(selector).boundingBox(); assert.ok(box && box.y >= 0 && box.y + box.height <= (width===390?844:900), `${selector} in first viewport`); }
+    await page.screenshot({path:path.join(evidence,`showcase-${width}-solved.png`)});
+    await page.locator('#size').selectOption('2');
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to solve');
+    assert.equal(await page.locator('.face-f span').count(), 4);
+    await page.locator('#size').selectOption('3');
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to solve');
+    await page.locator('#scramble').click();
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to solve');
+    assert.equal(await page.locator('#cube').getAttribute('data-solved'), 'false');
+    await page.screenshot({path:path.join(evidence,`showcase-${width}-scrambled.png`)});
+    await page.locator('#solve').click();
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
+    await page.screenshot({path:path.join(evidence,`showcase-${width}-resolved.png`)});
+    await page.locator('.explore').click();
+    await page.waitForSelector('#stage');
+    await page.screenshot({path:path.join(evidence,`showcase-${width}-explorer.png`)});
+    await page.goBack();
+    await page.locator('#library').scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(evidence,`showcase-${width}-library.png`)});
+    let followed = false;
+    await page.route('https://gitlab.com/ehrlich-b/cube', route => { followed = true; return route.fulfill({status:200,contentType:'text/html',body:'Repository'}); });
+    await page.getByRole('link',{name:'View repository ↗'}).click();
+    assert.ok(followed);
+    assert.deepEqual(errors, []);
+    const video = page.video();
+    await context.close();
+    if (video) { const videoPath = await video.path(); await copyFile(videoPath,path.join(evidence,'site-clip.webm')); assert.ok((await stat(path.join(evidence,'site-clip.webm'))).size < 4_000_000); const probe = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-i',path.join(evidence,'site-clip.webm')], {encoding:'utf8'}); const duration = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(probe.stderr || ''); assert.ok(duration, 'video duration available'); assert.ok(Number(duration[1])*3600 + Number(duration[2])*60 + Number(duration[3]) <= 45, 'clip at most 45 seconds'); }
+    console.log(`PASS ${width}: self solve, scramble, solve, explorer, repository, layout, console`);
+  }
+  const context = await browser.newContext(); const page = await context.newPage();
+  await page.route('**/worker*.js', route => route.abort());
+  await page.goto('http://127.0.0.1:18765/');
+  let passed = true;
+  try { await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:5000}); } catch { passed = false; }
+  assert.equal(passed, false, 'journey must fail without worker');
+  await context.close();
+  console.log('PASS negative control: self-solve did not finish without worker');
+} finally { await browser.close(); server.kill(); }

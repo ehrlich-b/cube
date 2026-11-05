@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { examples, timings } from '../showcase-data.js';
+assert.equal(examples.length, 3);
+const outputs = examples.map(command => execFileSync(command, {shell:true, encoding:'utf8', timeout:30000}));
+assert.ok(outputs[0].trim().split(/\s+/).length > 0);
+assert.match(outputs[1], /Optimized:\s+R'/);
+assert.match(outputs[2], /U' R'/);
+assert.deepEqual(timings.map(row => row.size), [2,3,4,5,6,7]);
+for (const row of timings) assert.ok(Number.isInteger(row.moves) && row.moves > 0 && Number.isInteger(row.ms) && row.ms > 0);
+console.log('PASS three displayed CLI examples and generated timing rows');
