@@ -1015,7 +1015,7 @@ async function restoreSession(source, useLatest = false) {
     historyLabels = data.explorer?.labels || data.history.map((entry, index) => entry.move ?? (index ? "Move" : "Start"));
     $("mix-seed").value = data.explorer?.seed ?? "practice";
     [view.pitch, view.yaw] = data.explorer?.camera || [-25, -33];
-    setView(data.explorer?.view || "3d");
+    if (data.dimension !== 4) setView(data.explorer?.view || "3d");
     setMode(data.explorer?.mode || (saved?.kind === "CHECKPOINT" ? "lesson" : "practice"));
     view.orient();
     historyPositions = data.history.map(entry => entry.position);

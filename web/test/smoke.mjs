@@ -52,6 +52,62 @@ async function runAlgorithm(page, moves) {
   await page.waitForFunction(() => document.getElementById("play").textContent === "Play");
 }
 
+async function hyperSessionRegressions(context, baseURL) {
+  // Session surface visibility also holds when WebGL is unavailable. Its
+  // expected renderer fallback can log a console error, so use a separate page.
+  const page = await context.newPage();
+  const errors = [], receipts = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const snapshot = () => page.evaluate(() => {
+    const { state, historyIndex, log, hyperView } = cubeExplorer.snapshot();
+    return { state, historyIndex, log, hyperView };
+  });
+  async function restored(expected, label) {
+    await idle(page);
+    assert.deepEqual(await snapshot(), expected, `${label}: state, cursor, history and view`);
+    assert.equal(await page.locator("#hypercube").isVisible(), true, `${label}: 4D surface visible`);
+    assert.equal(await page.locator("#stage").isVisible(), false, `${label}: 3D surface hidden`);
+    assert.equal(await page.locator("#net").isVisible(), false, `${label}: 3D net hidden`);
+  }
+  try {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const size of [2, 3]) {
+        await page.goto(baseURL);
+        await idle(page);
+        await page.locator("#size").selectOption(`h${size}`);
+        await idle(page);
+        await page.locator("#hyper-twists button").first().click();
+        await idle(page);
+        await page.locator('[data-cell="6"]').click();
+        const expected = await snapshot();
+        assert.equal(expected.state.dimension, 4);
+        assert.equal(expected.historyIndex, 1);
+        const source = await page.evaluate(() => sessionStorage.getItem("cube-session-v1"));
+        const shared = page.url();
+        await restored(expected, "before reload");
+        await page.reload();
+        await restored(expected, "reload");
+        await page.goto(baseURL);
+        await idle(page);
+        await page.goto(shared);
+        await restored(expected, "shared link");
+        await page.locator("#size").selectOption("3");
+        await idle(page);
+        await page.locator("#view-net").click();
+        assert.equal(await page.locator("#net").isVisible(), true);
+        await page.locator("#session-file").setInputFiles({ name: "hypercube-session.json", mimeType: "application/json", buffer: Buffer.from(source) });
+        await restored(expected, "session file from 3D net");
+        await page.screenshot({ path: path.join(screens, `hyper-session-${size}-${width}.png`) });
+        receipts.push({ size, width, reload: true, sharedLink: true, sessionFile: true, only4DSurface: true });
+        console.log(`PASS browser: ${size}^4 session reload/link/file preserves state and hides 3D surfaces at ${width}px`);
+      }
+    }
+    assert.deepEqual(errors, []);
+    await writeFile(path.join(scratch, "hyper-session-browser.json"), JSON.stringify(receipts, null, 2) + "\n");
+  } finally { await page.close(); }
+}
+
 async function savedStateRegressions(page, baseURL, solved) {
   const failures = [];
   const stickers = () => page.locator("#cube .sticker").evaluateAll(nodes => nodes.map(node =>
@@ -1158,6 +1214,9 @@ try {
   } else if (process.argv.includes("--interactions-only")) {
     await playgroundRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
+  } else if (process.argv.includes("--hyper-session-only")) {
+    await hyperSessionRegressions(context, `http://127.0.0.1:${port}/web/`);
+    assert.deepEqual(errors, []);
   } else if (process.argv.includes("--solve-learn-only")) {
     await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/`);
     assert.deepEqual(errors, []);
@@ -1168,6 +1227,7 @@ try {
     await reducedSixRegression(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else {
+  await hyperSessionRegressions(context, `http://127.0.0.1:${port}/web/`);
   await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/`);
   const solved = await page.locator("#cfen").inputValue();
   assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true");
