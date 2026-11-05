@@ -70,3 +70,81 @@ body[data-dimension="4"] #rewind-hyper {margin:8px 18px}body[data-dimension="4"]
 body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimension="4"] #export {display:none}
 @media(min-width:900px){.hyper-controls {grid-template-columns:1fr 1fr;column-gap:24px}#hyper-stage {height:260px}}
 @media(max-width:600px){#hyper-stage {height:230px}}
+
+/* Landing composition; the explorer keeps its established controls and materials. */
+.landing{background:#f5f4ef;color:#151b22;color-scheme:light;font-family:Inter,system-ui,sans-serif}
+.landing header,.landing main,.landing footer{max-width:1440px;margin-inline:auto}
+.landing header{height:88px;padding:0 64px;border-bottom:1px solid #151b221a}
+.landing header>a:last-child{display:inline-flex;align-items:center;min-height:44px;font-size:.875rem}
+.landing .brand{font-size:24px;letter-spacing:-1px}
+.landing .brand span{color:#2855d9}
+.landing .hero{padding:40px 64px 64px;min-height:650px;display:grid;grid-template-columns:440px minmax(0,760px);gap:112px;align-items:center}
+.landing .hero-copy{min-width:0}
+.landing .eyebrow{color:#57616c;font-size:.6875rem;letter-spacing:.16em;margin:0 0 20px}
+.landing .hero h1{font-size:4rem;font-weight:650;letter-spacing:-.055em;line-height:1.04;margin:0 0 24px;overflow-wrap:normal}
+.landing .hero-copy>p:not(.eyebrow){font-size:1.125rem;line-height:1.6;color:#57616c;margin:0;max-width:400px}
+.landing .hero-actions{display:flex;gap:12px 24px;flex-wrap:wrap;margin-top:28px}
+.landing .hero-actions a{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:.875rem;font-weight:650;border-bottom:1px solid #151b224d;padding:10px 0;margin:0}
+.landing .hero-actions a span{color:#2855d9}
+.landing .playground{min-width:0;min-height:520px;background:#151b22;color:#fff;padding:24px;border:0;border-radius:20px;box-shadow:none;display:grid;grid-template-rows:auto minmax(300px,1fr) auto auto;color-scheme:dark}
+.landing .play-top{font-size:.75rem;line-height:1.4;color:#fff;gap:12px;flex-wrap:wrap}
+.landing .live{font-size:.625rem;line-height:1.4;color:#fff}
+.landing .live i{background:#fff}
+.landing .cube-stage{height:auto;min-height:300px}
+/* Preserve the showcase's cube geometry when sharing the explorer stylesheet. */
+.landing .cube{position:relative;width:160px;height:160px;margin:0;transform:rotateX(-26deg) rotateY(-35deg);transform-style:preserve-3d;z-index:1}
+.landing .cube .face{position:absolute;inset:0;display:grid;gap:3px;background:#121c18;border:0;padding:3px;border-radius:5px;backface-visibility:hidden;align-items:normal;justify-content:normal}
+.landing .cube .face span{border-radius:3px}
+.landing .face-f{transform:translateZ(80px)}
+.landing .face-r{transform:rotateY(90deg) translateZ(80px)}
+.landing .face-u{transform:rotateX(90deg) translateZ(80px)}
+.landing .results{gap:clamp(24px,4vw,50px);padding:14px 0;border-top:1px solid #ffffff26}
+.landing .results span,.landing .controls label{color:#fff;font-size:.625rem;line-height:1.4;letter-spacing:.13em}
+.landing .results strong{font-size:1rem;line-height:1.4}
+.landing .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.landing .controls label{flex:1 1 88px;min-width:8em;display:grid;gap:5px}
+.landing .controls select{width:100%;min-width:0}
+.landing .controls button,.landing .controls select{height:auto;min-height:44px;border:1px solid #ffffff4d;border-radius:7px;background:#26313f;color:#fff;padding:10px 14px;font:600 .875rem/1.4 system-ui;white-space:normal}
+.landing .controls button{flex:1 1 auto}
+.landing .controls .primary{background:#2855d9;border-color:#2855d9;display:inline-flex;align-items:center;justify-content:center}
+.landing :is(a,button,select):focus-visible{outline:3px solid #2855d9;outline-offset:4px}
+.landing .playground :is(button,select):focus-visible{outline-color:#fff}
+.landing .library{background:#f5f4ef;padding-inline:64px;border-top:1px solid #151b221a}
+.landing .library-grid>div{min-width:0}
+.landing .library pre{max-width:100%}
+.landing footer{padding-inline:64px;color:#57616c}
+@media(max-width:1350px){
+ .landing .hero{grid-template-columns:minmax(0,440px) minmax(0,760px);gap:48px}
+ .landing .hero h1{font-size:3.5rem}
+ .landing .hero-actions{gap:8px 20px}
+}
+@media(max-width:900px){
+ .landing header,.landing footer{padding-inline:24px}
+ .landing .hero{padding-inline:24px;gap:24px}
+ .landing .hero h1{font-size:2.75rem}
+ .landing .playground{padding:18px}
+ .landing .library{padding-inline:24px}
+}
+@media(max-width:700px){
+ .landing header{height:64px;padding-inline:16px}
+ .landing .hero{padding:24px 16px 40px;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:20px}
+ .landing .hero-copy{display:block}
+ .landing .hero h1{font-size:2.25rem;line-height:1.06;letter-spacing:-.045em;margin:0 0 12px}
+ .landing .hero h1 br{display:block}
+ .landing .hero-copy>p:not(.eyebrow){font-size:1rem;line-height:1.5;max-width:358px}
+ .landing .hero-actions{margin-top:16px;gap:8px 20px}
+ .landing .hero-actions a{font-size:.875rem}
+ .landing .playground{min-height:288px;padding:12px;border-radius:14px;grid-template-rows:auto minmax(132px,1fr) auto auto}
+ .landing .cube-stage{min-height:132px}
+ .landing .cube{position:absolute;left:50%;top:50%;margin:-69px;width:138px;height:138px;scale:.65}
+ .landing .face-f{transform:translateZ(69px)}
+ .landing .face-r{transform:rotateY(90deg) translateZ(69px)}
+ .landing .face-u{transform:rotateX(90deg) translateZ(69px)}
+ .landing .results{padding:6px 0;gap:28px}
+ .landing .results div{gap:2px}
+ .landing .results strong{font-size:.875rem}
+ .landing .controls button,.landing .controls select{font-size:.8125rem;padding:9px 10px}
+ .landing .library{padding:40px 16px}
+ .landing .library-heading a{min-height:44px;display:inline-flex;align-items:center}
+ .landing footer{padding-inline:16px}
+}

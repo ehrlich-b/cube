@@ -9,6 +9,7 @@ import { gunzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import { exportPages, readRuntimeAssets, runtimeAssets } from "../build-pages.mjs";
 import { sealRelease, sha256 } from "../build-release.mjs";
+import { checkReleaseBytes, measureReleaseBytes } from "./release-bytes.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 assert.ok(process.env.RELEASE_EVIDENCE, "Set RELEASE_EVIDENCE to an output directory outside the checkout");
@@ -40,9 +41,9 @@ async function artifact() {
   for (const name of await readdir(expected)) assert.deepEqual(await readFile(path.join(candidate, name)), await readFile(path.join(expected, name)), name);
   assert.equal(Object.keys(release.files).length, runtimeAssets.length + 2);
   assert.equal(release.bytes.lazy, Object.values(release.files).filter(file => file.lazy).reduce((sum, file) => sum + file.bytes, 0));
-  assert.ok(release.bytes.lazy < 4_600_000, "lazy solver byte budget");
-  assert.ok(release.bytes.initialGzip <= 1_800_000, "initial gzip hosting budget");
-  assert.ok(release.bytes.runtime <= 12_000_000, "complete runtime byte budget");
+  const measured = measureReleaseBytes(new Map(await Promise.all(Object.keys(release.files).map(async name => [name, await readFile(path.join(candidate, name))]))));
+  assert.deepEqual(release.bytes, measured.bytes, "independent release asset byte totals");
+  checkReleaseBytes(measured.bytes);
   const listed = new Set((await readdir(candidate)));
   for (const [name, receipt] of Object.entries(release.files)) {
     if (!/\.(html|css|js|svg)$/.test(name)) continue;
