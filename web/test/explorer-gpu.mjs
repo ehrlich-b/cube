@@ -106,9 +106,10 @@ async function perf() {
    let state=JSON.parse(cubeAPI(JSON.stringify({op:'state',size:20}))).data.state;
    view.render(state);
    const intervals=[],started=performance.now();let last,cycle=-1,token;
-   await new Promise(resolve=>{
-    const tick=now=>{
-     const elapsed=now-started,current=Math.floor(elapsed/2000);
+   await new Promise((resolve,reject)=>{
+    const tick=now=>{try {
+     // A queued frame timestamp can precede this task's performance.now().
+     const elapsed=Math.max(0,now-started),current=Math.floor(elapsed/2000);
      if(last!==undefined)intervals.push(now-last);last=now;
      if(current!==cycle){
       if(token){state=JSON.parse(cubeAPI(JSON.stringify({op:'twist',cfen:state.cfen,moves:token}))).data.state;view.render(state);}
@@ -117,7 +118,7 @@ async function perf() {
      view.yaw=-33+elapsed*.012;view.pitch=-25+20*Math.sin(elapsed/5000);
      view.setLayerAngle(Math.min(1,(elapsed%2000)/900)*turnGeometry(token,20).angle);
      if(elapsed<60000)requestAnimationFrame(tick);else resolve();
-    };requestAnimationFrame(tick);
+    } catch(error) { reject(error); }};requestAnimationFrame(tick);
    });
    intervals.sort((a,b)=>a-b);const pct=p=>intervals[Math.min(intervals.length-1,Math.floor(intervals.length*p))];
    const gl=view.renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');
