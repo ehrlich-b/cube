@@ -39,7 +39,7 @@ function notice(message, error = false) {
   $("notice").classList.toggle("error", error);
 }
 
-function updateControls() {
+function updateControls(persist = true) {
   const locked = !engine || busy || restoring;
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
@@ -58,7 +58,7 @@ function updateControls() {
   $("cancel-task").hidden = !job;
   $("reload").disabled = busy || !!job || (restoring && !!state);
   if (engine && state) renderLog();
-  if (engine && state && !busy && !job && !restoring) persistHash();
+  if (persist && engine && state && !busy && !job && !restoring) persistHash();
 }
 
 function invalidateInput() {
@@ -978,6 +978,10 @@ safe(async () => {
       await restoreHash(pendingHash);
     }
     else notice("Ready when you are. Turn a face or start with a scramble.");
+  } catch (error) {
+    restoring = false;
+    updateControls(false);
+    throw error;
   } finally { restoring = false; }
   updateControls();
 });
