@@ -63,7 +63,8 @@ button.primary, button.secondary, .algorithm-actions button, .checkpoints button
 #plane-prompt {font-size:12px;margin:0}.needs-choice {outline:2px solid #b17c20;outline-offset:6px}
 #hyper-rotations {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .hyper-controls label {display:flex;align-items:center;font-size:12px;gap:8px}.hyper-controls input {min-width:0;width:100%}.hyper-controls summary {font-size:12px;cursor:pointer}
-body[data-dimension="4"] .control-card,body[data-dimension="4"] .view-toggle,body[data-dimension="4"] .viewer-foot,body[data-dimension="4"] .solve-actions {display:none}
+body[data-dimension="4"] .control-card,body[data-dimension="4"] .view-toggle,body[data-dimension="4"] .viewer-foot {display:none}
+body[data-dimension="4"] #solve-method {display:none}
 body[data-dimension="4"] .workspace {grid-template-columns:1fr;max-width:850px;margin:auto}
 body[data-dimension="4"] #rewind-hyper {margin:8px 18px}body[data-dimension="4"] .intro {margin-bottom:14px}
 @media(max-width:600px){#hypercube{padding:0 10px 12px}#hyper-stage{height:240px}.hyper-heading{font-size:10px}.hyper-heading .eyebrow{font-size:10px}#cell-atlas button{font-size:10px}body[data-dimension="4"] .intro .lede{display:none}body[data-dimension="4"] .intro h1{font-size:26px}body[data-dimension="4"] .intro .eyebrow{display:none}}

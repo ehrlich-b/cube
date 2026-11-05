@@ -6,14 +6,14 @@ export class PuzzleAdapter {
   // Describe the composed runtime without constructing a puzzle or loading tables.
   capabilitiesFor({dimension = 3, size = 3} = {}) {
     const available = dimension === 4 ? [2, 3].includes(size) : dimension === 3 && Number.isInteger(size) && size >= 2 && size <= 20;
-    const mode = dimension === 3 && available ? cubeCapabilities(size) : {state:available, twist:available, solve:false};
+    const mode = dimension === 3 && available ? cubeCapabilities(size) : {state:available, twist:available, solve:dimension === 4 && available};
     return Object.freeze({...mode, explorer:available, knownStateSolve:mode.solve,
       minSize:2, maxSize:dimension === 4 ? 3 : 20});
   }
   get capabilities() { return this.capabilitiesFor(this.state || {}); }
   connect(bridge) {
     const call=request=>{
-      if((request.dimension===4||request.cfen?.startsWith('H4|'))&&!['state','twist'].includes(request.op))throw new Error('Choose an explicit 4D twist.');
+      if((request.dimension===4||request.cfen?.startsWith('H4|'))&&!['state','twist','sequence','solve'].includes(request.op))throw new Error('Choose an explicit 4D twist.');
       return bridge(request);
     };
     call.module=bridge.module;call.prepare=bridge.prepare;return call;

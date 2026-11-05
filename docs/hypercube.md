@@ -26,7 +26,10 @@ Our explicit notation is `X+:YZ`, `X+:YZ'`, or `X+:YZ2`: facet X+, plane YZ,
 positive quarter turn, inverse, or half turn. A positive quarter turn maps
 `(y,z)` to `(-z,y)`, independently of the facet sign. Plane letters are sorted,
 and exclude the facet normal. This notation is not a MagicCube4D log reader.
-No general higher dimensional solver is offered. **Rewind scramble** navigates
+**Solve** finds a verified solution for reachable 2⁴ and 3⁴ states. Play it,
+step through piece-type checkpoints, or use the slider. Cancel preserves the
+current puzzle. See [solver details and the seeded sample](solvers.md#four-dimensional-2⁴-and-3⁴).
+**Rewind scramble** navigates
 to the history frame before the 50-move practice mix; Redo retraces that history.
 
 The existing P0 undo/redo records and revision checks own committed states.

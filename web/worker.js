@@ -88,7 +88,7 @@ self.onmessage = async ({ data }) => {
       // Send small verified batches instead of thousands of main-thread WASM
       // calls or one large structured clone. Cancellation terminates any phase.
       for (let index = 0; index < result.moves.length; index += 32) {
-        const frames = call({ op: "sequence", cfen, moves: result.moves.slice(index, index + 32).join(" ") }).frames;
+        const frames = call({ op: "sequence", dimension: request.dimension, cfen, moves: result.moves.slice(index, index + 32).join(" ") }).frames;
         cfen = frames.at(-1).cfen;
         post({ type: "frames", frames, completed: Math.min(index + 32, result.moves.length), total: result.moves.length });
         await new Promise(resolve => setTimeout(resolve, 0));

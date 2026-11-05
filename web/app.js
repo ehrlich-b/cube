@@ -5,7 +5,7 @@ const { parseSize, capabilities } = await import(new URL("./cube-contract.js", i
 const { loadEngine } = await import(new URL("./engine.js", import.meta.url));
 const { ExplorerView } = await import(new URL("./explorer-view.js", import.meta.url));
 const { PuzzleAdapter, practiceMix, hyperMix } = await import(new URL("./puzzle-adapter.js", import.meta.url));
-const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, rememberShowcase, latestShowcase, handoffHash, readHandoff, stageDetails, showcaseReturn } = await import(new URL("./session.js", import.meta.url));
+const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, HYPER_HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, rememberShowcase, latestShowcase, handoffHash, readHandoff, stageDetails, showcaseReturn } = await import(new URL("./session.js", import.meta.url));
 const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
 const { createShowcaseInspector } = await import(new URL("./showcase-inspector.js", import.meta.url));
@@ -101,7 +101,7 @@ function updateControls(persist = true) {
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
   $("paint-use").disabled=locked;
-  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || dimension===4) && ["solve", "solve-method"].includes(id));
+  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method")) && ["solve", "solve-method"].includes(id));
   for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
   for (const id of ["tab-lesson", "tab-search", "start-lesson", "find"]) $(id).disabled = locked || !!job || size !== 3;
   $("undo").disabled = locked || historyIndex === 0;
@@ -237,7 +237,7 @@ function updateFocus() {
 }
 
 function record(next, move = null, label = null) {
-  if (historyIndex + 1 >= HISTORY_LIMIT) throw new Error("History is full. Save this session before starting another.");
+  if (historyIndex + 1 >= (dimension===4?HYPER_HISTORY_LIMIT:HISTORY_LIMIT)) throw new Error("History is full. Save this session before starting another.");
   invalidateInput();
   historyMoves = historyMoves.slice(0, historyIndex + 1);
   historyMoves.push(move);
@@ -327,7 +327,7 @@ async function executeManualTurn(token, settle = null) {
   updateControls();
   try {
     if (token) {
-      if (historyIndex + 1 >= HISTORY_LIMIT) throw new Error("History is full. Save this session before starting another.");
+      if (historyIndex + 1 >= (dimension===4?HYPER_HISTORY_LIMIT:HISTORY_LIMIT)) throw new Error("History is full. Save this session before starting another.");
       inspector.clear();
       invalidateInput();
       // Validate before discarding playback or changing undoable state.
@@ -530,13 +530,22 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
   } finally { busy = wasBusy; updateControls(); }
 }
 
+function inverseHyper(token){return token.endsWith('2')?token:token.endsWith("'")?token.slice(0,-1):token+"'";}
 function jump(index, selectedStage = null) {
   if (inspector.active() || !sequence || busy || job) return;
   running = false;
   index = Math.max(0, Math.min(sequence.moves.length, index));
-  // A scrub is one undoable state change, rather than invented physical turns.
-  if (historyIndex + 1 >= HISTORY_LIMIT) { notice("History is full. Save this session before starting another.", true); return; }
-  record(sequence.frames[index], null, `Step ${index}`);
+  // 4D sessions retain the actual forward or inverse twists for every scrub.
+  if (historyIndex + 1 >= (dimension===4?HYPER_HISTORY_LIMIT:HISTORY_LIMIT)) { notice("History is full. Save this session before starting another.", true); return; }
+  if(dimension===4){
+    const from=sequence.index,step=index>=from?1:-1;
+    if(historyIndex+Math.abs(index-from)>=HYPER_HISTORY_LIMIT){notice("History is full. Save this session before starting another.",true);return;}
+    for(let at=from;at!==index;at+=step){
+      const token=step===1?sequence.moves[at]:inverseHyper(sequence.moves[at-1]);
+      if(historyIndex+1>=HYPER_HISTORY_LIMIT)throw new Error("History is full. Save this session before starting another.");
+      record(sequence.frames[at+step],token);
+    }
+  }else record(sequence.frames[index], null, `Step ${index}`);
   sequence.index = index;
   sequence.selectedStage = selectedStage;
   showState(sequence.frames[index]);
@@ -548,7 +557,7 @@ function finishSequence() {
   if (!sequence || sequence.index !== sequence.moves.length) return;
   running = false;
   if (sequence.kind === "CHECKPOINT") notice("Checkpoint reached. Compare the check above, then ask for your next hint.");
-  else notice(state.solved ? "Cube complete. All six faces are solved." : "Sequence complete.");
+  else notice(state.solved ? (dimension===4?"Puzzle complete. All eight cells are solved.":"Cube complete. All six faces are solved.") : "Sequence complete.");
 }
 
 async function stepSequence() {
@@ -569,7 +578,21 @@ async function playSequence() {
   if (inspector.active() || !sequence || busy || job || pendingTurns.length) return;
   running = true;
   updateControls();
-  while (running && sequence && sequence.index < sequence.moves.length) await stepSequence();
+  while (running && sequence && sequence.index < sequence.moves.length) {
+    if(dimension===4 && Number($("speed").value)===70){
+      busy=true;updateControls();
+      try{
+        const end=Math.min(sequence.index+8,sequence.moves.length);
+        while(sequence.index<end){
+          record(sequence.frames[sequence.index+1],sequence.moves[sequence.index]);
+          sequence.index++;
+        }
+        showState(sequence.frames[sequence.index]);finishSequence();refreshPlayback();
+      }catch(error){running=false;notice(error.message,true);view.render(state);}
+      finally{busy=false;updateControls();}
+    }else await stepSequence();
+    if(dimension===4 && running)await new Promise(requestAnimationFrame);
+  }
   running = false;
   refreshPlayback();
 }
@@ -579,7 +602,7 @@ function compute(request, label, onIncumbent) {
   if (job) throw new Error("Another task is already running.");
   running = false;
   const requestedRevision = adapter.revision;
-  const retainWorker = size !== 3;
+  const retainWorker = dimension===4 || size !== 3;
   const worker = retainWorker ? (computeWorker ??= new Worker(new URL("./worker.js", import.meta.url), { type: "module" })) :
     new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
   const frames = request.prepareFrames ? [state] : null;
@@ -589,10 +612,10 @@ function compute(request, label, onIncumbent) {
     let finished = false, phase = "loading", completed = 0, total = 0, computedWallMs;
     const started = performance.now();
     const progress = () => {
-      if (request.op !== "solve" || size === 3) return;
+      if (request.op !== "solve" || (size === 3 && dimension!==4)) return;
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
       notice(phase === "replay" ? `Preparing playback · ${completed} / ${total} moves. Cancel anytime.` :
-        `${phase === "loading" ? "Loading the cube engine" : `Solving ${size} × ${size}`} · ${seconds}s elapsed. Cancel anytime.`);
+        `${phase === "loading" ? "Loading the cube engine" : `Solving ${dimension===4?`${size}⁴`:`${size} × ${size}`}`} · ${seconds}s elapsed. Cancel anytime.`);
     };
     const ticker = setInterval(progress, 250);
     const finish = (error, result) => {
@@ -667,14 +690,14 @@ async function computeSequence(request, label, onIncumbent) {
 }
 
 async function solve() {
-  if (!capabilities(size).solve) throw new Error("Solve is available on 2 × 2 through 7 × 7.");
+  if (dimension!==4 && !capabilities(size).solve) throw new Error("Solve is available on 2 × 2 through 7 × 7.");
   const started = performance.now();
   const startCFEN = state.cfen, inputRevision = revision;
-  const progressive = size === 3 && $("solve-method").value === "kociemba" && $("keep-searching").checked;
+  const progressive = dimension === 3 && size === 3 && $("solve-method").value === "kociemba" && $("keep-searching").checked;
   const present = async result => {
     await prepareSequence(result.moves, "SOLUTION", `Your path to solved${result.method === "kociemba" ? " · not proven shortest" : ""} · ${result.method}`, result.state.cfen, result.stages, result.frames);
   };
-  const result = await computeSequence({ op: "solve", keepSearching: progressive, cfen: startCFEN, method: $("solve-method").value, prepareFrames: size !== 3, profile: $("cube").hasAttribute("data-profile-solve") }, "Finding a verified solution…", async result => {
+  const result = await computeSequence({ op: "solve", dimension, size, unverified:!!state.unverified, keepSearching: progressive, cfen: startCFEN, method: $("solve-method").value, prepareFrames: dimension === 4 || size !== 3, profile: $("cube").hasAttribute("data-profile-solve") }, "Finding a verified solution…", async result => {
     await present(result);
     notice(`${result.moves.length} moves · not proven shortest · Searching for fewer…`);
   });
@@ -684,12 +707,14 @@ async function solve() {
     const turns = moves => moves.filter(move => !/^[xyz]/.test(move)).length;
     $("sequence-title").textContent = `CFOP ${turns(result.moves)} turns · Kociemba ${turns(compact.moves)} turns`;
   }
-  $("cube").dataset.solveMs = result.computedMs;
+  $("cube").dataset.solveMs = result.solveMs ?? result.computedMs;
   $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
   if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
-  const receipt = validateReceipt(result.receipt, {initialCFEN:startCFEN, size, method:result.method,
-    revision:inputRevision, moves:result.moves, replay:sequence.frames.at(-1)});
-  showReceipt(receipt);
+  if (dimension === 3) {
+    const receipt = validateReceipt(result.receipt, {initialCFEN:startCFEN, size, method:result.method,
+      revision:inputRevision, moves:result.moves, replay:sequence.frames.at(-1)});
+    showReceipt(receipt);
+  }
   updateControls();
   notice(result.moves.length ? "Solution ready. Play, step through, or drag the slider to explore." : "Your cube is already solved.");
 }

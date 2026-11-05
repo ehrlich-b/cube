@@ -3,6 +3,7 @@ import { validateRecordedReceipt } from './solve-receipt.js';
 export const LINK_BYTES = 8192;
 export const FILE_BYTES = 16 * 1024 * 1024;
 export const HISTORY_LIMIT = 2048;
+export const HYPER_HISTORY_LIMIT = 8192;
 export const MOVE_LIMIT = 4096;
 export const byteLength = text => new TextEncoder().encode(text).length;
 const moveToken = value => text(value, 8) && /^(?:(?:[1-9]|1[0-9]|20)?[URFDLB]w?|[MESxyz])(?:'|2)?$/.test(value);
@@ -107,7 +108,7 @@ export function sessionSize(text) {
 // Version 2 stores exact twist provenance once; v1 readers above are retained.
 function parseHyperSession(d,engine) {
  if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','showcase'])||d.dimension!==4||![2,3].includes(d.size)||
-  !text(d.base,4808)||!d.base.startsWith('H4|')||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HISTORY_LIMIT||
+  !text(d.base,4808)||!d.base.startsWith('H4|')||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HYPER_HISTORY_LIMIT||
   d.moves.some(m=>typeof m!=='string'||!/^[XYZW][+-]:[XYZW]{2}(?:2|')?$/.test(m))||!integer(d.cursor,0,d.moves.length))fail();
  validateShowcase(d.showcase,engine);
  const v=d.view;

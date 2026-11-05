@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"runtime"
 	"strconv"
@@ -30,6 +31,7 @@ type request struct {
 	Size          int    `json:"size"`
 	Profile       bool   `json:"profile"`
 	Revision      string `json:"revision"`
+	Unverified    bool   `json:"unverified"`
 }
 
 type snapshot struct {
@@ -109,11 +111,51 @@ func dispatch(req request) (any, error) {
 		return nil, fmt.Errorf("dimension must be 3 or 4")
 	}
 	if req.Dimension == 4 || strings.HasPrefix(req.CFEN, "H4|") {
-		if req.Op != "state" && req.Op != "twist" {
-			return nil, fmt.Errorf("4D supports explicit twists; no solver is available")
+		switch req.Op {
+		case "state", "twist":
+			state, err := hypercube.Dispatch(req.Size, req.CFEN, req.Moves)
+			return map[string]any{"state": state, "moves": strings.Fields(req.Moves)}, err
+		case "solve", "sequence":
+			var p *hypercube.Puzzle
+			var err error
+			if req.CFEN != "" {
+				p, err = hypercube.Parse(req.CFEN)
+			} else {
+				p, err = hypercube.New(req.Size)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if req.Size != 0 && req.Size != p.Size {
+				return nil, fmt.Errorf("4D size mismatch")
+			}
+			if req.Op == "sequence" {
+				tokens := strings.Fields(req.Moves)
+				if len(tokens) > 4096 {
+					return nil, fmt.Errorf("at most 4096 twists")
+				}
+				frames := make([]any, 0, len(tokens))
+				for _, token := range tokens {
+					if err = p.ApplyText(token); err != nil {
+						return nil, err
+					}
+					frames = append(frames, p.Snapshot())
+				}
+				return map[string]any{"state": p.Snapshot(), "moves": tokens, "frames": frames}, nil
+			}
+			p.Unverified = req.Unverified
+			result, err := hypercube.Solve(context.Background(), p)
+			if err != nil {
+				return nil, err
+			}
+			stages := make([]any, 0, len(result.Stages))
+			for _, s := range result.Stages {
+				stages = append(stages, map[string]any{"name": s.Name, "moves": s.Moves, "turns": s.Turns, "cases": s.Cases, "after": s.After})
+			}
+			return map[string]any{"state": result.State, "moves": result.Moves, "stages": stages, "method": result.Method, "solveMs": result.SolveMS}, nil
+		default:
+			return nil, fmt.Errorf("unsupported 4D operation")
 		}
-		state, err := hypercube.Dispatch(req.Size, req.CFEN, req.Moves)
-		return map[string]any{"state": state, "moves": strings.Fields(req.Moves)}, err
 	}
 	if req.Op == "permutation" {
 		return webapi.PermutationReceipt(req.Moves), nil
@@ -410,6 +452,11 @@ func browserRequest(text string) (request, error) {
 				} else {
 					req.MaxDepth = int(n)
 				}
+			case strings.EqualFold(key, "unverified"):
+				if v.Type() != js.TypeBoolean {
+					return req, fmt.Errorf("unverified must be a boolean")
+				}
+				req.Unverified = v.Bool()
 			case strings.EqualFold(key, "profile"), strings.EqualFold(key, "keepSearching"):
 				if v.Type() != js.TypeBoolean {
 					return req, fmt.Errorf("%s must be a boolean", key)
@@ -502,7 +549,7 @@ func browserValue(value any) any {
 		}
 		return out
 	case hypercube.State:
-		return browserValue(map[string]any{"size": v.Size, "dimension": 4, "cfen": v.CFEN, "hash": v.Hash, "solved": v.Solved, "slots": v.Slots, "ids": v.IDs, "pieces": v.Pieces})
+		return browserValue(map[string]any{"size": v.Size, "dimension": 4, "cfen": v.CFEN, "hash": v.Hash, "solved": v.Solved, "slots": v.Slots, "ids": v.IDs, "pieces": v.Pieces, "unverified": v.Unverified})
 	case []hypercube.Slot:
 		out := make([]any, len(v))
 		for i, slot := range v {

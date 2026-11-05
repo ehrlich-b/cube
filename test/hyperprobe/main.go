@@ -3,6 +3,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/ehrlich-b/cube/internal/hypercube"
@@ -15,9 +16,25 @@ func main() {
 		var q struct {
 			Size        int
 			CFEN, Moves string
+			Op          string
+			Unverified  bool
 		}
 		if err := json.Unmarshal(s.Bytes(), &q); err != nil {
 			panic(err)
+		}
+		if q.Op == "solve" {
+			puzzle, err := hypercube.Parse(q.CFEN)
+			if err != nil {
+				panic(err)
+			}
+			puzzle.Unverified = q.Unverified
+			solution, err := hypercube.Solve(context.Background(), puzzle)
+			if err != nil {
+				json.NewEncoder(os.Stdout).Encode(map[string]any{"error": err.Error()})
+				continue
+			}
+			json.NewEncoder(os.Stdout).Encode(solution)
+			continue
 		}
 		state, err := hypercube.Dispatch(q.Size, q.CFEN, q.Moves)
 		if err != nil {

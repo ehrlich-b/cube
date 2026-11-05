@@ -17,20 +17,22 @@ type Slot struct {
 }
 type Move struct{ Axis, Sign, A, B, Turns int }
 type Puzzle struct {
-	Size      int
-	Slots     []Slot
-	IDs       []int
-	addresses map[[8]int]int
+	Unverified bool
+	Size       int
+	Slots      []Slot
+	IDs        []int
+	addresses  map[[8]int]int
 }
 type State struct {
-	Size      int    `json:"size"`
-	Dimension int    `json:"dimension"`
-	CFEN      string `json:"cfen"`
-	Hash      string `json:"hash"`
-	Solved    bool   `json:"solved"`
-	Slots     []Slot `json:"slots"`
-	IDs       []int  `json:"ids"`
-	Pieces    int    `json:"pieces"`
+	Unverified bool   `json:"unverified"`
+	Size       int    `json:"size"`
+	Dimension  int    `json:"dimension"`
+	CFEN       string `json:"cfen"`
+	Hash       string `json:"hash"`
+	Solved     bool   `json:"solved"`
+	Slots      []Slot `json:"slots"`
+	IDs        []int  `json:"ids"`
+	Pieces     int    `json:"pieces"`
 }
 
 func key(p, n Vec) [8]int { return [8]int{p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3]} }
@@ -193,7 +195,7 @@ func (p *Puzzle) Snapshot() State {
 	}
 	cfen := "H4|" + strconv.Itoa(p.Size) + "|" + strings.Join(ids, ".")
 	hash := fmt.Sprintf("%x", sha256.Sum256([]byte(cfen)))
-	return State{p.Size, 4, cfen, hash, solved, p.Slots, append([]int(nil), p.IDs...), len(pieces)}
+	return State{p.Unverified, p.Size, 4, cfen, hash, solved, p.Slots, append([]int(nil), p.IDs...), len(pieces)}
 }
 func Dispatch(size int, source, moves string) (State, error) {
 	var p *Puzzle

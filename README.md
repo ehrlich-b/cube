@@ -16,7 +16,7 @@ and shortest-sequence pattern search.
 identifies the installed source and assets. The browser
 release lets you turn, scramble and solve cubes from 2×2 through 7×7,
 with step playback; the 3×3 also has an interactive 3D view.
-Explore 2×2 through 20×20 cubes and the 2⁴ and 3⁴ hypercubes. Solving is available for 2×2 through 7×7. Hypercubes support explicit twists and history rewind, without a general 4D solver.
+Explore 2×2 through 20×20 cubes and the 2⁴ and 3⁴ hypercubes. Solving is available for 2×2 through 7×7 and for both 4D puzzles.
 Beginner offers a complete guided walkthrough; CFOP and Roux offer independent browser practice cases.
 The numbered layer rail, magnifier and `make test-explorer-input` gate exist in main.
 Physical-device timings and full explorer release acceptance remain open.

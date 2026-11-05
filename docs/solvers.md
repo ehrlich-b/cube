@@ -398,3 +398,46 @@ To repeat the measurement after `make web`, run
 `python3 test/progressive_wasm.py --measure /your/output/scoreboard-wasm.json`.
 `make test-web-progressive` checks the retained report and the responsive
 browser path; set `CUBE_PROGRESSIVE_EVIDENCE` to an external screenshot directory.
+
+## Four-dimensional 2⁴ and 3⁴
+
+Choose a 4D size, mix or open a reachable exact state, and press **Solve**.
+**Play**, Step, the slider and piece-type checkpoints follow the verified
+solution. Cancel stops the worker and preserves the puzzle and current history.
+Solutions use at most 4,096 twists; 4D sessions retain up to 8,191 moves so a
+complete solution and its scramble fit together. The move list shows 64 moves
+initially, with **+N more** to reveal another 64.
+
+`internal/hypercube/solve.go` uses sticker state alone. It first normalizes the
+coupled odd permutation of the three- and two-sticker orbits, then positions
+four-, three- and two-sticker pieces in that order, finishing orientation last.
+Three fixed commutator expressions isolate an order-three cycle on exactly
+three pieces of one type. Initialization checks their support and order against
+every sticker. A deterministic breadth-first setup search tracks two complete
+oriented frames and a third position. Each conjugated cycle inserts a piece
+without changing earlier pieces or another piece type. The final three pieces
+of each type retain the residual orientation; a finite group search finishes
+those after all positions are home. A fresh puzzle independently replays all
+emitted moves and requires exact sticker identity before returning a solution.
+No offline solve tables are generated or committed.
+
+Malformed, split, merged, reflected and unreachable residual states are refused.
+An explicit `unverified` snapshot or solve request is refused before search.
+This flag is a refusal marker, not proof that an unmarked import is reachable;
+the constructive solve and replay perform that check. Native callers can cancel
+through a context; browser cancellation terminates the worker in any phase,
+including initial setup or playback preparation, before committing its result.
+
+The fragment fixture `test/fixtures/hypercube-solver.json` specifies seed 441104,
+30 3⁴ cases and 20 2⁴ cases, each with 300 twists.
+`python3 test/hypercube_oracle.py OUTPUT --solve` creates exact input states in
+Python, passes only those states to the native solver, and independently replays
+every solution and checkpoint using complex coordinates, with no Go imports.
+The sample solved **50/50** to both color and sticker identity. Mean solution
+lengths were **2,485.83 twists for 3⁴** and **411.60 for 2⁴**; every measured native
+solve, including cold setup, was under **2 seconds**, on 16 cores with 82.42 GiB
+memory. The command enforces the 2-second individual and 2,500-twist 3⁴ mean
+limits and writes all scrambles, exact states, solutions and timings to
+`OUTPUT/solver.json`. This is a small seeded sample, not a uniform-state survey.
+The 1,000/200-case qualification is separate work. Physical-device timing is not
+measured.

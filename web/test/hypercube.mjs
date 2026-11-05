@@ -267,6 +267,56 @@ try{
    await page.waitForFunction(n=>cubeExplorer.snapshot().state?.dimension===4&&cubeExplorer.snapshot().state?.size===n,n);await idle(page);
    await check(`${width}/${n}: interrupted drag`,async()=>{await hyperInterruptions(page,context,out,`${width}-${n}`,committed);});
    if(process.env.HYPER_ONLY==='interrupted drag')continue;
+   await check(`${width}/${n}: solver cancellation and complete playback`,async()=>{
+    const shot=async label=>{
+     await page.locator('#playback').scrollIntoViewIfNeeded();
+     const file=`solver-${width}-${n}-${label}.png`;
+     await page.screenshot({path:path.join(out,'screenshots',file)});
+     screens.push({file,source,viewport:{width,height},size:n,state:label,sha256:createHash('sha256').update(await readFile(path.join(out,'screenshots',file))).digest('hex')});
+    };
+    const ready=async()=>{
+     await page.waitForFunction(()=>!document.getElementById('solve').disabled&&!document.getElementById('playback').hidden,{},{timeout:120000});
+     assert.ok(!(await page.locator('#notice').getAttribute('class')).includes('error'),await page.locator('#notice').textContent());
+    };
+    assert.ok(await page.locator('#solve').isVisible());assert.ok(await page.locator('#solve').isEnabled());
+    await page.locator('#reset').click();await page.locator('#solve').click();await ready();
+    assert.equal(Number(await page.locator('#scrubber').getAttribute('max')),0);await shot('zero');
+    await page.locator('#hyper-twists button').first().click();await idle(page);
+    await page.locator('#solve').click();await ready();
+    assert.equal(Number(await page.locator('#scrubber').getAttribute('max')),1);await shot('one');
+    await page.locator('#play').click();await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved);await idle(page);
+    await page.locator('#reset').click();await page.locator('#mix-seed').fill('solver playback 300 twist fixture');
+    await page.locator('#scramble').click();await page.waitForFunction(()=>cubeExplorer.snapshot().historyIndex===50);await idle(page);
+    const mixed=await snap(page);
+    await page.locator('#solve').click();await page.locator('#cancel-task').click();await idle(page);
+    viewOnly(mixed,await snap(page));assert.match(await page.locator('#notice').textContent(),/canceled/);
+    await page.waitForTimeout(250);viewOnly(mixed,await snap(page));
+    await page.locator('#solve').click();await ready();viewOnly(mixed,await snap(page));
+    const total=Number(await page.locator('#scrubber').getAttribute('max'));console.log(`Prepared ${width}/${n}: ${total} twists; cancellation preserved state`);assert.ok(total>64,'realistic solution exceeds compact move limit');
+    assert.equal(await page.locator('#sequence-moves button:not([hidden]):not([data-more])').count(),64);
+    assert.equal(await page.locator('#sequence-moves [data-more]').textContent(),`+${total-64} more`);await shot('limit');
+    await page.locator('#sequence-moves [data-more]').click();
+    assert.equal(await page.locator('#sequence-moves button:not([hidden]):not([data-more])').count(),Math.min(total,128));await shot('volume');
+    const unverified=await page.evaluate(cfen=>JSON.parse(cubeAPI(JSON.stringify({op:'solve',dimension:4,cfen,unverified:true}))),mixed.state.cfen);
+    assert.equal(unverified.ok,false);assert.match(unverified.error,/unverified/);
+    // Scrubbing must retain every actual twist in the portable 4D session.
+    await page.locator('#scrubber').fill(String(Math.min(8,total)));await idle(page);
+    const cursor=await snap(page);assert.equal(cursor.historyIndex,mixed.historyIndex+Math.min(8,total));
+    await page.locator('#speed').selectOption('70');console.log(`Playing ${width}/${n} to completion`);await page.locator('#play').click();
+    await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved,{},{timeout:180000});await idle(page);
+    assert.match(await page.locator('#state-label').textContent(),/Solved/);
+    assert.equal(Number(await page.locator('#scrubber').inputValue()),total);
+    console.log(`Solved ${width}/${n}`);const end=await snap(page);assert.equal(end.historyIndex,mixed.historyIndex+total);
+    await page.locator('#undo').click();assert.ok(!(await snap(page)).state.solved);await page.locator('#redo').click();assert.ok((await snap(page)).state.solved);
+    await shot('solved');
+    const downloadPromise=page.waitForEvent('download');await page.locator('#save-session').click();const download=await downloadPromise;
+    const stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);const bytes=Buffer.concat(chunks);
+    assert.equal(JSON.parse(bytes).moves.length,end.historyIndex);
+    await page.locator('#session-file').setInputFiles({name:'solution.json',mimeType:'application/json',buffer:bytes});await idle(page);
+    assert.deepEqual((await snap(page)).state,end.state);assert.equal((await snap(page)).historyIndex,end.historyIndex);
+    checks.push({name:`${width}/${n}: solver result`,status:'passed',twists:total,nativeMs:Number(await page.locator('#cube').getAttribute('data-solve-ms')),cancelPreserved:identity(mixed),final:identity(end)});
+   });
+   if(process.env.HYPER_ONLY==='solver')continue;
    await check(`${width}/${n}: held Enter`,async()=>{await heldEnterCheck(page,context,width,n);});
    if(process.env.HYPER_ONLY==='held Enter')continue;
    await check(`${width}/${n}: prompt and focus lifecycle`,async()=>{
@@ -342,7 +392,7 @@ try{
     if(width===390)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
     before=await snap(page);assert.notEqual(before.hyperView.piece,null);const url=page.url();assert.ok(url.includes('#session='));assert.ok(Buffer.byteLength(url)<=8192);
     await page.reload();await idle(page);assert.deepEqual((await snap(page)).state,before.state);assert.deepEqual((await snap(page)).hyperView,before.hyperView);assert.equal((await snap(page)).historyIndex,50);
-    assert.equal(await page.locator('#solve').isVisible(),false);
+    assert.equal(await page.locator('#solve').isVisible(),true);
     await page.locator('#share').click();const shared=await page.evaluate(()=>window.copied); // Clipboard override is reset by reload; URL remains the portable source.
     assert.equal(shared,new URL("./",url).href+new URL(url).hash);const second=await context.newPage();await second.goto(url);await idle(second);assert.deepEqual((await snap(second)).hyperView,before.hyperView);assert.equal((await snap(second)).state.hash,before.state.hash);await second.close();
     assert.equal(await page.locator('#save-session').isVisible(),true);assert.equal(await page.locator('#open-session').isVisible(),true);
@@ -429,7 +479,7 @@ try{
    const file=`hyper-${n}-${width}-selected.png`;await page.screenshot({path:path.join(out,'screenshots',file)});screens.push({file,sha256:createHash('sha256').update(await readFile(path.join(out,'screenshots',file))).digest('hex'),source,viewport:{width,height},size:n,selectedCell:1,selectedPiece:(await snap(page)).hyperView.piece});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   }
-  if(['held Enter','interrupted drag'].includes(process.env.HYPER_ONLY)){await context.close();continue;}
+  if(['held Enter','interrupted drag','solver'].includes(process.env.HYPER_ONLY)){await context.close();continue;}
   const beforeError=await snap(page);
   await page.evaluate(()=>{location.hash=new URLSearchParams({session:JSON.stringify({version:2})});});
   await page.waitForFunction(()=>document.getElementById('notice').classList.contains('error'));
