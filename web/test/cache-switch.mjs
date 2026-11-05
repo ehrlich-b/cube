@@ -23,7 +23,7 @@ const solve = async expected => {
   assert.match(await page.locator('#notice').textContent(), expected);
 };
 try {
-  await page.goto('http://cube.local/'); await idle();
+  await page.goto('http://cube.local/explorer.html'); await idle();
   await page.locator('#size').selectOption('4'); await idle();
   await solve(/already solved/); // Initializes the retained worker without downloading tables.
   await page.locator('#algorithm').fill('R'); await page.locator('#run-algorithm').click(); await idle();

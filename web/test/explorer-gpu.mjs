@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
-import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 const root=path.resolve(new URL('../../',import.meta.url).pathname),out=path.resolve(process.env.GPU_EVIDENCE||'../e/g');
@@ -23,7 +23,7 @@ async function point(page){await page.locator('#stage').scrollIntoViewIfNeeded()
 try{
  for(const width of [390,1440]){
   const context=await browser.newContext({viewport:{width,height:width===390?844:900},hasTouch:true,reducedMotion:'reduce'}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);await idle(page);assert.ok(await page.locator('.explorer-canvas').isVisible());await expect(page,'');
+  await page.goto(`http://127.0.0.1:${server.address().port}/${(await readdir(path.join(root,'dist/web'))).find(name=>/^explorer\.[a-f0-9]{16}\.html$/.test(name))}`);await idle(page);assert.ok(await page.locator('.explorer-canvas').isVisible());await expect(page,'');
   await page.locator('[data-move="R"]').click();await page.locator('#stage').focus();await page.keyboard.press('u');await expect(page,'R U');
   await page.locator('#undo').click();await expect(page,'R');await page.locator('#redo').click();await expect(page,'R U');
   for(const touch of [false,true]){

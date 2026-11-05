@@ -47,7 +47,7 @@ async function artifact() {
   for (const [name, receipt] of Object.entries(release.files)) {
     if (!/\.(html|css|js|svg)$/.test(name)) continue;
     const body = await readFile(path.join(candidate, name), "utf8");
-    assert.doesNotMatch(body, /(?:\b(?:fetch|importScripts)\s*\(|\bnew URL\s*\(|\bfrom\s+|\bimport\s+|\b(?:src|href)=)["'](?:https?:)?\/\//, `${name}: no runtime CDN/API`);
+    assert.doesNotMatch(body.replaceAll('https://gitlab.com/ehrlich-b/cube', ''), /(?:\b(?:fetch|importScripts)\s*\(|\bnew URL\s*\(|\bfrom\s+|\bimport\s+|\b(?:src|href)=)["'](?:https?:)?\/\//, `${name}: no runtime CDN/API`);
     for (const [, asset] of body.matchAll(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|json))\b/g)) assert.ok(listed.has(asset), `${name} -> ${asset}`);
     assert.ok(receipt.bytes > 0);
   }
@@ -133,7 +133,7 @@ async function headers({ origin, a }) {
     }
   }
   for (const name of Object.keys(a.meta.files).filter(name => name.includes(a.meta.version))) {
-    const type = name.endsWith(".wasm") ? "application/wasm" : name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream";
+    const type = name.endsWith(".html") ? "text/html" : name.endsWith(".wasm") ? "application/wasm" : name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream";
     for (const encoding of ["identity", "gzip"]) {
       const response = await request(`${origin}/${name}`, encoding);
       assert.equal(response.status, 200);

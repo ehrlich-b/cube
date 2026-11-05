@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
@@ -260,7 +260,9 @@ const server=http.createServer(async(req,res)=>{
  if(name.includes('..')||name.includes('/')){res.writeHead(404);res.end();return;}
  try{const bytes=await readFile(path.join(site,name));res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css',wasm:'application/wasm',json:'application/json',svg:'image/svg+xml'})[name.split('.').at(-1)]||'application/octet-stream');res.end(bytes);}catch{res.writeHead(404);res.end();}
 });await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const base=`http://127.0.0.1:${server.address().port}/`;
+const explorer=(await readdir(site)).find(name=>/^explorer\.[a-f0-9]{16}\.html$/.test(name));
+assert.ok(explorer);
+const base=`http://127.0.0.1:${server.address().port}/${explorer}`;
 const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 const snap=p=>p.evaluate(()=>cubeExplorer.snapshot());
 const idle=p=>p.waitForFunction(()=>!document.getElementById('reset').disabled);

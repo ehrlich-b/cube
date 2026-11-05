@@ -63,6 +63,36 @@ try {
     if (video) { const videoPath = await video.path(); await copyFile(videoPath,path.join(evidence,'site-clip.webm')); assert.ok((await stat(path.join(evidence,'site-clip.webm'))).size < 4_000_000); const probe = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-i',path.join(evidence,'site-clip.webm')], {encoding:'utf8'}); const duration = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(probe.stderr || ''); assert.ok(duration, 'video duration available'); assert.ok(Number(duration[1])*3600 + Number(duration[2])*60 + Number(duration[3]) <= 45, 'clip at most 45 seconds'); }
     console.log(`PASS ${width}: self solve, scramble, solve, explorer, repository, layout, console`);
   }
+  // Exercise every supported solver size on the actual exported homepage.
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({viewport:{width,height:844}});
+    const page = await context.newPage();
+    await page.goto('http://127.0.0.1:18765/');
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
+    for (const size of [2, 4, 5, 6, 7]) {
+      await page.locator('#size').selectOption(String(size));
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to solve');
+      assert.equal(await page.locator('#cube').getAttribute('data-solved'), 'false');
+      await page.locator('#solve').click();
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
+      assert.equal(await page.locator('#cube').getAttribute('data-solved'), 'true');
+      console.log(`PASS ${width}: ${size}×${size} scramble and solve`);
+    }
+    // Legacy links must preserve both playback and the mixed cube in explorer.
+    await page.goto('http://127.0.0.1:18765/#size=4&scramble=R+U&alg=F2');
+    await page.waitForFunction(() => document.querySelector('#reset') && !document.querySelector('#reset').disabled);
+    assert.match(new URL(page.url()).pathname, /explorer\.[a-f0-9]{16}\.html$/);
+    const restored = await page.evaluate(() => JSON.parse(new URLSearchParams(location.hash.slice(1)).get('session')));
+    assert.equal(restored.scramble, 'R U');
+    assert.deepEqual(restored.sequence.moves, ['F2']);
+    assert.equal(await page.locator('#size').inputValue(), '4');
+    assert.equal(await page.locator('#algorithm').inputValue(), 'F2');
+    assert.equal(await page.locator('#scrubber').inputValue(), '0');
+    const expected = await page.evaluate(() => JSON.parse(cubeAPI(JSON.stringify({op:'state', size:4, moves:'R U'}))).data.state.cfen);
+    assert.equal(await page.locator('#cfen').inputValue(), expected);
+    await context.close();
+    console.log(`PASS ${width}: legacy session opens in explorer`);
+  }
   const context = await browser.newContext(); const page = await context.newPage();
   await page.route('**/worker*.js', route => route.abort());
   await page.goto('http://127.0.0.1:18765/');
