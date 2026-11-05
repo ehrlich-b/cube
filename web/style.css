@@ -187,3 +187,18 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
 .landing .library .caption{line-height:1.65}
 @media(max-width:1000px){.landing .product-docs{padding-inline:24px}.mechanics-grid{gap:20px}}
 @media(max-width:700px){.landing .product-docs{padding:24px 16px 12px}.product-docs h1{font-size:29px}.product-docs p{font-size:13px}.mechanics-grid{grid-template-columns:1fr;gap:4px}.landing .hero h2{font-size:36px}.landing header nav{gap:10px}}
+.sticker-entry { margin: 24px 0; padding: 24px; background: #fff; border: 1px solid #ddd; border-radius: 18px; }
+.paint-palette,.paint-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.paint-palette button[aria-pressed="true"] { outline:3px solid #222; outline-offset:2px; }
+.paint-net { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; max-width:640px; margin:16px auto; }
+.paint-face { min-width:0; text-align:center; }
+.paint-face[data-face="U"] { grid-column:2; }
+.paint-face[data-face="L"] { grid-column:1; grid-row:2; }
+.paint-face[data-face="F"] { grid-column:2; grid-row:2; }
+.paint-face[data-face="R"] { grid-column:3; grid-row:2; }
+.paint-face[data-face="B"] { grid-column:4; grid-row:2; }
+.paint-face[data-face="D"] { grid-column:2; grid-row:3; }
+.paint-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+.paint-grid button { min-width:0; width:100%; aspect-ratio:1; padding:0; border:1px solid #666; border-radius:3px; }
+.paint-face > button { padding:3px; font-size:12px; }
+#paint-error { color:#a12c20; }

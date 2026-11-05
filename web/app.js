@@ -1193,4 +1193,54 @@ globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),hi
 
 globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
 
+// Face grids are viewed from outside, with the top and front held fixed.
+const paintFaces = ['U','R','F','D','L','B'];
+const paintNames = {U:'Top',R:'Right',F:'Front',D:'Bottom',L:'Left',B:'Back'};
+const paintColors = {W:'White',R:'Red',G:'Green',Y:'Yellow',O:'Orange',B:'Blue'};
+const paintKey = 'cube-stickers-v1';
+let painted = Object.fromEntries(paintFaces.map((f,i)=>[f,Array.from({length:9},(_,j)=>j===4?'WRGYOB'[i]:'')]));
+try {
+  const draft = JSON.parse(localStorage.getItem(paintKey));
+  if (draft && paintFaces.every(f=>Array.isArray(draft[f]) && draft[f].length===9 && draft[f].every(c=>c==='' || Object.hasOwn(paintColors,c)))) painted=draft;
+} catch {}
+let paintColor='W', paintHistory=[];
+function paintSave() { try { localStorage.setItem(paintKey,JSON.stringify(painted)); } catch {} }
+function paintChange(fn) { paintHistory.push(JSON.stringify(painted)); fn(); paintSave(); paintRender(); $('paint-error').textContent=''; }
+function paintRender() {
+  const focused=document.activeElement?.dataset.paintSticker;
+  $('paint-palette').replaceChildren(...Object.entries(paintColors).map(([c,name])=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=name; b.style.background=colors[c]; b.setAttribute('aria-pressed',String(c===paintColor));
+    b.onclick=()=>{paintColor=c; paintRender();}; return b;
+  }));
+  const all=paintFaces.flatMap(f=>painted[f]);
+  $('paint-counts').textContent=Object.entries(paintColors).map(([c,n])=>`${n}: ${9-all.filter(x=>x===c).length} left`).join(' · ');
+  $('paint-net').replaceChildren(...['U','L','F','R','B','D'].map(f=>{
+    const section=document.createElement('div'); section.className='paint-face'; section.dataset.face=f;
+    const label=document.createElement('strong'); label.textContent=paintNames[f]; section.append(label);
+    const grid=document.createElement('div'); grid.className='paint-grid';
+    painted[f].forEach((c,i)=>{const b=document.createElement('button'); b.type='button'; b.dataset.paintSticker=`${f}${i}`; b.style.background=c?colors[c]:'#eee'; b.setAttribute('aria-label',`${paintNames[f]} sticker ${i+1}, ${paintColors[c] || 'empty'}`); b.onclick=()=>paintChange(()=>painted[f][i]=paintColor); grid.append(b);});
+    section.append(grid); const rotate=document.createElement('button'); rotate.type='button'; rotate.textContent='Rotate ↻'; rotate.setAttribute('aria-label',`Rotate ${paintNames[f]} face clockwise`); rotate.onclick=()=>paintChange(()=>{const old=painted[f]; painted[f]=[6,3,0,7,4,1,8,5,2].map(i=>old[i]);}); section.append(rotate); return section;
+  }));
+  if(focused) document.querySelector(`[data-paint-sticker="${focused}"]`)?.focus();
+  $('paint-undo').disabled=!paintHistory.length;
+}
+$('paint-undo').onclick=()=>{if(paintHistory.length){painted=JSON.parse(paintHistory.pop()); paintSave(); paintRender(); $('paint-error').textContent='';}};
+$('paint-use').onclick=()=>{
+  const all=paintFaces.flatMap(f=>painted[f]);
+  if(all.includes('')) { $('paint-error').textContent=`Paint all stickers. ${all.filter(c=>!c).length} remain empty.`; return; }
+  const wrong=Object.entries(paintColors).filter(([c])=>all.filter(x=>x===c).length!==9);
+  if(wrong.length) { $('paint-error').textContent='Each color needs nine stickers. Check '+wrong.map(([c,n])=>`${n} (${all.filter(x=>x===c).length})`).join(', ')+'.'; return; }
+  const cfen=painted.U[4]+painted.F[4]+'|'+paintFaces.map(f=>painted[f].join('')).join('/');
+  try { const next=engine({op:'state',size:3,cfen}).state; freshState(next,'',next.cfen); $('paint-error').textContent='Cube ready. Choose Solve this cube.'; }
+  catch(error) {
+    let message=error.message;
+    if (/odd number of flipped edges/.test(message)) message='An edge is flipped. Check the two colors on each edge against your cube.';
+    else if (/corner twists do not balance/.test(message)) message='A corner is twisted. Check the three colors on each corner against your cube.';
+    else if (/permutation parity differ/.test(message)) message='The pieces cannot be arranged this way. Check the positions of the edges and corners against your cube.';
+    else if (/duplicate (edge|corner)/.test(message)) message=message.replace(/duplicate (edge|corner) (.*)/, 'The $2 $1 appears twice. Check both pieces against your cube.');
+    else if (/centers do not match/.test(message)) message='The center colors do not match a possible orientation. Check the top and front and all six centers.';
+    $('paint-error').textContent=message;
+  }
+};
+paintRender();
 }

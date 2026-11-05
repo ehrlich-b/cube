@@ -85,6 +85,14 @@
         <output id="checkpoint-state" class="checkpoint-state" aria-live="polite" hidden></output>
         <div id="sequence-moves" class="sequence-moves" aria-label="Moves; click to jump to a position"></div>
       </section>
+      <section class="sticker-entry" aria-labelledby="paint-title">
+        <h2 id="paint-title">Enter your cube</h2><p>Hold the cube with the top face above the front face. Keep that grip as you copy each face. Centers set the orientation.</p>
+        <p>Choose a color, then paint each sticker. Rotate a face if you need to correct its direction.</p>
+        <div id="paint-palette" class="paint-palette" aria-label="Sticker colors"></div><div id="paint-counts" aria-live="polite"></div>
+        <div id="paint-net" class="paint-net" aria-label="Cube faces"></div>
+        <div class="paint-actions"><button id="paint-undo" class="secondary">Undo paint</button><button id="paint-use" class="primary">Use this cube</button></div>
+        <p id="paint-error" role="status" aria-live="polite"></p>
+      </section>
       <section class="state-card"><div><p class="eyebrow">TAKE YOUR CUBE WITH YOU</p><h2>Save or restore a state.</h2><p class="muted">CFEN records every sticker, including rotated grips.</p></div><div class="state-input"><label class="sr-only" for="cfen">Cube state in CFEN</label><input id="cfen" spellcheck="false" placeholder="YB|Y9/R9/B9/W9/O9/G9"><div><button id="save-session" class="secondary" disabled>Save session</button><button id="open-session" class="secondary" disabled>Open session</button><input id="session-file" type="file" accept=".json,application/json" hidden><button id="import" class="secondary" disabled>Import</button><button id="export" class="secondary" disabled>Copy CFEN</button></div></div></section>
       <p id="session-file-note" class="muted" hidden>Too long for a link. Save a session file before leaving.</p>
       <p id="notice" class="notice" role="status" aria-live="polite">Loading the cube engine…</p>
