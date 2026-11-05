@@ -44,6 +44,8 @@ function notice(message, error = false) {
 
 function updateControls(persist = true) {
   const locked = !engine || busy || restoring || pendingTurns.length > 0;
+  $("keep-searching-option").hidden = size !== 3 || dimension !== 3 || $("solve-method").value !== "kociemba";
+  $("keep-searching").disabled = locked || !!job;
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
   for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || dimension===4) && ["solve", "solve-method"].includes(id));
@@ -510,7 +512,7 @@ async function playSequence() {
   refreshPlayback();
 }
 
-function compute(request, label) {
+function compute(request, label, onIncumbent) {
   const inputRevision = revision, id = ++requestID;
   if (job) throw new Error("Another task is already running.");
   running = false;
@@ -521,6 +523,7 @@ function compute(request, label) {
   const frames = request.prepareFrames ? [state] : null;
   notice(label);
   return new Promise((resolve, reject) => {
+    let deliveries = Promise.resolve();
     let finished = false, phase = "loading", completed = 0, total = 0, computedWallMs;
     const started = performance.now();
     const progress = () => {
@@ -554,18 +557,22 @@ function compute(request, label) {
     job = { cancel: message => finish(new Error(message || `${request.op === "find" ? "Search" : "Computation"} canceled.`)) };
     updateControls();
     worker.onmessage = ({ data }) => {
-      if (finished || data.id !== id || data.revision !== inputRevision || revision !== inputRevision) return;
-      if (data.type === "asset") {
-        if (Object.hasOwn(solverAssets, data.key) && data.bytes instanceof Uint8Array && data.bytes.length === solverAssets[data.key].bytes) {
-          solverAssetBytes.set(data.key, data.bytes);
-        }
-      } else if (data.type === "progress" || data.type === "frames") {
-        phase = data.type === "frames" ? "replay" : data.phase;
-        if (phase === "replay" && computedWallMs === undefined) computedWallMs = performance.now() - started;
-        completed = data.completed || 0; total = data.total || 0;
-        if (data.frames) frames.push(...data.frames);
-        progress();
-      } else finish(data.ok ? null : Object.assign(new Error(data.error), { code: data.code }), data.data);
+      deliveries = deliveries.then(async () => {
+        if (finished || data.id !== id || data.revision !== inputRevision || revision !== inputRevision) return;
+        if (data.type === "asset") {
+          if (Object.hasOwn(solverAssets, data.key) && data.bytes instanceof Uint8Array && data.bytes.length === solverAssets[data.key].bytes) {
+            solverAssetBytes.set(data.key, data.bytes);
+          }
+        } else if (data.type === "progress" || data.type === "frames") {
+          phase = data.type === "frames" ? "replay" : data.phase;
+          if (phase === "replay" && computedWallMs === undefined) computedWallMs = performance.now() - started;
+          completed = data.completed || 0; total = data.total || 0;
+          if (data.frames) frames.push(...data.frames);
+          progress();
+        } else if (data.type === "incumbent") {
+          if (adapter.accepts(requestedRevision)) await onIncumbent?.(data.data);
+        } else finish(data.ok ? null : Object.assign(new Error(data.error), { code: data.code }), data.data);
+      }).catch(error => finish(error));
     };
     worker.onerror = event => {
       if (finished || revision !== inputRevision) return;
@@ -589,9 +596,9 @@ function setMode(mode) {
   }
 }
 
-async function computeSequence(request, label) {
+async function computeSequence(request, label, onIncumbent) {
   const inputRevision = revision;
-  const result = await compute(request, label);
+  const result = await compute(request, label, onIncumbent);
   if (revision !== inputRevision) throw new Error("The cube changed. Start again from this position.");
   return result;
 }
@@ -600,17 +607,18 @@ async function solve() {
   if (!capabilities(size).solve) throw new Error("Solve is available on 2 × 2 through 7 × 7.");
   const started = performance.now();
   const startCFEN = state.cfen;
-  const result = await computeSequence({ op: "solve", cfen: startCFEN, method: $("solve-method").value, prepareFrames: size !== 3, profile: $("cube").hasAttribute("data-profile-solve") }, "Finding a verified solution…");
+  const progressive = size === 3 && $("solve-method").value === "kociemba" && $("keep-searching").checked;
+  const present = async result => {
+    await prepareSequence(result.moves, "SOLUTION", `Your path to solved · ${result.method}${result.method === "kociemba" ? " · not proven shortest" : ""}`, result.state.cfen, result.stages, result.frames);
+  };
+  const result = await computeSequence({ op: "solve", keepSearching: progressive, cfen: startCFEN, method: $("solve-method").value, prepareFrames: size !== 3, profile: $("cube").hasAttribute("data-profile-solve") }, "Finding a verified solution…", async result => {
+    await present(result);
+    notice(`${result.moves.length} moves · not proven shortest · Searching for fewer…`);
+  });
   $("cube").dataset.solveMs = result.solveMs;
   $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
   if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
-  let title = `Your path to solved · ${result.method}`;
-  if (result.method === "cfop") {
-    const compact = await computeSequence({ op: "solve", cfen: startCFEN, method: "kociemba" }, "Comparing with Kociemba…");
-    const turns = moves => moves.filter(move => !/^[xyz]/.test(move)).length;
-    title = `CFOP ${turns(result.moves)} turns · Kociemba ${turns(compact.moves)} turns`;
-  }
-  await prepareSequence(result.moves, "SOLUTION", title, result.state.cfen, result.stages, result.frames);
+  await present(result);
   notice(result.moves.length ? "Solution ready. Play, step through, or drag the slider to explore." : "Your cube is already solved.");
 }
 
@@ -923,6 +931,7 @@ document.querySelector(".tabs").addEventListener("keydown", event => {
   $(`tab-${modes[index]}`).focus();
 });
 $("scramble").addEventListener("click", () => safe(mix));
+$("solve-method").addEventListener("change", updateControls);
 $("solve").addEventListener("click", () => safe(solve));
 $("run-algorithm").addEventListener("click", () => safe(algorithm));
 $("algorithm").addEventListener("input", () => { if (engine && state && !restoring) persistHash(); });

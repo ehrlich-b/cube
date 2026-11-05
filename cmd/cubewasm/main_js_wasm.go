@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall/js"
+	"time"
 
 	"github.com/ehrlich-b/cube/internal/cfen"
 	"github.com/ehrlich-b/cube/internal/cube"
@@ -17,16 +18,18 @@ import (
 )
 
 type request struct {
-	Op        string `json:"op"`
-	Dimension int    `json:"dimension"`
-	CFEN      string `json:"cfen"`
-	Moves     string `json:"moves"`
-	Method    string `json:"method"`
-	Target    string `json:"target"`
-	MaxDepth  int    `json:"maxDepth"`
-	Size      int    `json:"size"`
-	Profile   bool   `json:"profile"`
-	Revision  string `json:"revision"`
+	KeepSearching bool `json:"keepSearching"`
+	onIncumbent   func(any)
+	Op            string `json:"op"`
+	Dimension     int    `json:"dimension"`
+	CFEN          string `json:"cfen"`
+	Moves         string `json:"moves"`
+	Method        string `json:"method"`
+	Target        string `json:"target"`
+	MaxDepth      int    `json:"maxDepth"`
+	Size          int    `json:"size"`
+	Profile       bool   `json:"profile"`
+	Revision      string `json:"revision"`
 }
 
 type snapshot struct {
@@ -214,7 +217,29 @@ func dispatch(req request) (any, error) {
 				return nil, fmt.Errorf("load the %dx%d solver asset before solving", c.Size, c.Size)
 			}
 		}
-		result, err := solver.Solve(c)
+		var result *cube.SolverResult
+		if req.KeepSearching {
+			if c.Size != 3 || method != "kociemba" {
+				return nil, fmt.Errorf("Keep searching is available for 3x3 Kociemba")
+			}
+			result, err = cube.SolveKociembaProgressive(c, 5*time.Second, func(moves []cube.Move, elapsed time.Duration) {
+				if req.onIncumbent != nil {
+					check := cube.NewCube(3)
+					// Reconstruct the same input, including any requested moves.
+					if req.CFEN != "" {
+						parsed, _ := parseCFEN(req.CFEN, false)
+						check, _ = parsed.ToCube()
+					}
+					inputMoves, _ := parseMoves(req.Moves)
+					check.ApplyMoves(inputMoves)
+					check.ApplyMoves(moves)
+					req.onIncumbent(map[string]any{"state": view(check), "moves": tokens(moves), "method": method,
+						"stages": []any{}, "solveMs": float64(elapsed.Microseconds()) / 1000, "proof": "not proven shortest"})
+				}
+			})
+		} else {
+			result, err = solver.Solve(c)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -385,11 +410,15 @@ func browserRequest(text string) (request, error) {
 				} else {
 					req.MaxDepth = int(n)
 				}
-			case strings.EqualFold(key, "profile"):
+			case strings.EqualFold(key, "profile"), strings.EqualFold(key, "keepSearching"):
 				if v.Type() != js.TypeBoolean {
-					return req, fmt.Errorf("profile must be a boolean")
+					return req, fmt.Errorf("%s must be a boolean", key)
 				}
-				req.Profile = v.Bool()
+				if strings.EqualFold(key, "profile") {
+					req.Profile = v.Bool()
+				} else {
+					req.KeepSearching = v.Bool()
+				}
 			}
 			if target != nil {
 				if v.Type() != js.TypeString {
@@ -503,12 +532,15 @@ func invoke(_ js.Value, args []js.Value) (result any) {
 			result = encode(map[string]any{"ok": false, "error": fmt.Sprint(recovered)})
 		}
 	}()
-	if len(args) != 1 || args[0].Type() != js.TypeString || len(args[0].String()) > 131072 {
+	if (len(args) != 1 && len(args) != 2) || args[0].Type() != js.TypeString || len(args[0].String()) > 131072 {
 		return encode(map[string]any{"ok": false, "error": "pass one JSON request of at most 131072 characters"})
 	}
 	req, err := browserRequest(args[0].String())
 	if err != nil {
 		return encode(map[string]any{"ok": false, "error": err.Error()})
+	}
+	if len(args) == 2 && args[1].Type() == js.TypeFunction {
+		req.onIncumbent = func(data any) { args[1].Invoke(browserValue(data)) }
 	}
 	var before, after runtime.MemStats
 	if req.Profile {

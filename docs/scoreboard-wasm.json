@@ -1,0 +1,1197 @@
+{
+  "seed": 2026100709,
+  "sample": "small sample: first 20 uniform fixtures",
+  "runtime": "v24.22.1",
+  "machine": {
+    "logicalCores": 16,
+    "memoryGiB": 21
+  },
+  "timing": "Wall time from posting to the production worker, compiled module shared; worker and verified assets reused after first sample; includes preparation and message delivery. Search budget is 5 s after table initialization.",
+  "samples": [
+    {
+      "index": 0,
+      "cfen": "YB|GYYYYOROY/GGOWRGOOR/WBRRBGWGY/ORGWWYOBY/WRBROBGOB/BBRYGWBWW",
+      "stream": [
+        {
+          "ms": 417.643179,
+          "moves": [
+            "R",
+            "U'",
+            "L'",
+            "D2",
+            "B'",
+            "D",
+            "L'",
+            "U'",
+            "L",
+            "R2",
+            "D2",
+            "R'",
+            "F2",
+            "U2",
+            "B2",
+            "R2",
+            "D2",
+            "R2",
+            "D",
+            "F'"
+          ]
+        },
+        {
+          "ms": 432.011982,
+          "moves": [
+            "L'",
+            "U2",
+            "R",
+            "B2",
+            "R'",
+            "B",
+            "U2",
+            "L",
+            "D2",
+            "B2",
+            "L2",
+            "U'",
+            "D2",
+            "L2",
+            "F2",
+            "D'",
+            "L2",
+            "R",
+            "B"
+          ]
+        },
+        {
+          "ms": 464.328452,
+          "moves": [
+            "F",
+            "R2",
+            "D'",
+            "L'",
+            "U'",
+            "B2",
+            "L'",
+            "R'",
+            "U",
+            "L",
+            "F2",
+            "B2",
+            "R2",
+            "F2",
+            "B",
+            "D2",
+            "B'",
+            "U'"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "cfen": "YB|GGOBYBBRG/OOYYRGOGR/OWWYBRBGW/YYBOWRBYG/WWYBOBWWR/GWROGRYOR",
+      "stream": [
+        {
+          "ms": 18.55905100000018,
+          "moves": [
+            "F'",
+            "L",
+            "U'",
+            "F",
+            "U",
+            "D",
+            "B",
+            "L'",
+            "R2",
+            "U",
+            "B2",
+            "R2",
+            "U2",
+            "L2",
+            "D2",
+            "F2",
+            "L2",
+            "D2",
+            "L'",
+            "D"
+          ]
+        },
+        {
+          "ms": 231.83843400000023,
+          "moves": [
+            "D'",
+            "B",
+            "L",
+            "F",
+            "R'",
+            "U",
+            "R",
+            "D2",
+            "B2",
+            "D",
+            "R'",
+            "D2",
+            "B2",
+            "L2",
+            "U2",
+            "B2",
+            "U",
+            "F2",
+            "D"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "cfen": "YB|RBGWYWOOR/BBRGRWYYO/BYYRBWWGR/GOGGWGBOY/WOWYOBYRO/WYBRGRGBO",
+      "stream": [
+        {
+          "ms": 13.467408000000432,
+          "moves": [
+            "R'",
+            "L2",
+            "D",
+            "B2",
+            "D2",
+            "B2",
+            "L2",
+            "B2",
+            "D2",
+            "U'",
+            "R",
+            "D'",
+            "B'",
+            "R",
+            "F'",
+            "D",
+            "R",
+            "L2",
+            "D'"
+          ]
+        },
+        {
+          "ms": 22.541259000001446,
+          "moves": [
+            "R'",
+            "L2",
+            "D",
+            "B2",
+            "U2",
+            "F2",
+            "R2",
+            "F2",
+            "U",
+            "R",
+            "D'",
+            "B'",
+            "R",
+            "F'",
+            "D",
+            "R",
+            "L2",
+            "D'"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "cfen": "YB|OWRYYWBYR/YRWGRGYOY/RGGOBRGBB/OORYWWGBO/BRWYOGOBW/GBWWGOBRY",
+      "stream": [
+        {
+          "ms": 11.273650000000998,
+          "moves": [
+            "F'",
+            "U",
+            "B2",
+            "L",
+            "U'",
+            "L'",
+            "U2",
+            "R",
+            "D",
+            "F2",
+            "R2",
+            "B2",
+            "U2",
+            "F'",
+            "L2",
+            "F",
+            "R2",
+            "U2",
+            "L"
+          ]
+        },
+        {
+          "ms": 16.124282000000676,
+          "moves": [
+            "F'",
+            "D",
+            "L'",
+            "F2",
+            "D'",
+            "F2",
+            "R2",
+            "L2",
+            "D",
+            "U",
+            "R2",
+            "F",
+            "L'",
+            "F",
+            "D2",
+            "U",
+            "R",
+            "D"
+          ]
+        },
+        {
+          "ms": 18.825167000000874,
+          "moves": [
+            "F'",
+            "U",
+            "B2",
+            "L",
+            "U'",
+            "L'",
+            "U2",
+            "R",
+            "D'",
+            "F2",
+            "R2",
+            "B",
+            "U2",
+            "B",
+            "R2",
+            "U2",
+            "L"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "cfen": "YB|RGRRYGWWY/OYBGRWBYO/GOGRBWORR/YWYYWOYOW/GBOOOYRBB/WRWBGGBBG",
+      "stream": [
+        {
+          "ms": 18.980458000001818,
+          "moves": [
+            "U",
+            "L2",
+            "D",
+            "R",
+            "U'",
+            "B",
+            "R",
+            "F2",
+            "R2",
+            "F2",
+            "U2",
+            "R2",
+            "D",
+            "R2",
+            "B2",
+            "L2",
+            "U2",
+            "B'",
+            "L2",
+            "F"
+          ]
+        },
+        {
+          "ms": 219.08685200000036,
+          "moves": [
+            "D'",
+            "L2",
+            "U2",
+            "L2",
+            "D'",
+            "B2",
+            "L2",
+            "U2",
+            "B",
+            "L2",
+            "D'",
+            "F",
+            "R",
+            "D",
+            "B",
+            "U'",
+            "R",
+            "F",
+            "D2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "cfen": "YB|ROOWYRRWY/OGWORRWYR/BGGBBGWGO/RYGYWOOYB/YOYROWBRG/BBGBGWWBY",
+      "stream": [
+        {
+          "ms": 3.5373770000005607,
+          "moves": [
+            "B'",
+            "R'",
+            "B'",
+            "R'",
+            "F'",
+            "B2",
+            "D'",
+            "F'",
+            "U",
+            "D'",
+            "F2",
+            "R2",
+            "D'",
+            "B2",
+            "L2",
+            "D",
+            "L2",
+            "D2",
+            "L2",
+            "B2"
+          ]
+        },
+        {
+          "ms": 8.855392000001302,
+          "moves": [
+            "L2",
+            "F'",
+            "R",
+            "F'",
+            "R'",
+            "B'",
+            "U'",
+            "R2",
+            "B",
+            "L2",
+            "R2",
+            "D",
+            "F2",
+            "D'",
+            "F2",
+            "B2",
+            "L2",
+            "U2",
+            "B2"
+          ]
+        },
+        {
+          "ms": 474.3646609999996,
+          "moves": [
+            "F",
+            "R2",
+            "F",
+            "L2",
+            "B2",
+            "R2",
+            "F'",
+            "U",
+            "F2",
+            "D2",
+            "L'",
+            "F'",
+            "L",
+            "F2",
+            "U",
+            "B'",
+            "D2",
+            "B2"
+          ]
+        },
+        {
+          "ms": 1543.022155999999,
+          "moves": [
+            "D'",
+            "R'",
+            "B'",
+            "D'",
+            "F",
+            "R'",
+            "B",
+            "D2",
+            "L",
+            "D",
+            "U2",
+            "F'",
+            "B'",
+            "R2",
+            "F",
+            "L",
+            "B2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "cfen": "YB|YOGRYOOBO/GWRRRBWRY/WRYOBGBYR/WGBGWYRBO/GWGBOGYWO/WYRWGYBOB",
+      "stream": [
+        {
+          "ms": 84.14003400000001,
+          "moves": [
+            "U",
+            "F'",
+            "D",
+            "R",
+            "B2",
+            "D2",
+            "R",
+            "L2",
+            "U2",
+            "L",
+            "D2",
+            "L2",
+            "U",
+            "F2",
+            "R'",
+            "U'",
+            "B",
+            "R",
+            "U'",
+            "B'"
+          ]
+        },
+        {
+          "ms": 88.20851400000174,
+          "moves": [
+            "B",
+            "L2",
+            "B",
+            "R",
+            "F2",
+            "D2",
+            "L",
+            "D2",
+            "R'",
+            "B2",
+            "L2",
+            "U'",
+            "R",
+            "D'",
+            "F2",
+            "D2",
+            "B",
+            "R",
+            "L'"
+          ]
+        },
+        {
+          "ms": 96.30639300000257,
+          "moves": [
+            "D",
+            "L",
+            "F2",
+            "R'",
+            "B'",
+            "R2",
+            "B",
+            "D",
+            "U",
+            "B2",
+            "U2",
+            "B2",
+            "L'",
+            "F2",
+            "U2",
+            "L'",
+            "B",
+            "R"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "cfen": "YB|BORBYRRRO/BGYBRYYWG/GWWWBOYGO/OWBBWOYYW/RYWYOBRRG/BGWOGROGG",
+      "stream": [
+        {
+          "ms": 14.13598799999454,
+          "moves": [
+            "L2",
+            "B2",
+            "R2",
+            "B2",
+            "R",
+            "F2",
+            "L'",
+            "B2",
+            "R'",
+            "L2",
+            "B'",
+            "L'",
+            "F2",
+            "L'",
+            "D",
+            "B",
+            "L2",
+            "F",
+            "D",
+            "R'"
+          ]
+        },
+        {
+          "ms": 650.0251280000011,
+          "moves": [
+            "U",
+            "F2",
+            "R2",
+            "U",
+            "F2",
+            "D2",
+            "R'",
+            "D'",
+            "F'",
+            "R'",
+            "B'",
+            "R",
+            "U",
+            "B2",
+            "D'",
+            "L2",
+            "B2",
+            "D",
+            "F2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "cfen": "YB|GGRBYRYYG/YGBWRGROR/BROGBRRBW/BOGOWWBRG/OYOWOWOYY/WOWYGBYBW",
+      "stream": [
+        {
+          "ms": 3.474670999996306,
+          "moves": [
+            "F'",
+            "D2",
+            "U",
+            "R",
+            "F2",
+            "R",
+            "B'",
+            "R",
+            "B'",
+            "U2",
+            "B",
+            "D2",
+            "F",
+            "R2",
+            "D2",
+            "B2",
+            "R2",
+            "D2",
+            "B",
+            "U"
+          ]
+        },
+        {
+          "ms": 175.89433299999655,
+          "moves": [
+            "B'",
+            "L'",
+            "U",
+            "L2",
+            "F'",
+            "B'",
+            "L",
+            "D'",
+            "U'",
+            "R",
+            "D",
+            "R'",
+            "F2",
+            "R'",
+            "D2",
+            "B2",
+            "R2",
+            "D2",
+            "R"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "cfen": "YB|BOGBYBBOY/BRYYRYOOW/RBOYBBRWY/BRGGWYORG/WWWWOGGOY/RWORGGRGW",
+      "stream": [
+        {
+          "ms": 6.28936899999826,
+          "moves": [
+            "L",
+            "F",
+            "D",
+            "L2",
+            "D2",
+            "L2",
+            "B",
+            "L2",
+            "B2",
+            "D2",
+            "L'",
+            "F2",
+            "U2",
+            "R2",
+            "F2",
+            "L",
+            "D2",
+            "F2",
+            "U",
+            "B'"
+          ]
+        },
+        {
+          "ms": 7.9675439999991795,
+          "moves": [
+            "L",
+            "F",
+            "D",
+            "R2",
+            "U2",
+            "L2",
+            "F",
+            "L'",
+            "B2",
+            "R",
+            "D2",
+            "B2",
+            "U2",
+            "B2",
+            "L'",
+            "U2",
+            "L'",
+            "U",
+            "B'"
+          ]
+        },
+        {
+          "ms": 1134.9059540000017,
+          "moves": [
+            "L",
+            "F'",
+            "U",
+            "B'",
+            "U",
+            "R'",
+            "F'",
+            "B2",
+            "L2",
+            "U",
+            "L2",
+            "F'",
+            "D2",
+            "F'",
+            "D2",
+            "F",
+            "L",
+            "F2"
+          ]
+        },
+        {
+          "ms": 2232.2288869999975,
+          "moves": [
+            "F",
+            "L'",
+            "R'",
+            "B",
+            "R2",
+            "U2",
+            "R'",
+            "B",
+            "U'",
+            "L",
+            "U'",
+            "B",
+            "L'",
+            "R'",
+            "U2",
+            "L2",
+            "F2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "cfen": "YB|GWROYWOBB/YGBBRWYOW/BORRBROYO/GBBRWGGGG/OYWWOGYYY/WOWBGRRYR",
+      "stream": [
+        {
+          "ms": 33.011719000001904,
+          "moves": [
+            "D2",
+            "R'",
+            "B",
+            "R2",
+            "B",
+            "F2",
+            "R2",
+            "F'",
+            "D2",
+            "F'",
+            "L2",
+            "D",
+            "F",
+            "R'",
+            "B2",
+            "U'",
+            "B'",
+            "L'",
+            "D'",
+            "F"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "cfen": "YB|RGGOYRYWB/RYWBRWRGB/RRWOBYGOW/YYGGWROBO/YBBBOWBOO/OYGGGRWWY",
+      "stream": [
+        {
+          "ms": 99.85763600000064,
+          "moves": [
+            "U'",
+            "L'",
+            "B2",
+            "D'",
+            "B",
+            "D'",
+            "F",
+            "R2",
+            "D'",
+            "L",
+            "F'",
+            "R2",
+            "F",
+            "L2",
+            "U2",
+            "R2",
+            "F",
+            "R2",
+            "B",
+            "D"
+          ]
+        },
+        {
+          "ms": 237.70672499999637,
+          "moves": [
+            "U2",
+            "L'",
+            "D2",
+            "F'",
+            "L",
+            "F2",
+            "D'",
+            "L",
+            "F'",
+            "R2",
+            "D",
+            "R2",
+            "D2",
+            "R2",
+            "U'",
+            "L2",
+            "F",
+            "R2",
+            "D2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "cfen": "YB|GWRRYWWOY/RRBGRBGOY/OGBBBWYBW/BYOYWWWRR/YGBGORGOO/WBOOGYGYR",
+      "stream": [
+        {
+          "ms": 3.9750249999997322,
+          "moves": [
+            "U'",
+            "B'",
+            "U'",
+            "L2",
+            "U",
+            "F2",
+            "U2",
+            "B2",
+            "R2",
+            "F2",
+            "U",
+            "B2",
+            "F2",
+            "L",
+            "U",
+            "L'",
+            "U",
+            "L",
+            "B'",
+            "D'"
+          ]
+        },
+        {
+          "ms": 217.74754799999937,
+          "moves": [
+            "D'",
+            "B2",
+            "U'",
+            "B2",
+            "L2",
+            "D",
+            "R2",
+            "F'",
+            "R2",
+            "L2",
+            "B",
+            "D",
+            "U'",
+            "R'",
+            "F2",
+            "D'",
+            "B",
+            "D2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "cfen": "YB|BOYYYROWO/WGRBROROG/GBGRBYORB/YBWGWGWOR/YGYWOYBWB/GYRWGRWBO",
+      "stream": [
+        {
+          "ms": 9.444152000003669,
+          "moves": [
+            "R2",
+            "F'",
+            "U",
+            "R",
+            "B",
+            "D2",
+            "U",
+            "R'",
+            "D'",
+            "U2",
+            "F",
+            "D2",
+            "F2",
+            "D2",
+            "R2",
+            "D2",
+            "R2",
+            "B'",
+            "R2",
+            "L"
+          ]
+        },
+        {
+          "ms": 784.3491599999979,
+          "moves": [
+            "R2",
+            "B",
+            "L'",
+            "D'",
+            "R",
+            "B'",
+            "L",
+            "B",
+            "L2",
+            "B'",
+            "D2",
+            "L2",
+            "D2",
+            "R'",
+            "F2",
+            "L",
+            "U2",
+            "B'",
+            "U'"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "cfen": "YB|RYRBYWBBB/OBYRRWBGO/ROYOBGGGO/ROWOWYWRY/GRWYOYOWY/BBWGGRGWG",
+      "stream": [
+        {
+          "ms": 3.762940000000526,
+          "moves": [
+            "L2",
+            "U'",
+            "R",
+            "D2",
+            "L",
+            "D2",
+            "L'",
+            "D2",
+            "B2",
+            "L",
+            "D2",
+            "F'",
+            "L2",
+            "F",
+            "L'",
+            "B",
+            "R",
+            "U'"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "cfen": "YB|RGGRYOWOW/OYOBROWRG/GGBRBWRBG/WYRWWYOYY/BGOBOWBOB/YWYBGRRGY",
+      "stream": [
+        {
+          "ms": 3.1181150000047637,
+          "moves": [
+            "U'",
+            "L2",
+            "D2",
+            "F2",
+            "U2",
+            "F2",
+            "L2",
+            "B",
+            "R2",
+            "U2",
+            "F'",
+            "U2",
+            "R",
+            "U2",
+            "D",
+            "R'",
+            "D2",
+            "R",
+            "B'"
+          ]
+        },
+        {
+          "ms": 3.5264679999963846,
+          "moves": [
+            "U'",
+            "L2",
+            "D2",
+            "L2",
+            "B2",
+            "D2",
+            "F'",
+            "U2",
+            "L2",
+            "B'",
+            "U2",
+            "R",
+            "U2",
+            "D",
+            "R'",
+            "D2",
+            "R",
+            "B'"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "cfen": "YB|GROWYYBOG/OBBGRORGO/WBWBBORYG/WGYOWWBBY/WROROWRYB/YGRWGYGRY",
+      "stream": [
+        {
+          "ms": 8.410170999995898,
+          "moves": [
+            "U",
+            "B'",
+            "U2",
+            "L",
+            "F",
+            "B'",
+            "U",
+            "L",
+            "D'",
+            "L'",
+            "D2",
+            "R2",
+            "F2",
+            "R2",
+            "B2",
+            "U2",
+            "R",
+            "F2",
+            "D2",
+            "F'"
+          ]
+        },
+        {
+          "ms": 18.40308800000639,
+          "moves": [
+            "U2",
+            "R2",
+            "B",
+            "D2",
+            "F",
+            "U2",
+            "B",
+            "R2",
+            "B2",
+            "D'",
+            "B'",
+            "R",
+            "D'",
+            "B",
+            "U",
+            "D'",
+            "B2",
+            "L'",
+            "U2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "cfen": "YB|OBYBYGGOW/OWGORRRGB/WBBOBYWYG/BRYGWOWYR/YRRBOWORR/OYBWGWYGG",
+      "stream": [
+        {
+          "ms": 3.1725659999938216,
+          "moves": [
+            "R'",
+            "F'",
+            "D2",
+            "L2",
+            "B",
+            "L2",
+            "U2",
+            "R2",
+            "L2",
+            "B",
+            "R2",
+            "B'",
+            "U",
+            "R2",
+            "L'",
+            "D",
+            "R2",
+            "U'",
+            "F2",
+            "R'"
+          ]
+        },
+        {
+          "ms": 21.878730999989784,
+          "moves": [
+            "L2",
+            "U2",
+            "L2",
+            "F2",
+            "R",
+            "U2",
+            "L2",
+            "D2",
+            "L",
+            "B'",
+            "F'",
+            "D",
+            "R2",
+            "L",
+            "B'",
+            "U'",
+            "R",
+            "L'",
+            "B2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "cfen": "YB|GRYWYGYGG/RWOWRYWOW/RRYYBBGGR/YOBRWBOOG/OOBBOBWWO/BYWGGRRYB",
+      "stream": [
+        {
+          "ms": 10.638223999994807,
+          "moves": [
+            "R2",
+            "B'",
+            "U2",
+            "L'",
+            "D2",
+            "R",
+            "U2",
+            "L'",
+            "D2",
+            "R",
+            "D2",
+            "F2",
+            "U",
+            "R2",
+            "B'",
+            "F2",
+            "U'",
+            "F2",
+            "R",
+            "U"
+          ]
+        },
+        {
+          "ms": 181.8524630000029,
+          "moves": [
+            "B",
+            "R",
+            "D2",
+            "U'",
+            "L'",
+            "R'",
+            "U'",
+            "L'",
+            "B'",
+            "R",
+            "D'",
+            "L2",
+            "U2",
+            "R",
+            "B2",
+            "L2",
+            "D2",
+            "R'",
+            "F2"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "cfen": "YB|BWGYYWRYG/WOWRRRRBW/BRRWBGYBG/OOYGWYBWB/OOYYORWOG/OBYBGGOGR",
+      "stream": [
+        {
+          "ms": 5.175758999990649,
+          "moves": [
+            "D",
+            "B'",
+            "U",
+            "D",
+            "L",
+            "D2",
+            "L'",
+            "R2",
+            "F2",
+            "D'",
+            "R2",
+            "B2",
+            "D'",
+            "R2",
+            "D",
+            "F2",
+            "U2",
+            "F"
+          ]
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "firstAnswerMs": {
+      "mean": 38.60337459999897,
+      "p50": 10.041187999999238,
+      "max": 417.643179
+    },
+    "meanLengthAfter1s": 18.55,
+    "meanLengthAfter5s": 18.4,
+    "independentReplays": 44
+  }
+}

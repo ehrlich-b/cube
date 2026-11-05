@@ -254,3 +254,9 @@ test-library: web-pages
 	go test -p 2 ./internal/cube -run '^TestLibrary' -count=1 -v
 	go run -p 2 ./tools/export-library --check
 	PLAYWRIGHT_BROWSERS_PATH=/work/cache/ms-playwright node web/test/library.mjs
+# Streamed solutions, independent physical replay and responsive browser controls.
+.PHONY: test-web-progressive
+test-web-progressive: web
+	go test -p 2 ./internal/cube -run '^(TestProgressiveFixtures|TestKociembaProgressive|TestKociembaBudgetAndTarget)$$' -count=1
+	python3 test/progressive_wasm.py --check docs/scoreboard-wasm.json
+	node web/test/progressive-browser.mjs

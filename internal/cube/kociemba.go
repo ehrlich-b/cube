@@ -279,6 +279,15 @@ func SolveKociemba(c *Cube, options KociembaOptions) (*SolverResult, error) {
 	return solveKociemba(c, options, &kociembaSearch{})
 }
 
+// SolveKociembaProgressive retains the search cursors and reports strictly
+// improving, fully replayed solutions until the budget expires. The first
+// answer keeps the default <=20 contract even on a slow device. The budget
+// starts after table initialization; results do not prove optimality.
+func SolveKociembaProgressive(c *Cube, budget time.Duration, onImprovement func([]Move, time.Duration)) (*SolverResult, error) {
+	return solveKociemba(c, KociembaOptions{TargetLength: 1, TimeLimit: budget},
+		&kociembaSearch{requireSolution: true, onImprovement: onImprovement})
+}
+
 // Keep clock injection local to each solve so regression tests do not race with
 // other callers. Nodes count DFS cursor operations, including pruning/backtrack
 // work, rather than depending on elapsed time or processor speed.
@@ -288,6 +297,7 @@ type kociembaSearch struct {
 	requireSolution bool
 	nodes           uint64
 	onSolution      func([]Move, int) // Optional measurement of improving incumbents.
+	onImprovement   func([]Move, time.Duration)
 }
 
 func solveKociemba(c *Cube, options KociembaOptions, search *kociembaSearch) (*SolverResult, error) {
@@ -367,6 +377,14 @@ searchStages:
 							search.onSolution(best, stage)
 						}
 						bound = len(best) - 1
+						if search.onImprovement != nil {
+							moves := append(compactGrip(rotations), best...)
+							check := c.clone()
+							if err := check.ApplyMoves(moves); err != nil || !check.IsSolved() {
+								return nil, fmt.Errorf("Kociemba incumbent failed full-cube verification")
+							}
+							search.onImprovement(append([]Move(nil), moves...), time.Since(start))
+						}
 						if len(best) <= options.TargetLength {
 							break searchStages
 						}

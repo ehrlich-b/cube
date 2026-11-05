@@ -25,7 +25,7 @@ async function run(data) {
     const { request } = data;
     await call.prepare(request);
     send({ type: "progress", phase: "solving" });
-    const result = call(request);
+    const result = call(request, incumbent => send({ type: "incumbent", data: incumbent }));
     const computedMs = performance.now() - started;
     if (request.prepareFrames) {
       send({ type: "progress", phase: "replay", completed: 0, total: result.moves.length });

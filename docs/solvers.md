@@ -374,3 +374,27 @@ measured the following searches (times are individual runs):
 
 The parity target has no solution through depth five in its stated alphabet.
 The oracle replays all three results with independent 3D sticker geometry.
+
+### Improving a browser solution
+
+On 3×3 with Kociemba, select **Keep searching** before Solve to keep looking
+for up to five seconds. The move count updates whenever a shorter verified
+solution arrives. **Cancel** stops immediately and retains the latest path;
+playback becomes available when searching stops. Changing the cube discards
+results for the previous position. The label **not proven shortest** applies
+to these two-phase answers. Leaving the option unchecked keeps the usual first
+answer of at most 20 face turns.
+
+`docs/scoreboard-wasm.json` records a small sample of the first 20 uniform
+states from seed 2026100709, using the production worker and real Go/Wasm in
+Node. It includes every improving answer, latency to the first answer, and
+length at one and five seconds. Preparation and message delivery are timed;
+the compiled module and verified assets are reused after the first sample.
+Every recorded answer is independently replayed with the physical sticker
+logic used by `test/kociemba_oracle.py`. These measurements describe this small
+sample and machine, rather than a browser-wide performance guarantee.
+
+To repeat the measurement after `make web`, run
+`python3 test/progressive_wasm.py --measure /your/output/scoreboard-wasm.json`.
+`make test-web-progressive` checks the retained report and the responsive
+browser path; set `CUBE_PROGRESSIVE_EVIDENCE` to an external screenshot directory.

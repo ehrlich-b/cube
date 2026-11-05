@@ -24,8 +24,8 @@ export async function loadEngine({ module, worker = false, cachedAssets = [], on
   } else instance = await WebAssembly.instantiate(module, go.importObject);
   go.run(instance).catch(error => console.error("Cube engine stopped", error));
   if (!globalThis.cubeAPI) throw new Error("Cube engine did not initialize.");
-  const call = request => {
-    const result = JSON.parse(globalThis.cubeAPI(JSON.stringify(request)));
+  const call = (request, onIncumbent) => {
+    const result = JSON.parse(globalThis.cubeAPI(JSON.stringify(request), ...(onIncumbent ? [onIncumbent] : [])));
     if (!result.ok) throw new Error(result.error);
     return { ...result.data, revision: result.revision };
   };
