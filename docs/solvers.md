@@ -404,7 +404,7 @@ browser path; set `CUBE_PROGRESSIVE_EVIDENCE` to an external screenshot director
 Choose a 4D size, mix or open a reachable exact state, and press **Solve**.
 **Play**, Step, the slider and piece-type checkpoints follow the verified
 solution. Cancel stops the worker and preserves the puzzle and current history.
-Solutions use at most 4,096 twists; 4D sessions retain up to 8,191 moves so a
+4D playback accepts up to 8,192 twists; 4D sessions retain up to 16,383 moves so a
 complete solution and its scramble fit together. The move list shows 64 moves
 initially, with **+N more** to reveal another 64.
 

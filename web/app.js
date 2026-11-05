@@ -5,7 +5,7 @@ const { parseSize, capabilities } = await import(new URL("./cube-contract.js", i
 const { loadEngine } = await import(new URL("./engine.js", import.meta.url));
 const { ExplorerView } = await import(new URL("./explorer-view.js", import.meta.url));
 const { PuzzleAdapter, practiceMix, hyperMix } = await import(new URL("./puzzle-adapter.js", import.meta.url));
-const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, HYPER_HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, rememberShowcase, latestShowcase, handoffHash, readHandoff, stageDetails, showcaseReturn } = await import(new URL("./session.js", import.meta.url));
+const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, HYPER_HISTORY_LIMIT, HYPER_MOVE_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, rememberShowcase, latestShowcase, handoffHash, readHandoff, stageDetails, showcaseReturn } = await import(new URL("./session.js", import.meta.url));
 const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
 const { createShowcaseInspector } = await import(new URL("./showcase-inspector.js", import.meta.url));
@@ -411,7 +411,8 @@ async function sequenceFrames(moves, stages, expected, preparedFrames, start = s
 
 async function prepareSequence(moves, kind, title, expected, stages = [], preparedFrames) {
   clearReceipt();
-  if (moves.length > MOVE_LIMIT) throw new Error("Sequences allow at most 4096 moves.");
+  const limit=dimension===4?HYPER_MOVE_LIMIT:MOVE_LIMIT;
+  if (moves.length > limit) throw new Error(`Sequences allow at most ${limit} moves.`);
   const inputRevision = revision;
   const wasBusy = busy;
   busy = true;
