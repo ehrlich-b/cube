@@ -408,7 +408,8 @@ solution. Cancel stops the worker and preserves the puzzle and current history.
 complete solution and its scramble fit together. The move list shows 64 moves
 initially, with **+N more** to reveal another 64.
 Saved sessions, shared links and reloads preserve prepared playback, its current
-step and selected checkpoint. Imports replay the moves and verify checkpoint
+step and selected checkpoint, including each committed step during Play.
+Reload resumes paused at that step. Imports replay the moves and verify checkpoint
 states before restoring them; older 4D sessions without playback still open.
 
 `internal/hypercube/solve.go` uses sticker state alone. It first normalizes the

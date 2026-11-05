@@ -12,7 +12,7 @@ const out=path.resolve(process.env.HYPER_EVIDENCE||'../evidence/cube-explorer-p1
 assert.ok(!out.startsWith(root+'/'));await mkdir(path.join(out,'screenshots'),{recursive:true});
 const temporary=process.env.TMPDIR ?? path.resolve(root,'../tmp');await mkdir(temporary,{recursive:true});process.env.TMPDIR=process.env.TMP=process.env.TEMP=temporary;
 const source=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
-const site=path.join(root,'dist/web');
+const site=path.resolve(process.env.HYPER_SITE||path.join(root,'dist/web'));
 const version=JSON.parse(await readFile(path.join(site,'version.json'),'utf8')).version;
 const requests=[],errors=[],checks=[],screens=[],matrix=[],lifecycle=[];
 // The native bridge is qualified against the independent complex-coordinate oracle.
@@ -246,12 +246,37 @@ async function savedSession(page){
  for await(const chunk of stream)chunks.push(chunk);
  return Buffer.concat(chunks);
 }
-async function playbackState(page){
- return page.evaluate(()=>({state:cubeExplorer.snapshot().state,log:cubeExplorer.snapshot().log,
+async function playbackState(page,reload=false){
+ return page.evaluate(reload=>{
+  const capture=()=>({state:cubeExplorer.snapshot().state,log:cubeExplorer.snapshot().log,
   historyIndex:cubeExplorer.snapshot().historyIndex,progress:document.querySelector('#progress').textContent,
   visible:!document.querySelector('#playback').hidden,index:document.querySelector('#scrubber').value,
   max:document.querySelector('#scrubber').max,checkpoints:document.querySelector('#checkpoints').innerHTML,
-  checkpoint:document.querySelector('#checkpoint-state').textContent}));
+  checkpoint:document.querySelector('#checkpoint-state').hidden?null:document.querySelector('#checkpoint-state').textContent});
+  const saved=capture();
+  if(reload){
+   // Navigation may allow one more frame; observe the final committed position.
+   addEventListener('pagehide',()=>sessionStorage.setItem('playback-reload-expected',JSON.stringify(capture())),{once:true});
+   location.reload();
+  }
+  return saved;
+ },reload);
+}
+async function reloadDuringPlayback(page,{playing=false}={}){
+ const start=playing?0:Number(await page.locator('#scrubber').inputValue());
+ if(!playing)await page.locator('#play').click();
+ await page.waitForFunction(start=>{
+  const index=Number(document.querySelector('#scrubber').value),max=Number(document.querySelector('#scrubber').max);
+  return index>start&&index<max&&document.querySelector('#play').textContent==='Pause';
+ },start);
+ // Reload without pausing: a pause handler could save and conceal the regression.
+ await Promise.all([page.waitForEvent('load'),playbackState(page,true)]);
+ await idle(page);
+ const before=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('playback-reload-expected')));
+ assert.ok(Number(before.index)>start&&Number(before.index)<Number(before.max),'reload interrupts active playback');
+ assert.deepEqual(await playbackState(page),before,'reload during Play preserves committed state, history, cursor and checkpoints');
+ assert.equal(await page.locator('#play').textContent(),'Play','restored playback waits for Play');
+ return {from:start,restored:Number(before.index),total:Number(before.max),historyIndex:before.historyIndex};
 }
 async function roundTripPlayback(page,context,{share=false}={}){
  const before=await playbackState(page),bytes=await savedSession(page),data=JSON.parse(bytes);
@@ -288,6 +313,7 @@ try{
  for(const width of (process.env.HYPER_WIDTHS||'390,1440').split(',').map(Number)){
   const height=width===390?844:900,context=await browser.newContext({acceptDownloads:true,viewport:{width,height},hasTouch:width===390,reducedMotion:'reduce'}),page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
+  page.on('dialog',async dialog=>{errors.push(`Unexpected browser dialog: ${dialog.type()}`);await dialog.dismiss();});
   const requestStart=requests.length;
   await context.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.copied=value;}}}));
   await page.goto(base);await idle(page);
@@ -379,7 +405,11 @@ try{
     await page.locator('#scrubber').fill(String(Math.min(8,total)));await idle(page);
     const cursor=await snap(page);assert.equal(cursor.historyIndex,mixed.historyIndex+Math.min(8,total));
     await roundTripPlayback(page,context);
-    await page.locator('#speed').selectOption('70');console.log(`Playing ${width}/${n} to completion`);await page.locator('#play').click();
+    await page.locator('#speed').selectOption('70');
+    const reloaded=await reloadDuringPlayback(page);
+    checks.push({name:`${width}/${n}: solver reload during Play`,status:'passed',...reloaded});
+    await page.locator('#speed').selectOption('70');
+    console.log(`Playing ${width}/${n} to completion`);await page.locator('#play').click();
     await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved,{},{timeout:180000});await idle(page);
     assert.match(await page.locator('#state-label').textContent(),/Solved/);
     assert.equal(Number(await page.locator('#scrubber').inputValue()),total);
@@ -556,6 +586,17 @@ try{
    const file=`hyper-${n}-${width}-selected.png`;await page.screenshot({path:path.join(out,'screenshots',file)});screens.push({file,sha256:createHash('sha256').update(await readFile(path.join(out,'screenshots',file))).digest('hex'),source,viewport:{width,height},size:n,selectedCell:1,selectedPiece:(await snap(page)).hyperView.piece});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   }
+  await check(`${width}: solver 3D reload during Play`,async()=>{
+   await page.locator('#size').selectOption('3');await idle(page);
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.evaluate(()=>{document.querySelector('#speed').value='220';});
+   await page.locator('#algorithm').fill('R U F L D B R U F L D B');
+   await page.locator('#run-algorithm').click();
+   const reloaded=await reloadDuringPlayback(page,{playing:true});
+   assert.equal(reloaded.total,12);
+   checks.push({name:`${width}: solver 3D reload result`,status:'passed',...reloaded});
+   await page.emulateMedia({reducedMotion:'reduce'});
+  });
   if(['held Enter','interrupted drag','solver'].includes(process.env.HYPER_ONLY)){await context.close();continue;}
   const beforeError=await snap(page);
   await page.evaluate(()=>{location.hash=new URLSearchParams({session:JSON.stringify({version:2})});});
