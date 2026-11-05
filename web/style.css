@@ -238,3 +238,22 @@ body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .hyper-h
 body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-selection {font-weight:600}
 body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-stage {height:280px}
 @media(max-width:600px){body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .intro {display:none}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-stage {height:220px}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) .hyper-controls {gap:10px}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #cell-atlas button {padding:5px 3px;font-size:10px}body:is([data-dimension="5"],[data-dimension="6"],[data-dimension="7"]) #hyper-selection {font-size:12px}}
+/* The next physical action stays beside the cube at every screen size. */
+.follow { border-top: 1px solid var(--line, #d6ddd5); padding: 20px 0; }
+.follow h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.25; margin: 8px 0; }
+.follow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.follow [role="alert"] { color: #9a3427; }
+.follow-faces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.follow-faces input { width: 100%; min-width: 0; }
+.follow-recovery { padding: 12px; }
+.follow-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
+.follow-overlay path { fill: none; stroke: #143d31; stroke-width: 5; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 2px white); }
+.follow-overlay text { font: 700 14px system-ui; fill: #143d31; stroke: #fffcef; stroke-width: 5px; paint-order: stroke; }
+body[data-follow="true"] .transport, body[data-follow="true"] #scrubber, body[data-follow="true"] #sequence-moves, body[data-follow="true"] #checkpoints, body[data-follow="true"] #checkpoint-state { display: none; }
+body[data-follow="true"] .control-card, body[data-follow="true"] .main-actions, body[data-follow="true"] .history-bar, body[data-follow="true"] .move-log, body[data-follow="true"] .scramble-line, body[data-follow="true"] .seed-field, body[data-follow="true"] .state-card, body[data-follow="true"] .size-picker, body[data-follow="true"] .slice-focus { display: none; }
+body[data-follow="true"] .workspace { grid-template-columns: minmax(0, 1fr); }
+body[data-follow="true"] .cube-card { max-width: 760px; width: 100%; margin: auto; }
+
+body[data-follow="true"] .view-toggle { visibility: hidden; }
+body[data-follow="true"] .viewer-foot > span { visibility: hidden; }
+.follow-recovery p, .follow p { line-height: 1.5; }

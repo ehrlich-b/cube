@@ -12,6 +12,7 @@ const { createShowcaseInspector } = await import(new URL("./showcase-inspector.j
 const { createShowcaseCompare } = await import(new URL("./showcase-compare.js", import.meta.url));
 const { validateReceipt, portableReceipt, createReceiptView } = await import(new URL("./solve-receipt.js", import.meta.url));
 const { solverAssets } = await import(new URL("./solver-assets.js", import.meta.url));
+const { describeTurn, inverseTurn, colorNames } = await import(new URL("./follow-guide.js", import.meta.url));
 
 const $ = id => document.getElementById(id);
 const view = new ExplorerView($("cube"), $("net"), $("camera"), $("stage"));
@@ -36,6 +37,7 @@ returnDemo.addEventListener("click", event => {
     location.assign(home + handoffHash(data, "demo", home));
   } catch (error) { notice(error.message, true); }
 });
+let following = false, followPending = null, recovering = false;
 let dimension = 3, hyperView;
 let size = 3, saved3x3Method = "kociemba";
 let computeWorker;
@@ -96,17 +98,24 @@ function notice(message, error = false) {
 
 function updateControls(persist = true) {
   const locked = !engine || busy || restoring || pendingTurns.length > 0;
+  const followLocked = locked || !!job;
+  $("follow-start").hidden = following || dimension !== 3 || !sequence;
+  $("follow-start").disabled = followLocked;
+  $("follow-back").disabled = followLocked || !!followPending || recovering || !sequence?.index;
+  $("follow-next").disabled = followLocked || !!followPending || recovering || sequence?.index === sequence?.moves.length;
+  $("follow-confirm").disabled = followLocked || !followPending || recovering;
+  for (const id of ["follow-correct", "follow-reenter", "follow-resume", "follow-mismatch", "follow-exit"]) $(id).disabled = followLocked;
   $("keep-searching-option").hidden = size !== 3 || dimension !== 3 || $("solve-method").value !== "kociemba";
   $("keep-searching").disabled = locked || !!job;
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
   $("paint-use").disabled=locked;
-  for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method") || dimension>=5) && ["solve", "solve-method"].includes(id));
-  for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
-  for (const id of ["tab-lesson", "start-lesson", "parity-example"]) $(id).disabled = locked || !!job || size > 7 || dimension === 4;
-  for (const id of ["tab-search", "find"]) $(id).disabled = locked || !!job || size !== 3 || dimension === 4;
-  $("undo").disabled = locked || historyIndex === 0;
-  $("redo").disabled = locked || historyIndex === history.length - 1;
+  for (const id of primaryControls) $(id).disabled = locked || following || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method") || dimension>=5) && ["solve", "solve-method"].includes(id));
+  for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || following || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
+  for (const id of ["tab-lesson", "start-lesson", "parity-example"]) $(id).disabled = locked || following || !!job || size > 7 || dimension === 4;
+  for (const id of ["tab-search", "find"]) $(id).disabled = locked || following || !!job || size !== 3 || dimension === 4;
+  $("undo").disabled = locked || following || historyIndex === 0;
+  $("redo").disabled = locked || following || historyIndex === history.length - 1;
   const inspecting = inspector.active();
   inspector.refresh();
   $("share").textContent = inspector.snapshot().receipt ? 'Share result ↗' : 'Share ↗';
@@ -254,6 +263,7 @@ function record(next, move = null, label = null) {
 function clearSequence() {
   clearReceipt();
   document.body.removeAttribute("data-parity-lesson");
+  exitFollow();
   running = false;
   sequence = null;
   historyPositions = history.map(() => -1);
@@ -313,7 +323,7 @@ function clearPendingTurns() {
 }
 async function manualTurn(token, settle = null) {
   if (settle) return executeManualTurn(token, settle);
-  if (!engine || restoring || running) return;
+  if (!engine || following || restoring || running || view.drag) return;
   if (!busy && !pendingTurns.length) return executeManualTurn(token);
   if (busy && !inputInFlight) return;
   if (pendingTurns.length >= MAX_PENDING_TURNS) queueOverflow = true;
@@ -350,7 +360,7 @@ view.orient = () => { orient(); if (engine && state && !restoring) persistHash()
 $("mix-seed").addEventListener("input", () => { if (engine && state && !restoring) persistHash(); });
 view.selectMove = selectedMove;
 view.onTurnStart = () => {
-  if (!engine || busy || job || running || pendingTurns.length) return false;
+  if (!engine || following || busy || job || running || pendingTurns.length) return false;
   busy = true;
   inputInFlight = true;
   updateControls();
@@ -391,6 +401,7 @@ function refreshPlayback() {
     $("checkpoint-state").textContent = `${stage.name} · ${sequence.index === end ? "checkpoint" : `boundary at move ${end}`} · ${checks}`;
   }
   sequence.highlighted = sequence.index;
+  refreshFollow();
   updateControls();
 }
 
@@ -536,6 +547,111 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
 }
 
 function inverseHyper(token){return token.endsWith('2')?token:token.endsWith("'")?token.slice(0,-1):token+"'";}
+function exitFollow() {
+  following = false; followPending = null; recovering = false;
+  document.body.dataset.follow = "false";
+  $("follow").hidden = true;
+  $("follow-recovery").hidden = true;
+  view.setFollowGuide(null);
+}
+
+function refreshFollow() {
+  if (!following || !sequence) return;
+  const move = followPending?.move || sequence.moves[sequence.index];
+  const guide = move ? describeTurn(move, size) : null;
+  $("follow-count").textContent = `${followPending?.backward ? "Undo step" : "Step"} ${followPending?.ordinal ?? Math.min(sequence.moves.length, sequence.index + 1)} of ${sequence.moves.length}`;
+  $("follow-words").textContent = guide?.words || (state.solved ? "All six faces solved." : "Checkpoint complete.");
+  $("follow-status").textContent = followPending ? "Make this turn on your cube, then confirm the result matches." : move ? "Ready? Preview the result, then turn your cube." : "Compare all six faces with your cube.";
+  const start = state;
+  const faceColor = face => colorNames[start.faces[face][Math.floor(size*size/2)]];
+  $("follow-grip").textContent = size % 2 ? `Keep ${faceColor("U")} on top and ${faceColor("F")} in front.` : "Keep the same top and front as the labeled view.";
+  view.setFollowGuide(guide ? {...guide, move} : null);
+}
+
+function startFollow() {
+  if (!sequence || busy || job || dimension !== 3) return;
+  running = false; following = true; followPending = null; recovering = false;
+  document.body.dataset.follow = "true";
+  $("follow").hidden = false;
+  $("follow-recovery").hidden = true;
+  $("view-3d").click();
+  view.center();
+  refreshFollow(); updateControls();
+  $("follow").scrollIntoView({block:"nearest"});
+}
+
+async function followNext() {
+  if (!following || followPending || recovering || busy || job || sequence.index >= sequence.moves.length) return;
+  const previousIndex = sequence.index;
+  followPending = {move:sequence.moves[sequence.index], ordinal:sequence.index+1};
+  await stepSequence();
+  if (sequence.index === previousIndex) followPending = null;
+  refreshFollow(); updateControls();
+}
+
+function followBack() {
+  if (!following || followPending || recovering || busy || job || !sequence.index) return;
+  followPending = {move:inverseTurn(sequence.moves[sequence.index-1]), ordinal:sequence.index, backward:true};
+  jump(sequence.index-1);
+  refreshFollow(); updateControls();
+}
+
+function recoverFollow() {
+  if (!following || busy || job) return;
+  recovering = true;
+  $("follow-recovery").hidden = false;
+  $("follow-error").textContent = "";
+  $("follow-correction").replaceChildren();
+  for (const face of "URFDLB") for (const suffix of ["", "'", "2"]) {
+    const option = document.createElement("option");
+    option.value = face+suffix; option.textContent = describeTurn(face+suffix,size).words;
+    $("follow-correction").append(option);
+  }
+  $("follow-faces").replaceChildren();
+  for (const [face,name] of Object.entries({U:"Top",R:"Right",F:"Front",D:"Bottom",L:"Left",B:"Back"})) {
+    const label = document.createElement("label"); label.textContent = name;
+    const input = document.createElement("input"); input.dataset.face = face;
+    input.setAttribute("aria-label", `${name} sticker colors`); input.value = state.faces[face].join("");
+    input.maxLength = size*size; input.spellcheck = false;
+    label.append(input); $("follow-faces").append(label);
+  }
+  updateControls();
+}
+
+async function replanFollow(reenter) {
+  if (!following || !recovering || busy || job) return;
+  $("follow-error").textContent = "";
+  try {
+    let next;
+    if (reenter) {
+      const faces = [...$("follow-faces").querySelectorAll("input")].map(input => input.value.trim().toUpperCase());
+      if (faces.some(face => face.length !== size*size || !/^[WYROBG]+$/.test(face))) throw new Error(`Enter ${size*size} colors for every face.`);
+      next = engine({op:"state", cfen:state.cfen.split("|")[0]+"|"+faces.join("/")}).state;
+    } else next = engine({op:"twist", cfen:state.cfen, moves:$("follow-correction").value}).state;
+    // Keep the existing checkpoint recoverable until the solver accepts the correction.
+    const result = await computeSequence({op:"solve", cfen:next.cfen, method:$("solve-method").value, prepareFrames:false}, "Replanning from your real cube…");
+    const frames = await sequenceFrames(result.moves, result.stages || [], result.state.cfen, null, next);
+    freshState(next, "", next.cfen);
+    await prepareSequence(result.moves, "SOLUTION", "Your corrected path to solved", result.state.cfen, result.stages || [], frames);
+    startFollow();
+    notice("New solution ready. Continue with your corrected cube.");
+  } catch (error) { $("follow-error").textContent = error.message; }
+  updateControls();
+}
+
+$("follow-start").addEventListener("click", startFollow);
+$("follow-next").addEventListener("click", () => safe(followNext));
+$("follow-back").addEventListener("click", followBack);
+$("follow-confirm").addEventListener("click", () => {
+  if (!following || !followPending || recovering || busy || job) return;
+  followPending = null; finishSequence(); refreshFollow(); updateControls();
+});
+$("follow-mismatch").addEventListener("click", recoverFollow);
+$("follow-resume").addEventListener("click", () => { recovering = false; $("follow-recovery").hidden = true; updateControls(); });
+$("follow-correct").addEventListener("click", () => safe(() => replanFollow(false)));
+$("follow-reenter").addEventListener("click", () => safe(() => replanFollow(true)));
+$("follow-exit").addEventListener("click", () => { exitFollow(); updateControls(); });
+
 function jump(index, selectedStage = null) {
   if (inspector.active() || !sequence || busy || job) return;
   running = false;
@@ -559,7 +675,7 @@ function jump(index, selectedStage = null) {
 }
 
 function finishSequence() {
-  if (!sequence || sequence.index !== sequence.moves.length) return;
+  if (!sequence || sequence.index !== sequence.moves.length || (following && followPending)) return;
   running = false;
   if (sequence.kind === "CHECKPOINT") notice("Checkpoint reached. Compare the check above, then ask for your next hint.");
   else notice(state.solved ? (dimension===4?"Puzzle complete. All eight cells are solved.":"Cube complete. All six faces are solved.") : "Sequence complete.");
@@ -580,7 +696,7 @@ async function stepSequence() {
 
 async function playSequence() {
   if (running) { running = false; updateControls(); return; }
-  if (inspector.active() || !sequence || busy || job || pendingTurns.length) return;
+  if (inspector.active() || following || !sequence || busy || job || pendingTurns.length) return;
   running = true;
   updateControls();
   while (running && sequence && sequence.index < sequence.moves.length) {

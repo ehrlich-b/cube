@@ -30,6 +30,19 @@
           <p id="renderer-note" class="muted" role="status" hidden>3D unavailable. You can still turn and solve the cube here.</p>
           <section id="hypercube" hidden aria-label="Hypercube explorer"></section>
           <div id="stage" class="stage" aria-label="3D cube; drag stickers to turn layers, or the background to orbit" aria-describedby="view-hint" tabindex="0"><div class="cube-shadow"></div><div id="camera" class="camera"><div id="cube" class="cube"></div></div></div>
+          <section id="follow" class="follow" aria-label="Follow your physical cube" hidden>
+            <p id="follow-count" class="eyebrow"></p><h2 id="follow-words" aria-live="polite"></h2>
+            <p id="follow-grip"></p><p class="muted">Look straight at the named face to judge clockwise. Keep your grip as the view turns.</p>
+            <p id="follow-status" role="status"></p>
+            <div class="follow-actions"><button id="follow-back" class="secondary">Back</button><button id="follow-next" class="primary">Next · show result</button><button id="follow-confirm" class="primary">Confirm · mine matches</button></div>
+            <button id="follow-mismatch" class="text-button">My cube looks different</button><button id="follow-exit" class="text-button">Exit follow mode</button>
+            <section id="follow-recovery" aria-label="Correct your cube" hidden>
+              <h3>Match your real cube</h3><p>Keep the same top and front. Choose an extra turn you made, or re-enter all six faces.</p>
+              <label for="follow-correction">Extra turn made</label><select id="follow-correction"></select><button id="follow-correct" class="secondary">Apply turn & replan</button>
+              <details><summary>Re-enter sticker colors</summary><p>Read each face from outside, left to right, top to bottom. W white · Y yellow · R red · O orange · B blue · G green.</p><div id="follow-faces" class="follow-faces"></div><button id="follow-reenter" class="secondary">Use these faces & replan</button></details>
+              <p id="follow-error" role="alert"></p><button id="follow-resume" class="text-button">Return to this step</button>
+            </section>
+          </section>
           <div id="net" class="net" hidden aria-label="Unfolded cube net"></div>
           <section id="slice-focus" class="slice-focus" aria-label="Slice selection" hidden>
             <div class="slice-heading"><label for="slice-rail">Layer <output id="slice-label">1</output></label><button id="orbit-mode" class="secondary" aria-pressed="false">Orbit view</button></div>
@@ -80,7 +93,7 @@
       </div>
       <section id="playback" class="playback" aria-label="Sequence playback" hidden>
         <div class="playback-heading"><div><p id="sequence-kind" class="eyebrow">SOLUTION</p><h2 id="sequence-title">Your path to solved</h2></div><span id="sequence-count" class="small-pill"></span></div>
-        <div class="transport"><button id="back-step" class="secondary" aria-label="Step backward">←</button><button id="play" class="primary">Play</button><button id="step" class="secondary">Step →</button><label class="speed-label" for="speed">Speed <select id="speed"><option value="460">Slow</option><option value="220" selected>Normal</option><option value="70">Fast</option></select></label><output id="progress">0 / 0</output></div>
+        <button id="follow-start" class="primary">Follow with my cube →</button><div class="transport"><button id="back-step" class="secondary" aria-label="Step backward">←</button><button id="play" class="primary">Play</button><button id="step" class="secondary">Step →</button><label class="speed-label" for="speed">Speed <select id="speed"><option value="460">Slow</option><option value="220" selected>Normal</option><option value="70">Fast</option></select></label><output id="progress">0 / 0</output></div>
         <label class="sr-only" for="scrubber">Sequence position</label><input id="scrubber" type="range" min="0" max="0" value="0">
         <nav id="checkpoints" class="checkpoints" aria-label="Solve checkpoints" hidden></nav>
         <output id="checkpoint-state" class="checkpoint-state" aria-live="polite" hidden></output>

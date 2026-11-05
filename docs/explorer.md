@@ -15,6 +15,18 @@ An algorithm adds verified playback; size 2–7 known-state solving, lessons,
 search, cancellation and saved links remain available in the existing controls.
 Only the 3×3 surface uses Three.js 0.180.0 and WebGL2.
 
+Choose **Follow with my cube** on a prepared solution to see each turn in words
+and an arrow over the cube. The Top and Front labels anchor your grip. Next
+previews the result; make that turn on your real cube and confirm it matches.
+Back describes the reverse turn and also waits for confirmation.
+**My cube looks different** lets you apply an extra turn or re-enter the six
+faces by color. A verified replacement solution starts at that corrected state.
+
+Run `node web/test/follow-along.mjs` after building the web assets, with
+`FOLLOW_EVIDENCE` pointing to an absolute directory outside the checkout.
+The fixture checks both viewport widths, physical turn geometry, confirmation,
+backtracking, mismatch recovery, reduced motion and the full plan limit.
+
 Share saves the current cube, editor draft, prepared sequence and playhead,
 plus the seed, log, camera, solve method, 2D/3D view and lesson in the portable version 1 session. Original
 explorer links and session files remain readable.

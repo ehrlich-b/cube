@@ -54,6 +54,44 @@ export class ExplorerView extends CubeView {
     this.ray = new THREE.Raycaster();
     new ResizeObserver(()=>this.drawGL()).observe(this.stage);
   }
+  setFollowGuide(guide) {
+    this.followGuide = guide;
+    if (!this.followOverlay) {
+      this.followOverlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      this.followOverlay.classList.add('follow-overlay');
+      this.followOverlay.setAttribute('aria-label', 'Turn arrow with top and front orientation labels');
+      this.followOverlay.innerHTML = '<defs><marker id="follow-tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><polygon points="0,0 10,5 0,10" fill="#143d31"/></marker></defs><path marker-end="url(#follow-tip)"/><text data-label="top">Top</text><text data-label="front">Front</text>';
+      this.stage.append(this.followOverlay);
+      new ResizeObserver(() => this.drawFollowGuide()).observe(this.stage);
+    }
+    this.followOverlay.hidden = !guide;
+    this.followOverlay.style.display = guide ? '' : 'none';
+    this.drawFollowGuide();
+  }
+  projectFollow(points) {
+    const {width,height} = this.stage.getBoundingClientRect();
+    if (this.size === 3 && this.renderer) return points.map(point => {
+      const p = this.model.localToWorld(new THREE.Vector3(...point)).project(this.glCamera);
+      return [width*(p.x+1)/2, height*(1-p.y)/2];
+    });
+    return this.project(points.map(p => p.map(v => v*this.unit)), this.cameraMatrix()).map(p => [p.x+width/2,p.y+height/2]);
+  }
+  drawFollowGuide() {
+    if (!this.followGuide || !this.followOverlay || this.stage.hidden) return;
+    const {width,height} = this.stage.getBoundingClientRect();
+    this.followOverlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    const points = this.projectFollow(this.followGuide.points);
+    const path = this.followOverlay.querySelector('path');
+    path.setAttribute('d', points.map((p,i) => `${i?'L':'M'}${p.join(',')}`).join(' '));
+    path.dataset.world = JSON.stringify(this.followGuide.points);
+    path.dataset.move = this.followGuide.move;
+    const h = (this.size-1)/2;
+    const labels = this.projectFollow([[0,h+1,0],[0,0,h+1]]);
+    for (const [i,node] of [...this.followOverlay.querySelectorAll('text')].entries()) {
+      node.setAttribute('x', Math.max(18,Math.min(width-65,labels[i][0])));
+      node.setAttribute('y', Math.max(20,Math.min(height-10,labels[i][1])));
+    }
+  }
   hitSticker(event) {
     if(this.size!==3 || !this.renderer) return null;
     const box=this.renderer.domElement.getBoundingClientRect();
@@ -70,8 +108,9 @@ export class ExplorerView extends CubeView {
     this.model.rotation.set(-this.pitch*Math.PI/180,this.yaw*Math.PI/180,0,'XYZ');
     this.scene.updateMatrixWorld(true);
     this.renderer.render(this.scene,this.glCamera);
+    this.drawFollowGuide();
   }
-  orient() { super.orient(); this.drawGL(); }
+  orient() { super.orient(); this.drawGL(); this.drawFollowGuide(); }
   render(state) {
     if(state.size===3) this.initializeGL();
     super.render(state);
