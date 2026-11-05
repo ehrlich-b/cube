@@ -143,6 +143,9 @@ func dispatch(req request) (any, error) {
 				}
 				return map[string]any{"state": p.Snapshot(), "moves": tokens, "frames": frames}, nil
 			}
+			if err = p.ApplyText(req.Moves); err != nil {
+				return nil, err
+			}
 			p.Unverified = req.Unverified
 			result, err := hypercube.Solve(context.Background(), p)
 			if err != nil {

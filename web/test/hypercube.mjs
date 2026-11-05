@@ -13,6 +13,7 @@ assert.ok(!out.startsWith(root+'/'));await mkdir(path.join(out,'screenshots'),{r
 const temporary=process.env.TMPDIR ?? path.resolve(root,'../tmp');await mkdir(temporary,{recursive:true});process.env.TMPDIR=process.env.TMP=process.env.TEMP=temporary;
 const source=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const site=path.join(root,'dist/web');
+const version=JSON.parse(await readFile(path.join(site,'version.json'),'utf8')).version;
 const requests=[],errors=[],checks=[],screens=[],matrix=[],lifecycle=[];
 // The native bridge is qualified against the independent complex-coordinate oracle.
 const probe=path.join(temporary,'hyper-browser-probe');
@@ -239,6 +240,37 @@ async function record(page,data){
  await page.screenshot({path:target});
  matrix.push({measurement:'browser emulation',...data,screenshot:{file:'screenshots/'+file,sha256:createHash('sha256').update(await readFile(target)).digest('hex')}});
 }
+async function savedSession(page){
+ const pending=page.waitForEvent('download');await page.locator('#save-session').click();
+ const stream=await (await pending).createReadStream(),chunks=[];
+ for await(const chunk of stream)chunks.push(chunk);
+ return Buffer.concat(chunks);
+}
+async function playbackState(page){
+ return page.evaluate(()=>({state:cubeExplorer.snapshot().state,log:cubeExplorer.snapshot().log,
+  historyIndex:cubeExplorer.snapshot().historyIndex,progress:document.querySelector('#progress').textContent,
+  visible:!document.querySelector('#playback').hidden,index:document.querySelector('#scrubber').value,
+  max:document.querySelector('#scrubber').max,checkpoints:document.querySelector('#checkpoints').innerHTML,
+  checkpoint:document.querySelector('#checkpoint-state').textContent}));
+}
+async function roundTripPlayback(page,context,{share=false}={}){
+ const before=await playbackState(page),bytes=await savedSession(page),data=JSON.parse(bytes);
+ assert.ok(data.sequence,'prepared playback is saved');
+ assert.equal(data.sequence.index,Number(before.index));
+ assert.equal(data.positions[data.cursor],data.sequence.index);
+ await page.reload();await idle(page);assert.deepEqual(await playbackState(page),before,'reload preserves playback and checkpoints');
+ await page.locator('#reset').click();await idle(page);
+ await page.locator('#session-file').setInputFiles({name:'prepared.json',mimeType:'application/json',buffer:bytes});await idle(page);
+ assert.deepEqual(await playbackState(page),before,'file import preserves playback and checkpoints');
+ if(share){
+  await page.locator('#share').click();
+  const link=await page.evaluate(()=>window.copied);assert.ok(link.includes('#session='));
+  const shared=await context.newPage();
+  try{await shared.goto(link);await idle(shared);assert.deepEqual(await playbackState(shared),before,'shared link preserves playback and checkpoints');}
+  finally{await shared.close();}
+ }
+ return data;
+}
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');requests.push(url.pathname);
  const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
@@ -267,6 +299,35 @@ try{
    await page.waitForFunction(n=>cubeExplorer.snapshot().state?.dimension===4&&cubeExplorer.snapshot().state?.size===n,n);await idle(page);
    await check(`${width}/${n}: interrupted drag`,async()=>{await hyperInterruptions(page,context,out,`${width}-${n}`,committed);});
    if(process.env.HYPER_ONLY==='interrupted drag')continue;
+   await check(`${width}/${n}: solver worker applies and validates input twists`,async()=>{
+    const start=(await snap(page)).state;
+    const workerCall=request=>page.evaluate(({request,workerURL})=>new Promise((resolve,reject)=>{
+     const worker=new Worker(workerURL,{type:'module'}),frames=[];
+     const timer=setTimeout(()=>{worker.terminate();reject(new Error('Worker timed out'));},30000);
+     worker.onerror=error=>{clearTimeout(timer);worker.terminate();reject(new Error(error.message));};
+     worker.onmessage=({data})=>{
+      if(data.type==='frames')frames.push(...data.frames);
+      if(typeof data.ok==='boolean'){clearTimeout(timer);worker.terminate();resolve({...data,frames});}
+     };
+     worker.postMessage({id:1,revision:1,request});
+    }),{request,workerURL:new URL(`worker.${version}.js`,base).href});
+    for(const input of [{cfen:start.cfen,moves:'W+:XY2'},{moves:"X-:YZ Y+:XW'"}]){
+     const request={op:'solve',dimension:4,size:n,...input};
+     const mixed=expectedTurn({state:start},input.moves);assert.ok(!mixed.solved);
+     for(const prepareFrames of [false,true]){
+      const result=await workerCall({...request,prepareFrames});assert.equal(result.ok,true,result.error);
+      assert.ok(result.data.moves.length,'twisted input requires a solution');
+      const final=expectedTurn({state:mixed},result.data.moves.join(' '));
+      assert.ok(final.solved,'native replay solves the requested input');assert.deepEqual(result.data.state,final);
+      if(prepareFrames){assert.equal(result.frames.length,result.data.moves.length);assert.deepEqual(result.frames.at(-1),final);}
+     }
+    }
+    for(const moves of ['W+:XY2 Z+:XZ',Array(4097).fill('W+:XY').join(' ')]){
+     const result=await workerCall({op:'solve',dimension:4,size:n,cfen:start.cfen,moves,prepareFrames:true});
+     assert.equal(result.ok,false,'invalid input is rejected');assert.equal(result.frames.length,0);
+    }
+    assert.deepEqual((await snap(page)).state,start,'worker requests preserve the open puzzle');
+   });
    await check(`${width}/${n}: solver cancellation and complete playback`,async()=>{
     const shot=async label=>{
      await page.locator('#playback').scrollIntoViewIfNeeded();
@@ -281,9 +342,24 @@ try{
     assert.ok(await page.locator('#solve').isVisible());assert.ok(await page.locator('#solve').isEnabled());
     await page.locator('#reset').click();await page.locator('#solve').click();await ready();
     assert.equal(Number(await page.locator('#scrubber').getAttribute('max')),0);await shot('zero');
+    await roundTripPlayback(page,context);
     await page.locator('#hyper-twists button').first().click();await idle(page);
     await page.locator('#solve').click();await ready();
     assert.equal(Number(await page.locator('#scrubber').getAttribute('max')),1);await shot('one');
+    const single=await roundTripPlayback(page,context,{share:true});
+    const validation=await page.evaluate(async({data,sessionURL})=>{
+     const {parseSession,HYPER_MOVE_LIMIT}=await import(sessionURL);
+     const engine=request=>{const r=JSON.parse(cubeAPI(JSON.stringify(request)));if(!r.ok)throw new Error(r.error);return r.data;};
+     const legacy=structuredClone(data);delete legacy.sequence;delete legacy.positions;
+     if(parseSession(JSON.stringify(legacy),engine).sequence!==null)throw new Error('Legacy session gained playback');
+     const mutations=[s=>s.sequence.moves=Array(HYPER_MOVE_LIMIT+1).fill('W+:XY'),s=>s.sequence.moves[0]='Z+:XZ',
+      s=>s.sequence.index=2,s=>s.positions[s.cursor]=-1,s=>s.positions.push(0),s=>s.sequence.moves=[],
+      s=>s.sequence.stages[0].after.cfen=data.sequence.base,s=>s.sequence.selectedStage=99];
+     for(const mutate of mutations){const bad=structuredClone(data);mutate(bad);let rejected=false;
+      try{parseSession(JSON.stringify(bad),engine);}catch{rejected=true;}if(!rejected)throw new Error('Invalid playback accepted');}
+     return {legacy:true,rejected:mutations.length};
+    },{data:single,sessionURL:new URL(`session.${version}.js`,base).href});
+    assert.equal(validation.rejected,8);
     await page.locator('#play').click();await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved);await idle(page);
     await page.locator('#reset').click();await page.locator('#mix-seed').fill('solver playback 300 twist fixture');
     await page.locator('#scramble').click();await page.waitForFunction(()=>cubeExplorer.snapshot().historyIndex===50);await idle(page);
@@ -302,6 +378,7 @@ try{
     // Scrubbing must retain every actual twist in the portable 4D session.
     await page.locator('#scrubber').fill(String(Math.min(8,total)));await idle(page);
     const cursor=await snap(page);assert.equal(cursor.historyIndex,mixed.historyIndex+Math.min(8,total));
+    await roundTripPlayback(page,context);
     await page.locator('#speed').selectOption('70');console.log(`Playing ${width}/${n} to completion`);await page.locator('#play').click();
     await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved,{},{timeout:180000});await idle(page);
     assert.match(await page.locator('#state-label').textContent(),/Solved/);
@@ -309,10 +386,10 @@ try{
     console.log(`Solved ${width}/${n}`);const end=await snap(page);assert.equal(end.historyIndex,mixed.historyIndex+total);
     await page.locator('#undo').click();assert.ok(!(await snap(page)).state.solved);await page.locator('#redo').click();assert.ok((await snap(page)).state.solved);
     await shot('solved');
-    const downloadPromise=page.waitForEvent('download');await page.locator('#save-session').click();const download=await downloadPromise;
-    const stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);const bytes=Buffer.concat(chunks);
-    assert.equal(JSON.parse(bytes).moves.length,end.historyIndex);
-    await page.locator('#session-file').setInputFiles({name:'solution.json',mimeType:'application/json',buffer:bytes});await idle(page);
+    await page.locator('#checkpoints button').last().click();await idle(page);
+    const completed=await roundTripPlayback(page,context);
+    assert.equal(completed.sequence.selectedStage,completed.sequence.stages.length-1);
+    assert.equal(completed.moves.length,end.historyIndex);
     assert.deepEqual((await snap(page)).state,end.state);assert.equal((await snap(page)).historyIndex,end.historyIndex);
     checks.push({name:`${width}/${n}: solver result`,status:'passed',twists:total,nativeMs:Number(await page.locator('#cube').getAttribute('data-solve-ms')),cancelPreserved:identity(mixed),final:identity(end)});
    });

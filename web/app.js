@@ -893,7 +893,10 @@ async function restoreHash(text, allowLarge = false) {
 }
 
 function sessionData() {
-  if(dimension===4)return {version:2,dimension:4,size,...(showcase ? {showcase} : {}),base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble};
+  const saved = sequence ? { base: sequence.frames[0].cfen, moves: sequence.moves, index: sequence.index, kind: sequence.kind,
+    title: sequence.title, selectedStage: sequence.selectedStage,
+    stages: sequence.stages.map(stage => ({ ...stage, after: stage.after ? { cfen: stage.after.cfen } : undefined })) } : null;
+  if(dimension===4)return {version:2,dimension:4,size,...(showcase ? {showcase} : {}),base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble,sequence:saved,positions:sequence?[...historyPositions]:history.map(()=>-1)};
   const receipt = inspector.snapshot().receipt;
   return { version: 1, size, ...(showcase ? {showcase} : {}), history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
     explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw] },

@@ -8,6 +8,7 @@ export const HYPER_MOVE_LIMIT = 8192;
 export const MOVE_LIMIT = 4096;
 export const byteLength = text => new TextEncoder().encode(text).length;
 const moveToken = value => text(value, 8) && /^(?:(?:[1-9]|1[0-9]|20)?[URFDLB]w?|[MESxyz])(?:'|2)?$/.test(value);
+const hyperMoveToken = value => text(value, 6) && /^[XYZW][+-]:[XYZW]{2}(?:2|')?$/.test(value);
 const fail = () => { throw new Error("Invalid session file."); };
 const text = (value, max) => typeof value === "string" && value.length <= max;
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
@@ -108,22 +109,53 @@ export function sessionSize(text) {
 
 // Version 2 stores exact twist provenance once; v1 readers above are retained.
 function parseHyperSession(d,engine) {
- if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','showcase'])||d.dimension!==4||![2,3].includes(d.size)||
+ if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','sequence','positions','showcase'])||d.dimension!==4||![2,3].includes(d.size)||
   !text(d.base,4808)||!d.base.startsWith('H4|')||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HYPER_HISTORY_LIMIT||
-  d.moves.some(m=>typeof m!=='string'||!/^[XYZW][+-]:[XYZW]{2}(?:2|')?$/.test(m))||!integer(d.cursor,0,d.moves.length))fail();
+  d.moves.some(m=>!hyperMoveToken(m))||!integer(d.cursor,0,d.moves.length))fail();
  validateShowcase(d.showcase,engine);
  const v=d.view;
  if(!keys(v,['angles','cell','piece','faceShrink','stickerShrink','clip'])||!Array.isArray(v.angles)||v.angles.length!==6||
   v.angles.some(a=>!Number.isFinite(a)||Math.abs(a)>Math.PI)||!integer(v.cell,0,7)||
   !(v.piece===null||integer(v.piece,0,8*d.size**3-1))||!Number.isFinite(v.faceShrink)||v.faceShrink<.35||v.faceShrink>.88||
   !Number.isFinite(v.stickerShrink)||v.stickerShrink<.45||v.stickerShrink>.96||!Number.isFinite(v.clip)||v.clip< -2||v.clip>3)fail();
- const history=[engine({op:'state',dimension:4,size:d.size,cfen:d.base}).state];
+ const state=cfen=>{
+  if(!text(cfen,4808)||!cfen.startsWith('H4|'))fail();
+  const next=engine({op:'state',dimension:4,size:d.size,cfen}).state;
+  if(next.cfen!==cfen||next.dimension!==4||next.size!==d.size)fail();
+  return next;
+ };
+ const history=[state(d.base)];
  for(const move of d.moves)history.push(engine({op:'twist',cfen:history.at(-1).cfen,moves:move}).state);
  // Provenance is bounded and must use the same explicit tangent-plane syntax.
  if(d.scramble)engine({op:'twist',dimension:4,size:d.size,moves:d.scramble});
- const data={...d,history:history.map((frame,i)=>({cfen:frame.cfen,move:i?d.moves[i-1]:null,position:-1})),draft:'',sequence:null,
+ let sequence=null;
+ if(d.sequence!==undefined&&d.sequence!==null){
+  const s=d.sequence;
+  if(!keys(s,['base','moves','index','kind','title','stages','selectedStage'])||
+   !Array.isArray(s.moves)||s.moves.length>HYPER_MOVE_LIMIT||s.moves.some(m=>!hyperMoveToken(m))||
+   !integer(s.index,0,s.moves.length)||!['ALGORITHM','SOLUTION'].includes(s.kind)||!text(s.title,256)||
+   !Array.isArray(s.stages)||s.stages.length>32||JSON.stringify(s.stages).length>262144||
+   !(s.selectedStage===null||integer(s.selectedStage,0,s.stages.length-1)))fail();
+  const frames=[state(s.base)];
+  for(const move of s.moves)frames.push(engine({op:'twist',dimension:4,size:d.size,cfen:frames.at(-1).cfen,moves:move}).state);
+  if(s.stages.length&&s.stages.flatMap(stage=>stage?.moves).join(' ')!==s.moves.join(' '))fail();
+  let end=0;
+  for(const stage of s.stages){
+   if(!stage||!text(stage.name,256)||!integer(stage.turns,0,HYPER_MOVE_LIMIT)||!Array.isArray(stage.cases)||
+    stage.cases.length>64||stage.cases.some(name=>!text(name,256))||!Array.isArray(stage.moves)||stage.moves.some(m=>!hyperMoveToken(m)))fail();
+   end+=stage.moves.length;
+   if(stage.after&&stage.after.cfen!==frames[end]?.cfen)throw new Error('Stage did not reach its verified checkpoint.');
+  }
+  if(s.kind==='SOLUTION'&&!frames.at(-1).solved)fail();
+  sequence={...s,frames};
+ }
+ const positions=d.positions??history.map(()=>-1);
+ if(!Array.isArray(positions)||positions.length!==history.length||positions.some((position,i)=>
+  !integer(position,-1,sequence?sequence.moves.length:-1)||(position>=0&&sequence.frames[position].cfen!==history[i].cfen)))fail();
+ if(sequence&&(positions[d.cursor]!==sequence.index||history[d.cursor].cfen!==sequence.frames[sequence.index].cfen))fail();
+ const data={...d,history:history.map((frame,i)=>({cfen:frame.cfen,move:i?d.moves[i-1]:null,position:positions[i]})),draft:'',sequence,
   explorer:{seed:d.seed,labels:['Start',...d.moves],camera:[-25,-33]}};
- return {data,history,sequence:null,portable:d};
+ return {data,history,sequence,portable:d};
 }
 
 // The session remains the single portable format. A bounded identity connects

@@ -407,6 +407,9 @@ solution. Cancel stops the worker and preserves the puzzle and current history.
 4D playback accepts up to 8,192 twists; 4D sessions retain up to 16,383 moves so a
 complete solution and its scramble fit together. The move list shows 64 moves
 initially, with **+N more** to reveal another 64.
+Saved sessions, shared links and reloads preserve prepared playback, its current
+step and selected checkpoint. Imports replay the moves and verify checkpoint
+states before restoring them; older 4D sessions without playback still open.
 
 `internal/hypercube/solve.go` uses sticker state alone. It first normalizes the
 coupled odd permutation of the three- and two-sticker orbits, then positions

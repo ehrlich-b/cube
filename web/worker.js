@@ -84,7 +84,8 @@ self.onmessage = async ({ data }) => {
     const computedMs = performance.now() - started;
     if (request.prepareFrames) {
       post({ type: "progress", phase: "replay", completed: 0, total: result.moves.length });
-      let cfen = request.cfen;
+      let cfen = call({ op: "state", dimension: request.dimension, size: request.size,
+        cfen: request.cfen, moves: request.moves }).state.cfen;
       // Send small verified batches instead of thousands of main-thread WASM
       // calls or one large structured clone. Cancellation terminates any phase.
       for (let index = 0; index < result.moves.length; index += 32) {
