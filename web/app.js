@@ -100,6 +100,7 @@ function updateControls(persist = true) {
   $("keep-searching").disabled = locked || !!job;
   if(hyperView)for(const button of $("hyper-twists").querySelectorAll("button"))button.disabled=locked;
   $("rewind-hyper").disabled=locked||!scramble||historyIndex===0;
+  $("paint-use").disabled=locked;
   for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || dimension===4) && ["solve", "solve-method"].includes(id));
   for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
   for (const id of ["tab-lesson", "tab-search", "start-lesson", "find"]) $(id).disabled = locked || !!job || size !== 3;
@@ -1226,11 +1227,12 @@ function paintRender() {
 }
 $('paint-undo').onclick=()=>{if(paintHistory.length){painted=JSON.parse(paintHistory.pop()); paintSave(); paintRender(); $('paint-error').textContent='';}};
 $('paint-use').onclick=()=>{
+  if (!engine || busy || restoring) return;
   const all=paintFaces.flatMap(f=>painted[f]);
   if(all.includes('')) { $('paint-error').textContent=`Paint all stickers. ${all.filter(c=>!c).length} remain empty.`; return; }
   const wrong=Object.entries(paintColors).filter(([c])=>all.filter(x=>x===c).length!==9);
   if(wrong.length) { $('paint-error').textContent='Each color needs nine stickers. Check '+wrong.map(([c,n])=>`${n} (${all.filter(x=>x===c).length})`).join(', ')+'.'; return; }
-  const cfen=painted.U[4]+painted.F[4]+'|'+paintFaces.map(f=>painted[f].join('')).join('/');
+  const cfen='YB|'+paintFaces.map(f=>painted[f].join('')).join('/');
   try { const next=engine({op:'state',size:3,cfen}).state; freshState(next,'',next.cfen); $('paint-error').textContent='Cube ready. Choose Solve this cube.'; }
   catch(error) {
     let message=error.message;

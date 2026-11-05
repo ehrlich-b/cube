@@ -44,6 +44,33 @@ for (const [width,height] of [[390,844],[1440,900]]) {
    }
   }
  }
+ // The default white-top, green-front grip must import and solve.
+ const defaultGrip = 'YB|' + fixtures.states[0].split('|')[1].replace(/[YWBG]/g, c => ({Y:'W',W:'Y',B:'G',G:'B'})[c]);
+ await paint(defaultGrip);
+ await page.locator('#paint-use').click();
+ assert.match(await page.locator('#paint-error').innerText(), /Cube ready/);
+ assert.equal(expand(await page.locator('#cfen').inputValue()), defaultGrip);
+ await page.locator('#solve').click();
+ await page.locator('#playback').waitFor({state:'visible',timeout:120000});
+ await page.waitForFunction(() => !document.querySelector('#solve').disabled, null, {timeout:120000});
+ const gripMoves = await page.locator('#sequence-moves button:not([data-more])').allTextContents();
+ execFileSync('python3', ['web/test/sticker-fixtures.py', defaultGrip, gripMoves.join(' ')], {cwd:root});
+ // A pending turn must finish before the painter can replace the cube.
+ await page.locator('#speed').selectOption('460');
+ await page.locator('[data-move="R"]').first().click();
+ assert.equal(await page.locator('#paint-use').isDisabled(), true);
+ await page.locator('#paint-use').dispatchEvent('click');
+ await page.waitForFunction(() => !document.querySelector('#paint-use').disabled);
+ await page.locator('#paint-use').click();
+ assert.equal(expand(await page.locator('#cfen').inputValue()), defaultGrip);
+ await page.waitForTimeout(550);
+ assert.equal(expand(await page.locator('#cfen').inputValue()), defaultGrip);
+ // Clear one sticker for the incomplete-entry check.
+ await page.reload();
+ await page.waitForFunction(() => !document.querySelector('#reset').disabled, null, {timeout:120000});
+ await page.evaluate(() => localStorage.removeItem('cube-stickers-v1'));
+ await page.reload();
+ await page.waitForFunction(() => !document.querySelector('#reset').disabled, null, {timeout:120000});
  // Submitting an unfinished draft must leave the active cube untouched.
  const before=await page.locator('#cfen').inputValue();
  await page.locator('#paint-use').click();
