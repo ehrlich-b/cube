@@ -318,7 +318,18 @@ func dispatch(req request) (any, error) {
 		return map[string]any{"state": view(c), "moves": tokens(result.Solution), "method": method, "stages": stages, "solveMs": float64(result.Duration.Microseconds()) / 1000}, nil
 	case "learn":
 		if c.Size != 3 {
-			return nil, fmt.Errorf("lessons are 3x3-only")
+			result, err := dispatch(request{Op: "solve", CFEN: view(c).CFEN, Method: "reduction"})
+			if err != nil {
+				return nil, err
+			}
+			data := result.(map[string]any)
+			steps := make([]any, 0)
+			for _, value := range data["stages"].([]any) {
+				stage := value.(map[string]any)
+				steps = append(steps, map[string]any{"title": stage["name"], "moves": stage["moves"], "after": stage["after"], "check": strings.Join(stage["cases"].([]string), " · "), "actions": []any{map[string]any{"instruction": strings.Join(stage["cases"].([]string), " · "), "moves": stage["moves"]}}})
+			}
+			data["steps"] = steps
+			return data, nil
 		}
 		lesson, err := cube.PlanBeginner(c)
 		if err != nil {

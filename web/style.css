@@ -219,3 +219,6 @@ body[data-dimension="5"] .hyper-heading {flex-wrap:wrap;margin-bottom:6px}
 body[data-dimension="5"] #hyper-selection {font-weight:600}
 body[data-dimension="5"] #hyper-stage {height:280px}
 @media(max-width:600px){body[data-dimension="5"] .intro {display:none}body[data-dimension="5"] #hyper-stage {height:220px}body[data-dimension="5"] .hyper-controls {gap:10px}body[data-dimension="5"] #cell-atlas button {padding:5px 3px;font-size:10px}body[data-dimension="5"] #hyper-selection {font-size:12px}}
+/* Keep both stickers of every wing visible in the unfolded parity view. */
+[data-parity-lesson] #net .net-face span[data-wing] { outline:2px solid #172f26; outline-offset:-2px; box-shadow:inset 0 0 0 4px #ffffff90; }
+[data-parity-lesson] .sticker[data-wing] { outline:2px solid white; outline-offset:-3px; }

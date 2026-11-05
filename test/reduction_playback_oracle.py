@@ -61,7 +61,8 @@ def main():
     root = Path(__file__).resolve().parents[1]
     evidence = Path(os.environ.get('WEB_EVIDENCE', root / '.scratch'))
     receipts = json.loads((evidence / 'reduction-receipts.json').read_text())
-    assert len(receipts) == 5
+    assert {r["size"] for r in receipts} == {4, 5, 6, 7}
+    assert all(not r["start"]["solved"] for r in receipts)
     summary = []
     for receipt in receipts:
         g = Geometry(receipt['size'])
@@ -91,7 +92,7 @@ def main():
         inverse = ' '.join(m if m.endswith('2') else m[:-1] if m.endswith("'") else m + "'" for m in reversed(joined))
         assert g.replay(state, inverse) == start
         summary.append(dict(name=receipt['name'], moves=offset, boundaries=boundaries))
-        print(f"PASS independent geometry: {receipt['name']}, all five boundaries, parity, final CFEN and inverse replay")
+        print(f"PASS independent geometry: {receipt['name']}, all boundaries, parity, final CFEN and inverse replay")
     (evidence / 'reduction-oracle.json').write_text(json.dumps(summary, indent=2) + '\n')
 
 

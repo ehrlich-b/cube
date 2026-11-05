@@ -649,6 +649,120 @@ async function reducedSixRegression(page, baseURL) {
   console.log(`PASS browser: reduced 6x6 CFEN import and full solve replay (${attempts}/${attempts} fresh attempts)`);
 }
 
+async function solveLearnRegressions(page, baseURL) {
+  const results = [];
+  const portable = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("cube-session-v1")));
+  const capture = async name => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      await page.screenshot({ path: path.join(screens, `learn-${name}-${width}.jpg`), fullPage: true, quality: 65 });
+    }
+  };
+  await page.goto(`${baseURL}?solve-learn`); await idle(page);
+  await capture("empty");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await runAlgorithm(page, "R");
+  assert.equal(await page.locator("#sequence-moves button:not([data-more])").count(), 1);
+  await capture("one");
+  await page.locator("#reset").click();
+  await runAlgorithm(page, Array.from({ length: 65 }, (_, i) => "R U F L B D".split(" ")[i % 6]).join(" "));
+  assert.equal(await page.locator("#sequence-moves button:not([data-more]):visible").count(), 64);
+  assert.equal(await page.locator("[data-more]").textContent(), "+1 more");
+  await capture("limit");
+  await page.locator("[data-more]").click();
+  assert.equal(await page.locator("#sequence-moves button:not([data-more]):visible").count(), 65);
+
+  for (const method of ["beginner", "cfop"]) {
+    await page.locator("#reset").click();
+    await runAlgorithm(page, "F R U B L D");
+    await page.locator("#solve-method").selectOption(method);
+    await page.locator("#solve").click(); await idle(page);
+    const saved = await portable();
+    assert.ok(saved.sequence.stages.length >= (method === "beginner" ? 8 : 7), JSON.stringify({method, count:saved.sequence.stages.length, notice:await page.locator("#notice").textContent()}));
+    for (const [index, stage] of saved.sequence.stages.entries()) {
+      await page.locator("#checkpoints button").nth(index).click();
+      assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen);
+    }
+    if (method === "beginner") await capture("beginner");
+    await page.locator("#reset").click();
+    await runAlgorithm(page, "F R U B L D");
+    await page.locator("#tab-lesson").click();
+    await page.locator("#start-lesson").click(); await idle(page);
+    assert.ok(await page.locator("#checkpoints button").count());
+    results.push({ method, checkpoints: saved.sequence.stages.length, exactBoundaries: true, learn: true });
+  }
+  for (const size of [2, 4, 5, 6, 7]) {
+    await page.locator("#size").selectOption(String(size)); await idle(page);
+    const start = await page.evaluate(size => JSON.parse(globalThis.cubeAPI(JSON.stringify({op:"twist", size, moves:"R U"}))).data.state.cfen, size);
+    await page.locator("#cfen").fill(start); await page.locator("#import").click(); await idle(page);
+    await page.locator("#tab-lesson").click();
+    await page.locator("#start-lesson").click(); await idle(page);
+    const saved = await portable();
+    assert.equal(saved.sequence.kind, "CHECKPOINT");
+    assert.equal(saved.sequence.base, start);
+    assert.ok(saved.sequence.stages.length);
+    for (const [index, stage] of saved.sequence.stages.entries()) {
+      await page.locator("#checkpoints button").nth(index).click();
+      assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen);
+    }
+    results.push({size, learn:true, exactBoundaries:true});
+  }
+  await page.locator("#parity-example").click(); await idle(page);
+  let saved = await portable();
+  assert.equal(saved.size, 4);
+  assert.equal(saved.sequence.stages.find(s => s.name === "Edge pairing").receipt.ollParity, true);
+  assert.equal(saved.sequence.stages.find(s => s.name === "OLL parity").receipt.ollParity, false);
+  assert.ok(saved.sequence.stages.find(s => s.name === "OLL parity").moves.length);
+  assert.equal(await page.locator("#net [data-wing]").count(), 48);
+  assert.equal(await page.locator("#net").isVisible(), true);
+  await page.locator("#step").click(); await idle(page);
+  await page.locator("#step").click(); await idle(page);
+  await page.locator("#stage").focus({force:true}).catch(() => {});
+  // Preserve a non-default orbit as well as the unfolded view.
+  await page.evaluate(() => { const data = JSON.parse(sessionStorage.getItem("cube-session-v1")); data.explorer.camera = [-19, 41]; location.hash = new URLSearchParams({session:JSON.stringify(data)}).toString(); });
+  await idle(page);
+  await page.waitForFunction(() => JSON.parse(sessionStorage.getItem("cube-session-v1")).explorer.camera[0] === -19);
+  saved = await portable();
+  const shared = page.url();
+  assert.ok(new URLSearchParams(new URL(shared).hash.slice(1)).has("session"), "lesson fits a portable link");
+  for (const width of [390, 1440]) {
+    const opened = await page.context().newPage();
+    await opened.setViewportSize({ width, height: 900 });
+    await opened.goto(shared); await idle(opened);
+    const actual = await opened.evaluate(() => JSON.parse(sessionStorage.getItem("cube-session-v1")));
+    assert.equal(actual.history[actual.cursor].cfen, saved.history[saved.cursor].cfen);
+    assert.equal(actual.cursor, saved.cursor);
+    assert.equal(actual.sequence.index, 2);
+    assert.deepEqual(actual.explorer.camera, [-19, 41]);
+    assert.equal(actual.explorer.view, "net");
+    assert.equal(actual.explorer.mode, "lesson");
+    assert.deepEqual(actual.sequence.lesson, saved.sequence.lesson);
+    assert.equal(await opened.locator("#net [data-wing]").count(), 48);
+    await opened.screenshot({ path: path.join(screens, `learn-parity-${width}.jpg`), fullPage: true, quality:65 });
+    await opened.close();
+  }
+  await page.locator("#scrubber").fill("0");
+  const before = await page.locator("#cfen").inputValue();
+  await page.locator("#tab-practice").click();
+  await page.locator('[data-move="U"]').click(); await idle(page);
+  await page.waitForFunction(() => JSON.parse(sessionStorage.getItem("cube-session-v1")).sequence?.lesson?.focus === "wings");
+  saved = await portable();
+  const afterOwnTurn = await page.evaluate(cfen => JSON.parse(globalThis.cubeAPI(JSON.stringify({op:"twist",cfen,moves:"U"}))).data.state.cfen, before);
+  assert.equal(saved.sequence.base, afterOwnTurn);
+  for (const [index, stage] of saved.sequence.stages.entries()) {
+    await page.locator("#checkpoints button").nth(index).click();
+    assert.equal(await page.locator("#cfen").inputValue(), stage.after.cfen);
+  }
+  assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true");
+  results.push({parity:true, visibleWings:48, ownTurnReplan:true, sharedStep:2, sharedWidths:[390,1440], camera:[-19,41], view:"net"});
+  await writeFile(path.join(scratch, "solve-learn-browser.json"), JSON.stringify(results, null, 2) + "\n");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({width:1280,height:800});
+  await page.goto(`${baseURL}?after-solve-learn`); await idle(page);
+  console.log("PASS Solve and Learn: Beginner/CFOP, 2–7 boundaries, visible parity correction, own-turn replan and portable step/cursor/view at 390/1440");
+}
+
 async function reductionRegressions(page, baseURL) {
   const fixtures = JSON.parse(await readFile(path.join(root, "test/reduction-fixtures.json"), "utf8"));
   const receipts = [];
@@ -666,9 +780,9 @@ async function reductionRegressions(page, baseURL) {
     assert.equal(await page.locator("#notice").getAttribute("class"), "notice");
     const portable = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cube-session-v1")));
     const { stages, moves } = portable.sequence;
-    assert.equal(stages.length, 5);
+    assert.equal(stages.length, fixture.size >= 6 ? 8 : 5);
     assert.deepEqual(stages.flatMap(stage => stage.moves), moves);
-    assert.equal(await page.locator("#checkpoints button").count(), 5);
+    assert.equal(await page.locator("#checkpoints button").count(), fixture.size >= 6 ? 8 : 5);
     await page.locator("#speed").selectOption("70", { force: true });
     for (const [index, stage] of stages.entries()) {
       const button = page.locator("#checkpoints button").nth(index);
@@ -735,11 +849,11 @@ async function reductionRegressions(page, baseURL) {
     await idle(page);
     assert.equal(await page.locator("#cfen").inputValue(), pairing.after.cfen);
     assert.deepEqual(await page.locator("#sequence-moves button:not([data-more])").allTextContents(), moves, "reload preserves moves");
-    assert.equal(await page.locator("#checkpoints button").count(), 5);
+    assert.equal(await page.locator("#checkpoints button").count(), fixture.size >= 6 ? 8 : 5);
     assert.equal(page.url(), saved, "reload preserves receipt link");
     await page.locator('#checkpoints button[data-stage="Edge pairing"]').click();
-    if (["normal-4", "combined-4", "normal-5"].includes(fixture.name)) {
-      for (const [width, height] of [[1280, 900], [390, 844]]) {
+    if (["normal-4", "combined-4", "normal-5", "normal-6", "normal-7"].includes(fixture.name)) {
+      for (const [width, height] of [[1440, 900], [390, 844]]) {
         await page.setViewportSize({ width, height });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "checkpoint layout fits viewport");
         await page.screenshot({ path: path.join(screens, `reduction-${fixture.name}-${width}.png`), fullPage: true });
@@ -767,7 +881,7 @@ async function nxnRegressions(page) {
     assert.equal(await page.locator("#net span").count(), 6 * size * size);
     assert.equal(await page.locator(".net-face.F").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), size);
     await page.locator("#view-3d").click();
-    assert.equal(await page.locator("#tab-lesson").isDisabled(), size !== 3);
+    assert.equal(await page.locator("#tab-lesson").isDisabled(), false);
     assert.equal(await page.locator("#tab-search").isDisabled(), size !== 3);
     assert.equal(await page.locator("#size-note").isVisible(), size !== 3);
     assert.equal(await page.locator('[data-move="M"]').isDisabled(), size % 2 === 0);
@@ -1033,6 +1147,9 @@ try {
   } else if (process.argv.includes("--interactions-only")) {
     await playgroundRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
+  } else if (process.argv.includes("--solve-learn-only")) {
+    await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/`);
+    assert.deepEqual(errors, []);
   } else if (process.argv.includes("--reduction-only")) {
     await reductionRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
@@ -1040,6 +1157,7 @@ try {
     await reducedSixRegression(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else {
+  await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/`);
   const solved = await page.locator("#cfen").inputValue();
   assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true");
   assert.equal(await page.locator(".sticker").count(), 54);

@@ -84,7 +84,7 @@ function rejects(request, pattern) {
     const start = call({ op: "twist", size: fixture.size, moves: fixture.scramble }).state;
     const solution = call({ op: "solve", cfen: start.cfen });
     assert.equal(solution.method, "reduction");
-    assert.equal(solution.stages.length, 5);
+    assert.equal(solution.stages.length, fixture.size >= 6 ? 8 : 5);
     assert.deepEqual(solution.stages.flatMap(stage => stage.moves), solution.moves);
     let state = start, offset = 0;
     for (const stage of solution.stages) {
@@ -159,7 +159,7 @@ function rejects(request, pattern) {
     assert.deepEqual(call({ op: "state", cfen: start.cfen }).state, start, "solver preserves the input");
     if (size !== 3) {
       rejects({ op: "solve", size, method: "cfop" }, /3x3-only/);
-      rejects({ op: "learn", size }, /3x3-only/);
+      assert.ok(call({ op: "learn", size }).steps.length > 0);
       rejects({ op: "find", size, target: home.cfen }, /3x3-only/);
     }
     rejects({ op: "twist", size, moves: `${size + 1}R` }, /invalid|outside/);
@@ -192,6 +192,14 @@ function rejects(request, pattern) {
     assert.ok(solution.moves.length > 0);
     assert.equal(solution.state.solved, true);
     assert.equal(call({ op: "twist", cfen: start.cfen, moves: solution.moves.join(" ") }).state.solved, true);
+    if (method === "beginner") {
+      assert.ok(solution.stages.length >= 8);
+      assert.deepEqual(solution.stages.flatMap(stage => stage.moves), solution.moves);
+      for (const stage of solution.stages) {
+        const replay = call({ op: "twist", cfen: start.cfen, moves: solution.moves.slice(0, stage.end).join(" ") }).state;
+        assert.equal(replay.cfen, stage.after.cfen);
+      }
+    }
   }
   for (const scramble of ["R U R' U'", "R U F2 L' B", "x y R U F2 L' B D2 R2 U' F L2 B'", "R2 U F' D B2 L' U2 F R' D2 L B' U R2 F2 D' L2 U' B R"]) {
     const start = call({ op: "twist", moves: scramble }).state;

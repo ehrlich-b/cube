@@ -23,7 +23,7 @@
         <div><p class="eyebrow">MAKE YOUR NEXT MOVE</p><h1>Your cube. Every move.</h1><p class="lede">Explore a sequence, find a solution, or learn one turn at a time.</p></div>
         <span class="engine-label"><i></i> Ready to explore</span>
       </div>
-      <div class="size-picker"><label for="size">Cube size</label><select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option><option value="9">9 × 9</option><option value="10">10 × 10</option><option value="11">11 × 11</option><option value="12">12 × 12</option><option value="13">13 × 13</option><option value="14">14 × 14</option><option value="15">15 × 15</option><option value="16">16 × 16</option><option value="17">17 × 17</option><option value="18">18 × 18</option><option value="19">19 × 19</option><option value="20">20 × 20</option><option value="h2">2⁴ · Hypercube</option><option value="h3">3⁴ · Hypercube</option><option value="h5-3">3⁵ · Five dimensions</option></select><span id="size-note" hidden>Explore 2–20. Solve 2–7. Lessons and Search: 3 × 3.</span></div>
+      <div class="size-picker"><label for="size">Cube size</label><select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option><option value="9">9 × 9</option><option value="10">10 × 10</option><option value="11">11 × 11</option><option value="12">12 × 12</option><option value="13">13 × 13</option><option value="14">14 × 14</option><option value="15">15 × 15</option><option value="16">16 × 16</option><option value="17">17 × 17</option><option value="18">18 × 18</option><option value="19">19 × 19</option><option value="20">20 × 20</option><option value="h2">2⁴ · Hypercube</option><option value="h3">3⁴ · Hypercube</option><option value="h5-3">3⁵ · Five dimensions</option></select><span id="size-note" hidden>Explore 2–20. Solve 2–7. Learn 2–7. Search: 3 × 3.</span></div>
       <div class="workspace">
         <section class="cube-card" aria-label="Interactive cube">
           <div class="card-top"><span id="state-label" class="state-badge">Loading engine…</span><div class="view-toggle" aria-label="Cube view"><button id="view-3d" aria-pressed="true">3D cube</button><button id="view-net" aria-pressed="false">2D net</button></div></div>
@@ -51,7 +51,7 @@
           <div class="scramble-line"><span>SCRAMBLE</span><output id="scramble-text">Start solved, or mix things up.</output></div>
         </section>
         <section class="control-card" aria-label="Cube tools">
-          <div class="tabs" role="tablist" aria-label="Mode"><button id="tab-practice" role="tab" aria-selected="true" aria-controls="practice">Practice</button><button id="tab-lesson" role="tab" aria-selected="false" aria-controls="lesson" tabindex="-1">Lesson</button><button id="tab-search" role="tab" aria-selected="false" aria-controls="search" tabindex="-1">Search</button></div>
+          <div class="tabs" role="tablist" aria-label="Mode"><button id="tab-practice" role="tab" aria-selected="true" aria-controls="practice">Practice</button><button id="tab-lesson" role="tab" aria-selected="false" aria-controls="lesson" tabindex="-1">Solve &amp; Learn</button><button id="tab-search" role="tab" aria-selected="false" aria-controls="search" tabindex="-1">Search</button></div>
           <div id="practice" class="panel" role="tabpanel" aria-labelledby="tab-practice">
             <div class="section-heading"><h2>Give it a turn</h2><span id="size-label" class="small-pill">3 × 3</span></div>
             <p><a href="./case.html">Mask pieces · Compare solve strategies ↗</a></p>
@@ -66,6 +66,7 @@
           </div>
           <div id="lesson" class="panel" role="tabpanel" aria-labelledby="tab-lesson" hidden>
             <p class="eyebrow">THE BEGINNER METHOD</p><h2>One checkpoint at a time.</h2><p class="muted">Build the white layer, finish the middle, then bring the yellow layer home. Hints follow your current cube.</p>
+            <button id="parity-example" class="secondary" disabled>Explore 4 × 4 parity</button>
             <button id="start-lesson" class="primary" disabled>Get next hint →</button>
             <div id="lesson-content" class="lesson-content"><p class="empty-note">Scramble your cube, then get a hint to begin. You can make your own turns and ask for a fresh hint anytime.</p></div>
           </div>

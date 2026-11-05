@@ -34,14 +34,14 @@ export async function loadEngine({ module, worker = false, cachedAssets = [], on
   const assets = new Map();
   const bytesCache = new Map(cachedAssets);
   call.prepare = async request => {
-    if (!["solve", "find"].includes(request.op)) return;
+    if (!["solve", "learn", "find"].includes(request.op)) return;
     const state = call({ op: "state", size: request.size, cfen: request.cfen, moves: request.moves, dimension:request.dimension }).state;
     if (state.dimension===4) return;
     if (!capabilities(state.size)[request.op]) throw new Error(`${request.op} is unavailable for this cube size.`);
     // Solvers validate solved grips and return before any table initialization.
-    if (request.op === "solve" && state.solved) return;
+    if (request.op !== "find" && state.solved) return;
     const size = state.size;
-    const coordinates = request.op === "find" || size !== 3 || !request.method || ["auto", "kociemba"].includes(request.method);
+    const coordinates = request.op === "find" || size !== 3 || (request.op !== "learn" && !request.method) || ["auto", "kociemba"].includes(request.method);
     const keys = [...(coordinates ? ["coordinates"] : []), ...(size > 3 ? [`nxn-${size}`] : [])];
     await Promise.all(keys.map(key => {
       if (!assets.has(key)) {

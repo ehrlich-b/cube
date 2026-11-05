@@ -9,7 +9,7 @@ export function parseSize(text = "3") {
 export function capabilities(size) {
   parseSize(size);
   return { state: true, twist: true, sequence: true, solve: size <= MAX_SOLVE_SIZE,
-    learn: size === 3, find: size === 3 };
+    learn: size <= MAX_SOLVE_SIZE, find: size === 3 };
 }
 
 export function parseMove(token, size = 3) {

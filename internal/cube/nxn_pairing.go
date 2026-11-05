@@ -250,14 +250,18 @@ func nxnPLLParity(n int) []Move {
 func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) ([]Move, *Cube, error) {
 	var moves []Move
 	var reduced *Cube
-	stageStart := 0
+	stageStart, activeOrbit := 0, 0
 	flush := func(name string) {
 		if checkpoint != nil {
+			if activeOrbit < len(t.wings)-1 {
+				name = fmt.Sprintf("%s · wing orbit %d", name, activeOrbit+1)
+			}
 			checkpoint(name, moves[stageStart:])
 		}
 		stageStart = len(moves)
 	}
 	for orbit, o := range t.wings {
+		activeOrbit = orbit
 		natural := c.Size%2 == 0 && orbit == 0
 		if reduced == nil {
 			reduced = nxnReducedSeed(c)

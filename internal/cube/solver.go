@@ -33,11 +33,18 @@ func (s *BeginnerSolver) Solve(c *Cube) (*SolverResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	moves := lesson.Moves()
+	var moves []Move
+	var stages []SolveStage
+	for _, step := range lesson.Steps {
+		part := OptimizeMoves(step.Moves())
+		moves = append(moves, part...)
+		stages = append(stages, SolveStage{Name: step.Title, Cases: []string{step.Check}, Moves: part, After: step.After.clone()})
+	}
 	return &SolverResult{
 		Solution: moves,
 		Steps:    len(moves),
 		Duration: time.Since(start),
+		Stages:   stages,
 	}, nil
 }
 

@@ -42,7 +42,8 @@ export function parseSession(source, engine) {
   validateShowcase(data.showcase, engine);
   if (data.explorer !== undefined) {
     const e = data.explorer;
-    if (!keys(e, ["seed", "labels", "camera"]) || !text(e.seed, 100) || !Array.isArray(e.labels) ||
+    if ((e.view !== undefined && !["3d", "net"].includes(e.view)) ||
+        (e.mode !== undefined && !["practice", "lesson", "search"].includes(e.mode)) || !keys(e, ["seed", "labels", "camera", "view", "mode"]) || !text(e.seed, 100) || !Array.isArray(e.labels) ||
         e.labels.length !== data.history.length || e.labels.some(label => !text(label, 256)) ||
         !Array.isArray(e.camera) || e.camera.length !== 2 || e.camera.some(value => !Number.isFinite(value) || Math.abs(value) > 36000)) fail();
   }
@@ -58,12 +59,21 @@ export function parseSession(source, engine) {
   let sequence = null;
   if (data.sequence !== null) {
     const s = data.sequence;
-    if (!keys(s, ["base", "moves", "index", "kind", "title", "stages", "selectedStage"]) ||
+    if (!keys(s, ["base", "moves", "index", "kind", "title", "stages", "selectedStage", "lesson"]) ||
         !Array.isArray(s.moves) || s.moves.length > MOVE_LIMIT || s.moves.some(move => !moveToken(move)) ||
         !integer(s.index, 0, s.moves.length) || !["ALGORITHM", "SOLUTION", "CHECKPOINT", "SEARCH RESULT"].includes(s.kind) ||
-        (data.size !== 3 && ["CHECKPOINT", "SEARCH RESULT"].includes(s.kind)) || !text(s.title, 256) ||
+        (data.size !== 3 && s.kind === "SEARCH RESULT") || (data.size > 7 && s.kind === "CHECKPOINT") || !text(s.title, 256) ||
         !Array.isArray(s.stages) || s.stages.length > 32 || JSON.stringify(s.stages).length > 262144 ||
         !(s.selectedStage === null || integer(s.selectedStage, 0, s.stages.length - 1))) fail();
+    if (s.lesson !== undefined) {
+      const l = s.lesson;
+      if (s.kind !== "CHECKPOINT" || !keys(l, ["title", "check", "actions", "moves", "after", "focus"]) ||
+          !text(l.title, 256) || !text(l.check, 2048) || !Array.isArray(l.actions) || l.actions.length > 64 ||
+          l.actions.some(a => !keys(a, ["instruction", "moves"]) || !text(a.instruction, 2048) ||
+            !Array.isArray(a.moves) || a.moves.length > MOVE_LIMIT || a.moves.some(m => !moveToken(m))) ||
+          (l.focus !== undefined && (l.focus !== "wings" || data.size !== 4))) fail();
+      if (l.moves !== undefined && (!Array.isArray(l.moves) || l.moves.some(m => !moveToken(m)))) fail();
+    }
     const frames = [state(s.base)];
     for (const move of s.moves) frames.push(engine({ op: "twist", cfen: frames.at(-1).cfen, moves: move }).state);
     if (s.stages.length && s.stages.flatMap(stage => stage.moves).join(" ") !== s.moves.join(" ")) fail();

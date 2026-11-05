@@ -1,5 +1,7 @@
 package cube
 
+import "strings"
+
 // ReductionReceipt describes the physical state at a reduction checkpoint.
 // Parity fields describe the sampled 3x3 only when EdgesPaired is true.
 type ReductionReceipt struct {
@@ -68,7 +70,7 @@ func nxnPackedStage(name string, part []Move, after *Cube) SolveStage {
 		"OLL parity":   "Wing orientation correction; center blocks restored",
 		"PLL parity":   "Reduced edge permutation correction",
 		"Final 3x3":    "Solve the reduced cube with Kociemba",
-	}[name]
+	}[strings.Split(name, " · ")[0]]
 	if len(part) == 0 {
 		description = "Skipped · already satisfied"
 	}
@@ -76,8 +78,8 @@ func nxnPackedStage(name string, part []Move, after *Cube) SolveStage {
 }
 
 func nxnSolvedStages(c *Cube, moves []Move) []SolveStage {
-	if c.Size != 4 && c.Size != 5 {
-		return nil
+	if c.Size == 2 {
+		return []SolveStage{{Name: "Corners", Cases: []string{"All eight corners solved"}, Moves: moves, After: finishCube(c, moves)}}
 	}
 	after := c.clone()
 	_ = nxnApplyMoves(after, moves) // The caller already verified this solution.

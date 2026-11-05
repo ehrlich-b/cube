@@ -35,7 +35,11 @@ func TestNxNPlaybackReceipts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !facesEqual(start, before) || len(result.Stages) != 5 {
+			wantStages := 5
+			if fixture.Size >= 6 {
+				wantStages = 8
+			}
+			if !facesEqual(start, before) || len(result.Stages) != wantStages {
 				t.Fatal("input changed or checkpoints missing")
 			}
 			var joined []Move

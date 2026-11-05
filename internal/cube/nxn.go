@@ -50,7 +50,7 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 	var moves []Move
 	var stages []SolveStage
 	var checkpoint func(string, []Move)
-	if c.Size == 4 || c.Size == 5 {
+	if c.Size >= 4 {
 		checkpoint = func(name string, part []Move) {
 			stages = append(stages, nxnStage(name, part, work))
 		}
@@ -108,7 +108,7 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		}
 		var part []Move
 		var paired *Cube
-		if checkpoint != nil {
+		if c.Size <= 5 {
 			part, paired, err = nxnReduceOrdered(work, t, func(name string, part []Move) {
 				// Selection already packed these exact moves, including
 				// the initial grip in Centers. Do not pack them a second time.
@@ -117,8 +117,9 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		} else {
 			part, err = nxnCenterBlocks(work, t)
 			if err == nil {
+				checkpoint("Centers", append(append([]Move(nil), moves...), part...))
 				var edges []Move
-				edges, paired, err = nxnPairWings(work, t, nil)
+				edges, paired, err = nxnPairWings(work, t, checkpoint)
 				part = append(part, edges...)
 			}
 		}
@@ -148,6 +149,7 @@ func SolveNxN(c *Cube, options KociembaOptions) (*SolverResult, error) {
 		moves = nxnStageMoves(stages)
 	} else {
 		moves = nxnOptimizeMoves(append(moves, finish.Solution...), c.Size)
+		stages = []SolveStage{{Name: "Corners", Cases: []string{"Place and orient all eight corners"}, Moves: moves, After: finishCube(c, moves)}}
 	}
 	if !nxnVerifySolution(c, moves) {
 		return nil, fmt.Errorf("reduction solution failed uniform, center-matched verification")
@@ -353,4 +355,10 @@ func nxnCenterMatched(c *Cube) bool {
 		}
 	}
 	return true
+}
+
+func finishCube(c *Cube, moves []Move) *Cube {
+	after := c.clone()
+	_ = nxnApplyMoves(after, moves)
+	return after
 }

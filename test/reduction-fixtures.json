@@ -1,7 +1,51 @@
 [
-  {"name":"normal-4", "size":4, "scramble":"2R2 U 2R2 F R U'", "oll":false, "pll":false},
-  {"name":"oll-4", "size":4, "scramble":"2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2", "oll":true, "pll":false},
-  {"name":"pll-4", "size":4, "scramble":"2R2 U2 2R2 Uw2 2R2 Uw2", "oll":false, "pll":true},
-  {"name":"combined-4", "size":4, "scramble":"2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2 2R2 U2 2R2 Uw2 2R2 Uw2", "oll":true, "pll":true},
-  {"name":"normal-5", "size":5, "scramble":"2R U 2R' F R U'", "oll":false, "pll":false}
+  {
+    "name": "normal-4",
+    "size": 4,
+    "scramble": "2R2 U 2R2 F R U'",
+    "oll": false,
+    "pll": false
+  },
+  {
+    "name": "oll-4",
+    "size": 4,
+    "scramble": "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2",
+    "oll": true,
+    "pll": false
+  },
+  {
+    "name": "pll-4",
+    "size": 4,
+    "scramble": "2R2 U2 2R2 Uw2 2R2 Uw2",
+    "oll": false,
+    "pll": true
+  },
+  {
+    "name": "combined-4",
+    "size": 4,
+    "scramble": "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2 2R2 U2 2R2 Uw2 2R2 Uw2",
+    "oll": true,
+    "pll": true
+  },
+  {
+    "name": "normal-5",
+    "size": 5,
+    "scramble": "2R U 2R' F R U'",
+    "oll": false,
+    "pll": false
+  },
+  {
+    "name": "normal-6",
+    "size": 6,
+    "scramble": "2R U 3F' R U'",
+    "oll": false,
+    "pll": false
+  },
+  {
+    "name": "normal-7",
+    "size": 7,
+    "scramble": "x 2R U 3F' R U'",
+    "oll": false,
+    "pll": false
+  }
 ]

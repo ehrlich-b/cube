@@ -16,7 +16,7 @@ search, cancellation and saved links remain available in the existing controls.
 Only the 3×3 surface uses Three.js 0.180.0 and WebGL2.
 
 Share saves the current cube, editor draft, prepared sequence and playhead,
-plus the seed, log and camera in the portable version 1 session. Original
+plus the seed, log, camera, 2D/3D view and lesson in the portable version 1 session. Original
 explorer links and session files remain readable.
 The limit is 8 KiB of encoded URL bytes. A longer experiment downloads a lossless
 JSON session instead; Save session and Open session are always available.
@@ -38,3 +38,14 @@ current committed source after the HTTP run records its runtime requests.
 
 This is a playable static preview. Desktop Chromium and a 390×844 touch viewport
 are automated checks; physical-device timing is not measured and gates nothing.
+
+Solve and Learn answers “what should I check after these moves?” The shared
+timeline shows Beginner and CFOP stages on 3×3, corners on 2×2, and centers,
+wing pairing, parity and the reduced finish on 4×4–7×7. The larger cubes show
+each wing orbit separately. Click a checkpoint to see its exact completed state;
+a skipped checkpoint still has its own label at a shared move boundary.
+
+Explore 4×4 parity opens a physical paired-edge orientation example. The net
+keeps both sides of the outlined wings visible while the verified correction
+plays. Make your own turn to replan from the changed cube. Share preserves
+the lesson, selected checkpoint, playback step, history cursor and view.

@@ -87,7 +87,7 @@ const comparison = createShowcaseCompare($("method-compare"), {
     notice(`${row.label} result ready. Play or inspect either end.`);
   },
 });
-const primaryControls = ["scramble", "solve", "solve-method", "size", "turn-layer", "turn-width", "slice-rail", "reset", "run-algorithm", "start-lesson", "find", "import", "export", "save-session", "open-session"];
+const primaryControls = ["scramble", "solve", "solve-method", "size", "turn-layer", "turn-width", "slice-rail", "reset", "run-algorithm", "start-lesson", "parity-example", "find", "import", "export", "save-session", "open-session"];
 
 function notice(message, error = false) {
   $("notice").textContent = message;
@@ -103,7 +103,8 @@ function updateControls(persist = true) {
   $("paint-use").disabled=locked;
   for (const id of primaryControls) $(id).disabled = locked || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method") || dimension===5) && ["solve", "solve-method"].includes(id));
   for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
-  for (const id of ["tab-lesson", "tab-search", "start-lesson", "find"]) $(id).disabled = locked || !!job || size !== 3;
+  for (const id of ["tab-lesson", "start-lesson", "parity-example"]) $(id).disabled = locked || !!job || size > 7 || dimension === 4;
+  for (const id of ["tab-search", "find"]) $(id).disabled = locked || !!job || size !== 3 || dimension === 4;
   $("undo").disabled = locked || historyIndex === 0;
   $("redo").disabled = locked || historyIndex === history.length - 1;
   const inspecting = inspector.active();
@@ -136,6 +137,10 @@ function showState(next) {
   state = next;
   adapter.commit(next);
   view.render(state);
+  for (const tile of document.querySelectorAll("#cube .sticker, #net span")) {
+    const i = Number(tile.dataset.index), r = Math.floor(i / size), c = i % size;
+    tile.toggleAttribute("data-wing", size === 4 && ((r === 0 || r === size - 1) !== (c === 0 || c === size - 1)));
+  }
   renderLog();
   updateFocus();
   $("state-label").textContent = state.solved ? "● Solved" : "● Mixed";
@@ -172,7 +177,7 @@ function configureSize(nextSize,nextDimension=3) {
   $("slice-focus").hidden = size < 8;
   $("slice-rail").max = size;
   $("size-note").hidden = size === 3 && dimension<4;
-  $("size-note").textContent = dimension===5 ? "Choose a facet, then a twist plane." : dimension===4 ? "Eight cells. Choose a cell, then a twist plane." : size > 7 ? "Explore every layer. Solve supports 2 × 2 to 7 × 7." : "Lessons, CFOP and Search are available on 3 × 3.";
+  $("size-note").textContent = dimension===5 ? "Choose a facet, then a twist plane." : dimension===4 ? "Eight cells. Choose a cell, then a twist plane." : size > 7 ? "Explore every layer. Solve supports 2 × 2 to 7 × 7." : "Solve and Learn: 2–7. Beginner, CFOP and Search: 3 × 3.";
   for (const option of $("solve-method").options) {
     option.hidden = option.disabled = (option.value === "reduction") === (size === 3);
   }
@@ -185,7 +190,7 @@ function configureSize(nextSize,nextDimension=3) {
   }));
   $("turn-width").value = "single";
   updateMoveLabels();
-  if (size !== 3) setMode("practice");
+  if (size > 7 || dimension === 4 || (size !== 3 && currentMode === "search")) setMode("practice");
 }
 
 function selectedMove(token) {
@@ -252,6 +257,7 @@ function record(next, move = null, label = null) {
 
 function clearSequence() {
   clearReceipt();
+  document.body.removeAttribute("data-parity-lesson");
   running = false;
   sequence = null;
   historyPositions = history.map(() => -1);
@@ -321,6 +327,7 @@ async function manualTurn(token, settle = null) {
 }
 
 async function executeManualTurn(token, settle = null) {
+  const replanParity = sequence?.lesson?.focus === "wings";
   if (!settle && (!engine || busy)) return;
   busy = true;
   inputInFlight = true;
@@ -339,6 +346,7 @@ async function executeManualTurn(token, settle = null) {
   }
   catch (error) { notice(error.message, true); inspector.restoreView(); }
   finally { busy = false; inputInFlight = false; updateControls(); scheduleTurns(); }
+  if (token && replanParity) await hint(true);
 }
 
 const orient = view.orient.bind(view);
@@ -673,13 +681,14 @@ function compute(request, label, onIncumbent) {
 }
 
 function setMode(mode) {
-  if (size !== 3 && mode !== "practice") return;
+  if (mode === "lesson" && (size > 7 || dimension === 4) || mode === "search" && (size !== 3 || dimension === 4)) return;
   currentMode = mode;
   for (const name of ["practice", "lesson", "search"]) {
     $(name).hidden = name !== mode;
     $(`tab-${name}`).setAttribute("aria-selected", String(name === mode));
     $(`tab-${name}`).tabIndex = name === mode ? 0 : -1;
   }
+  if (engine && state && !restoring) persistHash();
 }
 
 async function computeSequence(request, label, onIncumbent) {
@@ -720,16 +729,54 @@ async function solve() {
   notice(result.moves.length ? "Solution ready. Play, step through, or drag the slider to explore." : "Your cube is already solved.");
 }
 
-async function hint() {
+async function hint(parity = false) {
+  if (size !== 3) {
+    const result = await computeSequence({ op: "solve", cfen: state.cfen, method: "reduction", prepareFrames: true }, "Planning your checkpoints…");
+    const lesson = {
+      title: parity ? "4 × 4 · Wing parity" : `${size} × ${size} · Solve and Learn`,
+      check: parity ? "After OLL parity, the paired wings have a legal orientation. Finish reduction before the final 3 × 3." : "Click a checkpoint to inspect its completed state.",
+      actions: [{ instruction: parity ? "A paired edge can look flipped on an even cube. Watch the outlined wings: the correction turns inner layers, then restores the centers and pairs." : size === 2 ? "Place and orient the eight corners." : "Build centers, pair wings, correct parity when needed, then solve the reduced cube.", moves: [] }],
+      ...(parity ? { focus: "wings" } : {})
+    };
+    await prepareSequence(result.moves, "CHECKPOINT", lesson.title, result.state.cfen, result.stages, result.frames);
+    sequence.lesson = lesson;
+    showLesson(lesson);
+    setMode("lesson");
+    updateControls();
+    notice("Checkpoints ready. Play the correction or explore each boundary.");
+    return;
+  }
+  if ($("solve-method").value === "cfop") {
+    const result = await computeSequence({ op: "solve", cfen: state.cfen, method: "cfop" }, "Planning your CFOP checkpoint…");
+    const stage = result.stages.find(stage => stage.moves.length);
+    if (!stage) { notice("Lesson complete."); return; }
+    const lesson = { title: stage.name, check: stage.cases.join(" · "), actions: [{ instruction: stage.cases.join(" · "), moves: stage.moves }] };
+    await prepareSequence(stage.moves, "CHECKPOINT", stage.name, stage.after.cfen, [stage]);
+    sequence.lesson = lesson;
+    showLesson(lesson);
+    updateControls();
+    return;
+  }
   const result = await computeSequence({ op: "learn", cfen: state.cfen }, "Planning your next beginner checkpoint…");
   const step = result.steps[0];
   if (!step) { $("lesson-content").textContent = "All six faces are solved. You’ve reached the final checkpoint."; notice("Lesson complete."); return; }
   showLesson(step);
-  await prepareSequence(step.moves, "CHECKPOINT", step.title, step.after.cfen);
+  await prepareSequence(step.moves, "CHECKPOINT", step.title, step.after.cfen, [{ name: step.title, cases: [step.check], moves: step.moves, turns: step.moves.length, after: step.after }]);
+  sequence.lesson = { title: step.title, check: step.check, actions: step.actions };
+  updateControls();
   notice("Follow the moves, check your cube, then get the next hint. Your own turns are always recoverable.");
 }
 
+async function parityExample() {
+  configureSize(4);
+  const moves = "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2";
+  freshState(engine({ op: "twist", size: 4, moves }).state, moves);
+  setView("net");
+  await hint(true);
+}
+
 function showLesson(step) {
+  document.body.toggleAttribute("data-parity-lesson", step.focus === "wings");
   $("lesson-content").replaceChildren();
   const title = document.createElement("h3");
   title.textContent = step.title;
@@ -750,7 +797,7 @@ function showLesson(step) {
   const next = document.createElement("button");
   next.className = "secondary";
   next.textContent = "Next hint →";
-  next.addEventListener("click", () => { if (!busy && !job) safe(hint); });
+  next.addEventListener("click", () => { if (!busy && !job) safe(() => hint(step.focus === "wings")); });
   $("lesson-content").append(next);
 }
 
@@ -899,11 +946,11 @@ function sessionData() {
   if(dimension>=4)return {version:2,dimension,size,...(showcase ? {showcase} : {}),base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble,sequence:saved,positions:sequence?[...historyPositions]:history.map(()=>-1)};
   const receipt = inspector.snapshot().receipt;
   return { version: 1, size, ...(showcase ? {showcase} : {}), history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
-    explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw] },
+    explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw], mode: currentMode, view: $("net").hidden ? "3d" : "net" },
     cursor: historyIndex, draft: $("algorithm").value, scramble, base: baseCFEN,
     ...(receipt ? {receipt:portableReceipt(receipt)} : {}),
     sequence: sequence ? { base: sequence.frames[0].cfen, moves: sequence.moves, index: sequence.index, kind: sequence.kind,
-      title: sequence.title, selectedStage: sequence.selectedStage,
+      title: sequence.title, selectedStage: sequence.selectedStage, ...(sequence.lesson ? { lesson: sequence.lesson } : {}),
       stages: sequence.stages.map(stage => ({ ...stage, actions: stage.actions?.map(({ name, moves }) => ({ name, moves })), after: stage.after ? { cfen: stage.after.cfen } : undefined })) } : null };
 }
 
@@ -946,7 +993,7 @@ async function restoreSession(source, useLatest = false) {
   try {
     if(data.dimension>=4)await ensureHyperView();
     let lesson;
-    if (saved?.kind === "CHECKPOINT") {
+    if (saved?.kind === "CHECKPOINT" && !saved.lesson) {
       const result = await compute({ op: "learn", cfen: saved.base }, "Restoring your beginner checkpoint…");
       lesson = result.steps[0];
       if (!lesson || lesson.moves.join(" ") !== saved.moves.join(" ") || lesson.after.cfen !== saved.frames.at(-1).cfen) {
@@ -964,12 +1011,15 @@ async function restoreSession(source, useLatest = false) {
       await prepareSequence(saved.moves, saved.kind, saved.title, null, saved.stages, saved.frames);
       sequence.index = saved.index;
       sequence.selectedStage = saved.selectedStage;
+      if (saved.lesson) { sequence.lesson = saved.lesson; showLesson(saved.lesson); }
     }
     history = prepared.history;
     historyMoves = data.history.map(entry => entry.move);
     historyLabels = data.explorer?.labels || data.history.map((entry, index) => entry.move ?? (index ? "Move" : "Start"));
     $("mix-seed").value = data.explorer?.seed ?? "practice";
     [view.pitch, view.yaw] = data.explorer?.camera || [-25, -33];
+    setView(data.explorer?.view || "3d");
+    setMode(data.explorer?.mode || (saved?.kind === "CHECKPOINT" ? "lesson" : "practice"));
     view.orient();
     historyPositions = data.history.map(entry => entry.position);
     historyIndex = data.cursor;
@@ -1043,7 +1093,7 @@ for (const token of ["M", "E", "S", "x", "y", "z", "Rw", "Lw", "Uw", "Dw", "Fw",
 }
 for (const mode of ["practice", "lesson", "search"]) $(`tab-${mode}`).addEventListener("click", () => setMode(mode));
 document.querySelector(".tabs").addEventListener("keydown", event => {
-  const modes = size === 3 ? ["practice", "lesson", "search"] : ["practice"];
+  const modes = dimension === 4 || size > 7 ? ["practice"] : size === 3 ? ["practice", "lesson", "search"] : ["practice", "lesson"];
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   event.preventDefault();
   const index = event.key === "Home" ? 0 : event.key === "End" ? modes.length - 1 : (modes.indexOf(currentMode) + (event.key === "ArrowRight" ? 1 : modes.length - 1)) % modes.length;
@@ -1055,7 +1105,8 @@ $("solve-method").addEventListener("change", updateControls);
 $("solve").addEventListener("click", () => safe(solve));
 $("run-algorithm").addEventListener("click", () => safe(algorithm));
 $("algorithm").addEventListener("input", () => { if (engine && state && !restoring) persistHash(); });
-$("start-lesson").addEventListener("click", () => safe(hint));
+$("start-lesson").addEventListener("click", () => safe(() => hint(sequence?.lesson?.focus === "wings")));
+$("parity-example").addEventListener("click", () => safe(parityExample));
 $("find").addEventListener("click", () => safe(find));
 $("cancel-search").addEventListener("click", () => job?.cancel());
 $("cancel-task").addEventListener("click", () => job?.cancel());
@@ -1097,7 +1148,7 @@ function restoreHistory(delta) {
 $("undo").addEventListener("click", () => restoreHistory(-1));
 $("redo").addEventListener("click", () => restoreHistory(1));
 $("home-view").addEventListener("click", () => view.center());
-for (const mode of ["3d", "net"]) $(`view-${mode}`).addEventListener("click", () => {
+function setView(mode) {
   view.cancelDrag();
   $("stage").hidden = mode !== "3d";
   $("net").hidden = mode !== "net";
@@ -1105,7 +1156,9 @@ for (const mode of ["3d", "net"]) $(`view-${mode}`).addEventListener("click", ()
   $("view-3d").setAttribute("aria-pressed", String(mode === "3d"));
   $("view-net").setAttribute("aria-pressed", String(mode === "net"));
   updateViewHint();
-});
+  if (engine && state && !restoring) persistHash();
+}
+for (const mode of ["3d", "net"]) $(`view-${mode}`).addEventListener("click", () => setView(mode));
 $("import").addEventListener("click", () => safe(() => {
   const cfen = $("cfen").value.trim();
   if (!cfen) throw new Error("Enter a CFEN cube state before importing.");
