@@ -238,6 +238,7 @@ hypercube-wasm:
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
 
 test-hypercube: hypercube-wasm
+	python3 -m unittest discover -s test -p 'hypercube_full_test.py'
 	go test -p 2 ./internal/hypercube -v -count=1
 	python3 test/hypercube_oracle.py "$(HYPER_EVIDENCE)/oracle" --wasm
 

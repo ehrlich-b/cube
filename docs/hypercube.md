@@ -129,6 +129,11 @@ It then measures five one-second samples of `Puzzle.Apply` on both 9⁴ and 3⁷
 including permutation construction and sticker transfer. Every sample must be
 at most 1,000,000 ns/op for PASS. `bench.txt` records the source commit, core
 count, memory and raw samples; `full-run.json` records the verdict. Before the
+first subprocess starts, a new RUNNING receipt replaces any previous verdict.
+Execution errors, interruptions, incomplete traces, missing samples and failed
+thresholds persist FAIL with a diagnostic; only a complete successful run records
+PASS. The runner's receipt transitions are covered by mocked subprocess tests in
+`make test-hypercube`, without executing full qualification. Before the
 scheduled instant, or with `--status`, the command records DEFERRED without
 running the full traces or benchmarks. No higher dimensional solving speed or
 optimality claim follows from the shallow fixtures. No pruning table is generated.
