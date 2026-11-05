@@ -136,7 +136,7 @@ try {
       assert.deepEqual(await saved(), before);
       await page.locator("#redo").click(); await expectFrame(fixture.frames[7]);
       await page.locator("#undo").click();
-      const fits = await page.evaluate(() => new TextEncoder().encode(location.href.split("#")[0] + "#" + new URLSearchParams({ session: sessionStorage.getItem("cube-session-v1") })).length <= 8192);
+      const fits = await page.evaluate(() => new TextEncoder().encode(new URL("./", location.href).href + "#" + new URLSearchParams({ session: sessionStorage.getItem("cube-session-v1") })).length <= 8192);
       if (fits) {
         await page.locator("#share").click();
         const link = await page.evaluate(() => copied);
@@ -253,7 +253,7 @@ try {
     await check("exact 8192-byte link boundary falls back to file at 8193", async () => {
       await fresh(3);
       const boundary = await saved();
-      const initialLength = Buffer.byteLength(base + "#" + new URLSearchParams({ session: JSON.stringify(boundary) }));
+      const initialLength = Buffer.byteLength(new URL("./", base).href + "#" + new URLSearchParams({ session: JSON.stringify(boundary) }));
       boundary.draft = "a".repeat(8192 - initialLength);
       await open(boundary); await page.locator("#share").click();
       const link = await page.evaluate(() => copied);

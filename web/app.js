@@ -614,7 +614,7 @@ async function algorithm() {
 }
 
 async function restoreHash(text, allowLarge = false) {
-  if (!allowLarge && byteLength(`${location.href.split("#")[0]}#${text}`) > LINK_BYTES) throw new Error("This link is too large. Open a session file instead.");
+  if (!allowLarge && byteLength(`${new URL("./", location.href).href}#${text}`) > LINK_BYTES) throw new Error("This link is too large. Open a session file instead.");
   if (text === "file-required") throw new Error("Open your saved session file to restore this cube.");
   if (text === "local") {
     const source = sessionStorage.getItem(LOCAL_SESSION);
@@ -718,7 +718,7 @@ function sessionData() {
 function persistHash() {
   const source = encodeSession(sessionData());
   const hash = sessionHash(source);
-  const fits = byteLength(location.href.split("#")[0] + hash) <= LINK_BYTES;
+  const fits = byteLength(new URL("./", location.href).href + hash) <= LINK_BYTES;
   // A full local copy allows reload even when the share link cannot hold it.
   try { sessionStorage.setItem(LOCAL_SESSION, source); }
   catch {
@@ -926,7 +926,7 @@ $("share").addEventListener("click", () => safe(async () => {
   // Shared links use the stable homepage, which routes fragments to the current explorer.
   const hash = sessionHash(source);
   const link = new URL("./", location.href).href + hash;
-  if (byteLength(location.href.split("#")[0] + hash) > LINK_BYTES) {
+  if (byteLength(new URL("./", location.href).href + hash) > LINK_BYTES) {
     saveSession();
     notice("Too large for a link. Share the saved session file.");
     return;

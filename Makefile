@@ -19,6 +19,10 @@ clean:
 	rm -rf dist/
 	go clean
 
+# Run the registered verification gates.
+.PHONY: check
+check: vet test test-nxn test-docs
+
 # Run tests
 test:
 	go test -p 2 ./...
