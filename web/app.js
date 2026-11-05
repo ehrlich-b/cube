@@ -137,10 +137,6 @@ function showState(next) {
   state = next;
   adapter.commit(next);
   view.render(state);
-  for (const tile of document.querySelectorAll("#cube .sticker, #net span")) {
-    const i = Number(tile.dataset.index), r = Math.floor(i / size), c = i % size;
-    tile.toggleAttribute("data-wing", size === 4 && ((r === 0 || r === size - 1) !== (c === 0 || c === size - 1)));
-  }
   renderLog();
   updateFocus();
   $("state-label").textContent = state.solved ? "● Solved" : "● Mixed";

@@ -492,6 +492,11 @@ export class CubeView {
         const tile = document.createElement("span");
         tile.dataset.face = face;
         tile.dataset.index = index;
+        const row = Math.floor(index / size), col = index % size;
+        if (size === 4 && ((row === 0 || row === size - 1) !== (col === 0 || col === size - 1))) {
+          sticker.dataset.wing = "";
+          tile.dataset.wing = "";
+        }
         tile.setAttribute("role", "img");
         netFace.append(tile);
         this.stickers.set(`${face}:${index}`, sticker);
