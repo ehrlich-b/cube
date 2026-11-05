@@ -1,6 +1,9 @@
 package cube
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestFindPatternsEnumeration(t *testing.T) {
 	start := NewCube(3)
@@ -77,7 +80,7 @@ func TestFindPatternsRejectsWildcardIncompatibleCenters(t *testing.T) {
 				t.Fatalf("rotated=%t face=%d: incompatible center: %v", rotated, face, got)
 			}
 			// A compatible fixed center with wildcard centers on other faces
-			// must still use the sticker fallback and match the empty path.
+			// must still match the empty path.
 			target.Faces[face][1][1] = start.Faces[face][1][1]
 			if got := FindPatterns(start, target, nil, 0, 0, 1, false); len(got) != 1 || len(got[0]) != 0 {
 				t.Fatalf("rotated=%t face=%d: compatible wildcard target: %v", rotated, face, got)
@@ -201,5 +204,67 @@ func TestFindPatternsRejectsInvalidCompleteTargets(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestFindPatternsWildcardBounds(t *testing.T) {
+	start, target := NewCube(3), NewCube(3)
+	moves, _ := ParseMoves("R U F L D B")
+	if err := start.ApplyMoves(moves); err != nil {
+		t.Fatal(err)
+	}
+	target.Faces[Up][1][1] = Grey
+	// Check dispatch at depth zero first so a broken implementation fails
+	// without traversing the depth-six sticker tree.
+	if _, supported := enumerateExactPatterns(start, target, nil, 0, 0, 1, false); !supported {
+		t.Fatal("wildcard target lost coordinate bounds")
+	}
+	paths := FindPatterns(start, target, nil, 6, 0, 1, false)
+	if len(paths) != 1 || FormatMoves(paths[0]) != "B' D' L' F' U' R'" {
+		t.Fatalf("six-move wildcard target: %v", paths)
+	}
+}
+
+func TestFindPatternsWildcardPathSets(t *testing.T) {
+	restricted, _ := ParseMoves("R R' L L'")
+	for _, orientation := range []string{"", "x2 y"} {
+		for _, scramble := range []string{"", "R", "R L"} {
+			for _, sparse := range []bool{false, true} {
+				start, target := NewCube(3), NewCube(3)
+				rotation, _ := ParseMoves(orientation)
+				turns, _ := ParseMoves(scramble)
+				start.ApplyMoves(rotation)
+				target.ApplyMoves(rotation)
+				start.ApplyMoves(turns)
+				for f := range target.Faces {
+					for r := range target.Faces[f] {
+						for c := range target.Faces[f][r] {
+							if sparse && f != int(Up) || r == 1 && c == 1 {
+								target.Faces[f][r][c] = Grey
+							}
+						}
+					}
+				}
+				beforeStart, beforeTarget := start.String(), target.String()
+				for _, alphabet := range [][]Move{nil, restricted} {
+					for _, raw := range []bool{false, true} {
+						for _, limit := range []int{0, 1, 2} {
+							// Independent sticker traversal retains repeated turns,
+							// revisited states, ordering, and all near-shortest paths.
+							want := enumerateStickerPaths(start, alphabet, 2, 2, limit, raw, func(c *Cube) bool {
+								return matchesStickerPattern(c, target)
+							})
+							got := FindPatterns(start, target, alphabet, 2, 2, limit, raw)
+							if !reflect.DeepEqual(got, want) {
+								t.Fatalf("orientation=%q scramble=%q sparse=%t restricted=%t raw=%t limit=%d: got %v, want %v", orientation, scramble, sparse, alphabet != nil, raw, limit, got, want)
+							}
+						}
+					}
+				}
+				if start.String() != beforeStart || target.String() != beforeTarget {
+					t.Fatal("search mutated inputs")
+				}
+			}
+		}
 	}
 }

@@ -58,38 +58,7 @@ func FindPattern(start, target *Cube, moves []Move, maxDepth int) ([]Move, bool)
 		}
 		return exactCoordinateSearch(readCubie(goal).inverse().mul(state), moves, maxDepth)
 	}
-	p := compileCubiePattern(goal)
-	s := wildcardSearch{pattern: p, allowed: indices}
-	home = NewCube(3)
-	for g := range s.fixedGroups {
-		s.fixedGroups[g] = true
-		for _, coords := range edgeFacelets[g*4 : g*4+4] {
-			for _, coord := range coords {
-				if sticker(goal, coord) != sticker(home, coord) {
-					s.fixedGroups[g] = false
-				}
-			}
-		}
-		if s.fixedGroups[g] {
-			s.edges = searchEdgePatterns()
-		}
-	}
-	for i := range s.fixedPairs {
-		s.fixedPairs[i] = true
-		for _, coord := range cornerFacelets[4+i] {
-			if sticker(goal, coord) != sticker(home, coord) {
-				s.fixedPairs[i] = false
-			}
-		}
-		for _, coord := range edgeFacelets[8+i] {
-			if sticker(goal, coord) != sticker(home, coord) {
-				s.fixedPairs[i] = false
-			}
-		}
-	}
-	for _, m := range indices {
-		s.present[m] = true
-	}
+	s := newWildcardSearch(goal, indices)
 	e := [3]int{edgeCoordinate(state, 0), edgeCoordinate(state, 1), edgeCoordinate(state, 2)}
 	for depth := s.bound(state, e); depth <= maxDepth; depth++ {
 		// Allocate only the current search bound, not the requested maximum.
@@ -243,6 +212,42 @@ type wildcardSearch struct {
 	edges       *edgePatterns
 	fixedGroups [3]bool
 	fixedPairs  [4]bool
+}
+
+func newWildcardSearch(goal *Cube, indices []int) wildcardSearch {
+	p := compileCubiePattern(goal)
+	s := wildcardSearch{pattern: p, allowed: indices}
+	home := NewCube(3)
+	for g := range s.fixedGroups {
+		s.fixedGroups[g] = true
+		for _, coords := range edgeFacelets[g*4 : g*4+4] {
+			for _, coord := range coords {
+				if sticker(goal, coord) != sticker(home, coord) {
+					s.fixedGroups[g] = false
+				}
+			}
+		}
+		if s.fixedGroups[g] {
+			s.edges = searchEdgePatterns()
+		}
+	}
+	for i := range s.fixedPairs {
+		s.fixedPairs[i] = true
+		for _, coord := range cornerFacelets[4+i] {
+			if sticker(goal, coord) != sticker(home, coord) {
+				s.fixedPairs[i] = false
+			}
+		}
+		for _, coord := range edgeFacelets[8+i] {
+			if sticker(goal, coord) != sticker(home, coord) {
+				s.fixedPairs[i] = false
+			}
+		}
+	}
+	for _, m := range indices {
+		s.present[m] = true
+	}
+	return s
 }
 
 // Pair distances and fully fixed four-edge groups are stronger admissible
@@ -470,8 +475,8 @@ func enumerateStickerPaths(start *Cube, moves []Move, maxDepth, extra, limit int
 	return results
 }
 
-// enumerateExactPatterns uses admissible coordinate bounds while retaining all
-// paths, including paths that revisit a state at the same or greater depth.
+// enumerateExactPatterns uses admissible cubie coordinate bounds for complete
+// and wildcard targets while retaining paths that revisit a state at any depth.
 func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, limit int, raw bool) ([][]Move, bool) {
 	indices, ok := coordinateMoveIndices(moves)
 	if !ok || start.Size != 3 || Validate3x3(start) != nil {
@@ -491,17 +496,22 @@ func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, 
 	for f := range start.Faces {
 		colors[start.Faces[f][1][1]] = home.Faces[f][1][1]
 	}
+	complete := true
 	for f := range goal.Faces {
 		for r := range goal.Faces[f] {
 			for c, color := range goal.Faces[f][r] {
-				if color < White || color >= Grey {
+				if color < White || color > Grey {
 					return nil, false
+				}
+				if color == Grey {
+					complete = false
+					continue
 				}
 				goal.Faces[f][r][c] = colors[color]
 			}
 		}
 	}
-	if Validate3x3(goal) != nil {
+	if complete && Validate3x3(goal) != nil {
 		// A complete target that violates cubie invariants is unreachable.
 		// This is a supported empty search, not a sticker fallback.
 		return nil, true
@@ -513,6 +523,9 @@ func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, 
 				work.Faces[f][r][c] = colors[color]
 			}
 		}
+	}
+	if !complete {
+		return enumerateWildcardPatterns(readCubie(work), goal, indices, maxDepth, extra, limit, raw), true
 	}
 	state := readCubie(goal).inverse().mul(readCubie(work))
 	t := solverTablesLimit(time.Time{})
@@ -563,4 +576,55 @@ func enumerateExactPatterns(start, target *Cube, moves []Move, maxDepth, extra, 
 		}
 	}
 	return results, true
+}
+
+// Wildcard bounds depend only on the current cubie state, but every path must
+// remain distinct. In particular, do not use the single-result move pruning:
+// repeated faces and revisited states can contribute near-shortest answers.
+func enumerateWildcardPatterns(state cubie, goal *Cube, indices []int, maxDepth, extra, limit int, raw bool) [][]Move {
+	s := newWildcardSearch(goal, indices)
+	e := [3]int{edgeCoordinate(state, 0), edgeCoordinate(state, 1), edgeCoordinate(state, 2)}
+	var results [][]Move
+	var path []Move
+	shortest := -1
+	var dfs func(cubie, [3]int, int, int) bool
+	dfs = func(state cubie, e [3]int, left, prev int) bool {
+		h := s.bound(state, e)
+		if h > left {
+			return false
+		}
+		if left == 0 {
+			if h == 0 {
+				if shortest < 0 {
+					shortest = len(path)
+				}
+				results = append(results, append([]Move{}, path...))
+				return limit > 0 && len(results) >= limit
+			}
+			return false
+		}
+		for _, m := range indices {
+			if !raw && prev >= 0 && oppositeFaces(Face(m/3), Face(prev/3)) && m/3 < prev/3 {
+				continue
+			}
+			var next [3]int
+			for g, fixed := range s.fixedGroups {
+				if fixed {
+					next[g] = int(s.edges.moves[e[g]*18+m])
+				}
+			}
+			path = append(path, coordinateMoves[m])
+			if dfs(state.mul(cubieMoves[m]), next, left-1, m) {
+				return true
+			}
+			path = path[:len(path)-1]
+		}
+		return false
+	}
+	for depth := s.bound(state, e); depth <= maxDepth && (shortest < 0 || depth <= shortest+extra); depth++ {
+		if dfs(state, e, depth, -1) {
+			break
+		}
+	}
+	return results
 }
