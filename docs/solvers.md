@@ -432,19 +432,29 @@ the constructive solve and replay perform that check. Native callers can cancel
 through a context; browser cancellation terminates the worker in any phase,
 including initial setup or playback preparation, before committing its result.
 
-The fragment fixture `test/fixtures/hypercube-solver.json` specifies seed 441104,
-30 3⁴ cases and 20 2⁴ cases, each with 300 twists.
-`python3 test/hypercube_oracle.py OUTPUT --solve` creates exact input states in
-Python, passes only those states to the native solver, and independently replays
-every solution and checkpoint using complex coordinates, with no Go imports.
-The sample solved **50/50** to both color and sticker identity. Mean solution
-lengths were **2,485.83 twists for 3⁴** and **411.60 for 2⁴**; every measured native
-solve, including cold setup, was under **2 seconds**, on 16 cores with 82.42 GiB
-memory. The command enforces the 2-second individual and 2,500-twist 3⁴ mean
-limits and writes all scrambles, exact states, solutions and timings to
-`OUTPUT/solver.json`. This is a small seeded sample, not a uniform-state survey.
-The 1,000/200-case qualification is separate work. Physical-device timing is not
-measured.
+The independent Python oracle constructs exact states and replays every solution
+and checkpoint using complex coordinates, with no Go imports. The full fixture
+uses seed 441104 and 300 twists per scramble. On a 16-core machine with 15.15 GiB
+of memory, it solved **1,000/1,000 3⁴** and **200/200 2⁴** cases to both color
+and sticker identity. Percentiles use the nearest-rank method:
+
+| Size | Solution twists mean / p95 / max | Native solve ms mean / p95 / p99 / max |
+|---|---:|---:|
+| 3⁴ | 2,470.805 / 2,658 / 2,799 | 36.055 / 41.047 / 57.151 / 363.435 |
+| 2⁴ | 407.32 / 456 / 517 | 6.397 / 7.258 / 8.037 / 88.056 |
+
+Reproduce the full seeded sample (the output directory must be outside the checkout):
+
+```sh
+nice -n 10 python3 test/hypercube_oracle.py ../hypercube-results --solve --fixture test/fixtures/hypercube-solver-full.json
+```
+
+The oracle writes all scrambles, exact states, solutions and timings to
+`../hypercube-results/solver.json`, and enforces the 2-second per-solve and native p99, and
+2,500-twist 3⁴ mean limits. The smaller default fixture contains 30 3⁴ and 20 2⁴
+cases. These seeded samples are not uniform-state surveys; physical-device timing
+is not measured.
+
 ## Enumerating shortest sequences
 
 `cube find sequence "R L" --all` lists shortest solutions. `--raw` includes

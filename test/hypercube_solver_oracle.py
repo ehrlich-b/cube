@@ -18,10 +18,10 @@ def slots(n):
     for a,v in zip(tangent,values):point[a]=v
     out.append(tuple(point))
  return out
-def replay(n,moves):
+def replay(n,moves,initial=None):
  # Each sticker is a unique point: its normal coordinate lies beyond its piece.
  # Complex multiplication rotates that point without calling kernel helpers.
- points=slots(n);labels=dict(zip(points,range(len(points))))
+ points=slots(n);labels=dict(zip(points,range(len(points)) if initial is None else initial))
  for token in moves:
   axis='XYZW'.index(token[0]);sign=1 if token[1]=='+' else -1;a,b=map('XYZW'.index,token[3:5]);q=2 if token.endswith('2') else -1 if token.endswith("'") else 1
   next_={}
@@ -33,7 +33,8 @@ def replay(n,moves):
   assert len(next_)==len(labels);labels=next_
  return [labels[x] for x in points]
 if '--solve' in sys.argv:
- fixture=json.loads((ROOT/'test/fixtures/hypercube-solver.json').read_text())
+ fixture_path = pathlib.Path(sys.argv[sys.argv.index('--fixture')+1]) if '--fixture' in sys.argv else ROOT/'test/fixtures/hypercube-solver.json'
+ fixture=json.loads(fixture_path.read_text())
  rng=random.Random(fixture['seed']);cases=[]
  tokens=[a+s+':'+b+c+suffix for a in 'XYZW' for s in ['-','+'] for b,c in itertools.combinations([x for x in 'XYZW' if x!=a],2) for suffix in ['',"'",'2']]
  for group in fixture['sizes']:
@@ -49,15 +50,9 @@ if '--solve' in sys.argv:
    p.stdin.write(json.dumps({'op':'solve','size':n,'cfen':cfen})+'\n');p.stdin.flush()
    result=json.loads(p.stdout.readline());assert 'error' not in result,result
    elapsed=result['solveMs'];assert 0<=elapsed<2000,(n,case,elapsed)
-   solution=result['moves'];actual=replay(n,scramble+solution)
-   # Cell color is derived solely from this independent point ordering.
-   assert all(label//(n**3)==slot//(n**3) for slot,label in enumerate(actual)),(n,case,'colors')
-   assert actual==list(range(len(actual))),(n,case,'sticker identity')
-   assert result['state']['solved']
-   assert result['state']['ids']==actual
-   offset=0
+   solution=result['moves'];checkpoint=ids
    for stage in result['stages']:
-    offset+=len(stage['moves']);checkpoint=replay(n,scramble+solution[:offset])
+    checkpoint=replay(n,stage['moves'],checkpoint)
     assert checkpoint==stage['after']['ids']
     if stage['name']!='Orientation':
      k=int(stage['name'][0]);points=slots(n)
@@ -66,13 +61,30 @@ if '--solve' in sys.argv:
       piece=lambda point:tuple(max(-(n-1),min(n-1,v)) for v in point)
       if sum(abs(v)==n-1 for v in piece(points[dest]))>=k:
        assert piece(points[dest])==piece(points[src]),(n,case,stage['name'])
+   assert [move for stage in result['stages'] for move in stage['moves']]==solution
+   actual=checkpoint
+   # Cell color is derived solely from this independent point ordering.
+   assert all(label//(n**3)==slot//(n**3) for slot,label in enumerate(actual)),(n,case,'colors')
+   assert actual==list(range(len(actual))),(n,case,'sticker identity')
+   assert result['state']['solved']
+   assert result['state']['ids']==actual
    cases.append({'size':n,'case':case,'scramble':scramble,'cfen':cfen,'solution':solution,'twists':len(solution),'native_ms':elapsed,'color_solved':True,'identity_solved':True})
  means={str(n):statistics.mean(c['twists'] for c in cases if c['size']==n) for n in [2,3]}
- assert means['3']<=2500,means
  p.stdin.close();assert p.wait()==0
  report={'source':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'seed':fixture['seed'],'scramble_twists':fixture['scramble_twists'],'machine':{'cores':os.cpu_count(),'memory_bytes':os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')},'cases':cases,'summary':{'solved':len(cases),'total':len(cases),'mean_twists':means,'max_native_ms':max(c['native_ms'] for c in cases)}}
+ for n in [2,3]:
+  group=[c for c in cases if c['size']==n]
+  def metrics(key):
+   values=sorted(c[key] for c in group)
+   return {'mean':statistics.mean(values),'p95':values[(95*len(values)+99)//100-1],'p99':values[(99*len(values)+99)//100-1],'max':values[-1]}
+  report['summary'][str(n)]={'twists':metrics('twists'),'native_ms':metrics('native_ms')}
  (OUT/'solver.json').write_text(json.dumps(report,indent=2)+'\n')
- print(json.dumps(report['summary'],sort_keys=True));sys.exit(0)
+ print(json.dumps(report['summary'],sort_keys=True))
+ for n in [2,3]:
+  sample=sorted(c['native_ms'] for c in cases if c['size']==n)
+  assert sample[(99*len(sample)+99)//100-1]<=2000,(n,'p99',sample[(99*len(sample)+99)//100-1])
+ assert means['3']<=2500,means
+ sys.exit(0)
 prior=json.load(open(ROOT/'test/fixtures/hypercube-prior-art.json'));checks=[]
 for fixture in prior['puzzles']:
  n=fixture['size'];canonical=slots(n);index={p:i for i,p in enumerate(canonical)};mapping=[]
