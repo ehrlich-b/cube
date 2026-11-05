@@ -6,7 +6,7 @@ import { transform } from "esbuild";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "explorer.html", "showcase.css", "showcase.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();
@@ -21,7 +21,7 @@ export async function exportPages(assets, destination) {
   // Keep static import declarations readable for graph auditing. The module
   // body sees these bindings as external names, so their spelling is retained.
   // Runtime source files remain readable; only the immutable export is minified.
-  for (const name of ["app.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
+  for (const name of ["showcase.js", "showcase-data.js", "app.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
     const imports = [];
     const body = assets.get(name).toString("utf8").replace(/^import [^\n]+;[ \t]*$/gm, declaration => {
       imports.push(declaration);
