@@ -9,15 +9,22 @@ import (
 // ParseMove parses a move from advanced notation
 // Supports: R, U', F2, 2R, Rw, 2Fw, M, E', S2, x, y', z2
 func ParseMove(notation string) (Move, error) {
+	if len(notation) > MaxMoveInputBytes {
+		return Move{}, moveLimitError("input_bytes", "input", MaxMoveInputBytes)
+	}
 	notation = strings.TrimSpace(notation)
+	if len(notation) > MaxMoveTokenBytes {
+		return Move{}, moveLimitError("token_bytes", "token", MaxMoveTokenBytes)
+	}
 	if len(notation) == 0 {
-		return Move{}, fmt.Errorf("empty move notation")
+		return Move{}, moveParseError("invalid_notation", "empty move notation")
 	}
 
 	move := Move{Clockwise: true} // Default to clockwise
 	numbered := false
 
-	// Parse modifiers at the end
+	// Preserve legacy repeated suffixes in the core parser, within the token
+	// budget. The browser API separately enforces its single-suffix grammar.
 	for len(notation) > 0 {
 		lastChar := notation[len(notation)-1]
 		if lastChar == '\'' {
@@ -32,7 +39,7 @@ func ParseMove(notation string) (Move, error) {
 	}
 
 	if len(notation) == 0 {
-		return Move{}, fmt.Errorf("invalid move notation")
+		return Move{}, moveParseError("invalid_notation", "invalid move notation")
 	}
 
 	// Check for wide moves (w suffix)
@@ -44,20 +51,19 @@ func ParseMove(notation string) (Move, error) {
 	// Check for numbered moves (starts with digit)
 	if len(notation) > 0 && notation[0] >= '0' && notation[0] <= '9' {
 		// Extract number
-		numStr := ""
 		i := 0
 		for i < len(notation) && notation[i] >= '0' && notation[i] <= '9' {
-			numStr += string(notation[i])
 			i++
 		}
-		if len(numStr) > 0 {
+		if i > 0 {
+			numStr := notation[:i]
 			numbered = true
 			num, err := strconv.Atoi(numStr)
 			if err != nil {
-				return Move{}, fmt.Errorf("invalid number in move: %s", numStr)
+				return Move{}, moveParseError("invalid_layer", fmt.Sprintf("invalid number in move: %s", numStr))
 			}
 			if num < 1 {
-				return Move{}, fmt.Errorf("layer number must be positive: %s", numStr)
+				return Move{}, moveParseError("invalid_layer", fmt.Sprintf("layer number must be positive: %s", numStr))
 			}
 			if move.Wide {
 				move.WideDepth = num
@@ -95,10 +101,10 @@ func ParseMove(notation string) (Move, error) {
 	case "z":
 		move.Rotation = Z_Rotation
 	default:
-		return Move{}, fmt.Errorf("unknown move notation: %s", notation)
+		return Move{}, moveParseError("invalid_notation", fmt.Sprintf("unknown move notation: %s", notation))
 	}
 	if (move.Slice != NoSlice || move.Rotation != NoRotation) && (move.Wide || numbered) {
-		return Move{}, fmt.Errorf("slice moves and rotations cannot have layer or wide modifiers")
+		return Move{}, moveParseError("invalid_notation", "slice moves and rotations cannot have layer or wide modifiers")
 	}
 
 	return move, nil
@@ -106,20 +112,19 @@ func ParseMove(notation string) (Move, error) {
 
 // ParseMoves parses a sequence of moves from a string
 func ParseMoves(sequence string) ([]Move, error) {
-	sequence = strings.TrimSpace(sequence)
-	if len(sequence) == 0 {
-		return []Move{}, nil
+	if err := ValidateMoveInput(sequence); err != nil {
+		return nil, err
 	}
 
-	// Split by spaces
-	parts := strings.Fields(sequence)
-	moves := make([]Move, 0, len(parts))
+	moves := []Move{}
 
-	for _, part := range parts {
+	for part := range strings.FieldsSeq(sequence) {
 		move, err := ParseMove(part)
 		if err != nil {
-			return nil, fmt.Errorf("error parsing move '%s': %v", part, err)
+			return nil, fmt.Errorf("error parsing move %q: %w", part, err)
 		}
+		// The sequence budget and this token's numeric prefix have both been
+		// validated before growing the result. Never return a partial sequence.
 		moves = append(moves, move)
 	}
 

@@ -36,7 +36,7 @@ func TestWebMoveInputLimits(t *testing.T) {
 		{
 			name:      "input over maximum length",
 			input:     strings.Repeat(" ", 65537),
-			wantError: "move input exceeds 65536 characters",
+			wantError: "move input exceeds 65536 bytes",
 		},
 	}
 

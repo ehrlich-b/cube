@@ -9,12 +9,12 @@ import (
 
 // ParseMoves validates browser move input before any cube is mutated.
 func ParseMoves(text string) ([]cube.Move, error) {
-	if len(text) > 65536 {
-		return nil, fmt.Errorf("move input exceeds 65536 characters")
+	if err := cube.ValidateMoveInput(text); err != nil {
+		return nil, err
 	}
-	for _, token := range strings.Fields(text) {
+	for token := range strings.FieldsSeq(text) {
 		if !ValidMoveToken(token) {
-			return nil, fmt.Errorf("invalid move %q; separate WCA moves with spaces", token)
+			return nil, &cube.MoveParseError{Code: "invalid_notation", Message: fmt.Sprintf("invalid move %q; separate WCA moves with spaces", token)}
 		}
 	}
 	return cube.ParseMoves(text)
