@@ -38,15 +38,17 @@ sequence fields are rejected. Required fields:
 - `draft` and `scramble`: strings of at most 65536 characters each. The draft
   is not interpreted. `base`: empty or a canonical CFEN of at most 4808
   characters. Scramble notation and provenance are validated for this size.
-- Optional `explorer`: `{seed,labels,camera}` retains the practice seed (up to
+- Optional `explorer`: `{seed,labels,camera,method,mode,view}` retains the practice seed (up to
   100 characters), one log label per history entry (up to 256 characters each),
   and two finite camera angles bounded to ±36000 degrees. Older portable files
   without this field use the default camera and labels derived from moves.
-- `sequence`: null, or `{base,moves,index,kind,title,stages,selectedStage}`.
+  Optional `method` is kociemba/beginner/cfop on size 3 or reduction otherwise;
+  `mode` is practice/lesson/search and `view` is 3d/net. Older files omit these.
+- `sequence`: null, or `{base,moves,index,kind,title,stages,selectedStage,lesson}`.
   `base` is canonical CFEN. `moves` contains at most 4096 individual WCA tokens,
   each at most 8 characters. `index` is an integer from zero to the move count.
-  `kind` is ALGORITHM, SOLUTION, CHECKPOINT or SEARCH RESULT; the last two
-  require size 3. `title` is at most 256 characters. SOLUTION must finish solved.
+  `kind` is ALGORITHM, SOLUTION, CHECKPOINT or SEARCH RESULT. CHECKPOINT
+  supports sizes 2–7; SEARCH RESULT requires size 3. `title` is at most 256 characters. SOLUTION must finish solved.
   Frames are rebuilt from the base; the cursor's history state and position
   must exactly match the sequence's frame and index.
 - `stages`: at most 32 stage objects and 262144 JSON characters in total. Each
@@ -55,6 +57,11 @@ sequence fields are rejected. Required fields:
   equal the full sequence. Optional `after.cfen` must match its replay boundary.
   Solver stage receipts and offsets are retained as bounded descriptive data.
   `selectedStage` is null or an integer stage index.
+- Optional CHECKPOINT `lesson` retains title (up to 256 characters), check (2048),
+  and at most 64 actions with instruction text (2048) and bounded move tokens.
+  The 4×4 parity lesson may set `focus` to wings. Turns and checkpoint states
+  are validated by replay independently of these descriptive instructions.
+  Legacy beginner checkpoint sessions without this metadata are replanned.
 
 CFEN decoding permits at most 400 stickers per face and bounded numeric runs.
 All recorded states are checked for size, color counts and canonical encoding;

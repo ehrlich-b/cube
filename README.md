@@ -542,20 +542,22 @@ recognition nets before its setup and named algorithm. Every move retains click,
 step, back and scrub playback. The heading compares CFOP's turn count with
 Kociemba on the same starting cube. Kociemba uses two-phase search and does not
 claim a globally shortest solution.
-4×4 and 5×5 reduction playback exposes Centers, Edge pairing, OLL parity,
+Beginner playback preserves each lesson checkpoint; 2×2 has a corner checkpoint.
+4×4–7×7 reduction playback exposes Centers, Edge pairing, OLL parity,
 PLL parity and Final 3x3 checkpoints. Click a checkpoint to reach its exact
 boundary, including skipped stages, or scrub and step through its moves.
 The receipt reports solved centers, paired edges and reduced 3×3 legality;
-undo/redo and shared links retain the verified playback sequence. On 5×5,
+undo/redo and shared links retain the verified playback sequence. Larger cubes
+show each wing orbit separately. On odd cubes,
 a wing-orbit OLL correction, when needed, runs before pairing; this restores
 centers but does not yet claim that all edges are paired. No PLL correction
 is needed on an odd cube with legal fixed middle edges.
 
 Receipts come from the Go reduction engine. Search choices and parity algorithms
-are unchanged. Move packing stays within stages on 4×4/5×5 so cancellation cannot
+are unchanged. Move packing stays within reduction stages so cancellation cannot
 remove a checkpoint; this can retain a few turns formerly merged across stages.
-2×2 and 6×6/7×7 keep their existing packing. `make test-reduction-playback` runs
-five fixed Wasm fixtures and independently verifies every boundary with Python
+2×2 keeps its compact corner solution. `make test-reduction-playback` runs
+seven fixed Wasm fixtures spanning 4×4–7×7 and independently verifies every boundary with Python
 3D geometry. `make test-web-smoke` also checks checkpoint clicks, back/step,
 scrub, undo/redo, reload and desktop/390px layouts, alongside cold-worker animation
 and cancellation regressions. Install browser test dependencies with
@@ -571,8 +573,12 @@ incumbent only within `max(20, target-length)` turns, otherwise an error. Browse
 computations remain cancellable and have a 30-second worker limit for 3×3.
 Browser smoke tests check that
 Solve finishes and animation frames keep running during a cold-worker solve.
-Lesson mode gives the beginner method's actual instructions and checks,
-replanning the next hint from your current state after your own turns.
+Solve and Learn uses the same timeline for Beginner/CFOP hints on 3×3 and
+corner/reduction checkpoints on the other supported sizes. Explore 4×4 parity
+opens a real paired-wing example in the net and plays its verified correction.
+All wing stickers stay visible; making your own turn replans from the new state.
+Shared lessons preserve their step, history cursor, selected checkpoint,
+solve method, camera and 2D/3D view. Larger sessions use the existing file fallback.
 
 Search accepts a 3×3 CFEN target with `?` wildcards and a depth of 0–10. It runs
 in a cancellable Web Worker with a 30-second limit; start with short searches.
