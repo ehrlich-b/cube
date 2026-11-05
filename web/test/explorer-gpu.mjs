@@ -39,10 +39,10 @@ try{
   await page.waitForFunction(()=>document.getElementById('notice').classList.contains('error'));
   assert.deepEqual((await snapshot(page)).state,intact.state);assert.equal((await snapshot(page)).historyLength,intact.historyLength);
   await page.evaluate(cfen=>{location.hash=new URLSearchParams({size:'3',state:cfen});},h4);
-  await page.waitForFunction(()=>document.getElementById('notice').textContent==='Open a 4D session link instead.');
+  await page.waitForFunction(()=>document.getElementById('notice').textContent==='Open a hypercube session link instead.');
   assert.deepEqual((await snapshot(page)).state,intact.state);
   await page.locator('#cfen').fill(h4);await page.locator('#import').click();
-  assert.equal(await page.locator('#notice').textContent(),'Open a 4D session file or link instead.');assert.deepEqual((await snapshot(page)).state,intact.state);assert.equal((await snapshot(page)).historyLength,intact.historyLength);
+  assert.equal(await page.locator('#notice').textContent(),'Open a hypercube session file or link instead.');assert.deepEqual((await snapshot(page)).state,intact.state);assert.equal((await snapshot(page)).historyLength,intact.historyLength);
   results.push({width,legacyCrossDimensionRejections:3,statePreserved:true});
   await context.close();console.log(`PASS live 3D GPU ${width}: raster colors, key/button input, mouse/touch raycast, preview, cancellation and history`);
  }
