@@ -8,6 +8,8 @@ const { PuzzleAdapter, practiceMix, hyperMix } = await import(new URL("./puzzle-
 const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, stageDetails } = await import(new URL("./session.js", import.meta.url));
 const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
+const { createShowcaseInspector } = await import(new URL("./showcase-inspector.js", import.meta.url));
+const { validateReceipt } = await import(new URL("./solve-receipt.js", import.meta.url));
 const { solverAssets } = await import(new URL("./solver-assets.js", import.meta.url));
 
 const $ = id => document.getElementById(id);
@@ -35,6 +37,15 @@ async function ensureHyperView() {
 const render3=view.render.bind(view),animate3=view.animate.bind(view);
 view.render=next=>next.dimension===4?hyperView.render(next):render3(next);
 view.animate=(token,duration)=>dimension===4?Promise.resolve():animate3(token,duration);
+const inspector = createShowcaseInspector($("solve-inspector"), {
+  decode: cfen => engine({op:"state", cfen}).state,
+  display: next => view.render(next), current: () => state,
+  canInspect: () => !!engine && !busy && !job && !restoring && !view.drag,
+  pause: () => { running = false; }, changed: inspecting => {
+    updateControls(false);
+    $("state-label").textContent = inspecting ? `Inspecting ${inspecting}` : state.solved ? "● Solved" : "● Mixed";
+  },
+});
 const primaryControls = ["scramble", "solve", "solve-method", "size", "turn-layer", "turn-width", "slice-rail", "reset", "run-algorithm", "start-lesson", "find", "import", "export", "save-session", "open-session"];
 
 function notice(message, error = false) {
@@ -53,12 +64,14 @@ function updateControls(persist = true) {
   for (const id of ["tab-lesson", "tab-search", "start-lesson", "find"]) $(id).disabled = locked || !!job || size !== 3;
   $("undo").disabled = locked || historyIndex === 0;
   $("redo").disabled = locked || historyIndex === history.length - 1;
-  $("back-step").disabled = locked || !!job || !sequence || sequence.index === 0;
-  $("step").disabled = locked || !!job || !sequence || sequence.index === sequence.moves.length;
-  $("play").disabled = !engine || !!job || pendingTurns.length > 0 || !sequence || (busy && !running) || (!running && sequence.index === sequence.moves.length);
-  $("scrubber").disabled = locked || !!job;
-  $("sequence-moves").inert = locked || !!job;
-  $("checkpoints").inert = locked || !!job;
+  const inspecting = inspector.active();
+  inspector.refresh();
+  $("back-step").disabled = inspecting || locked || !!job || !sequence || sequence.index === 0;
+  $("step").disabled = inspecting || locked || !!job || !sequence || sequence.index === sequence.moves.length;
+  $("play").disabled = inspecting || !engine || !!job || pendingTurns.length > 0 || !sequence || (busy && !running) || (!running && sequence.index === sequence.moves.length);
+  $("scrubber").disabled = inspecting || locked || !!job;
+  $("sequence-moves").inert = inspecting || locked || !!job;
+  $("checkpoints").inert = inspecting || locked || !!job;
   $("play").textContent = running ? "Pause" : "Play";
   $("cancel-task").hidden = !job;
   $("reload").disabled = busy || pendingTurns.length > 0 || !!job || (restoring && !!state);
@@ -194,6 +207,7 @@ function record(next, move = null, label = null) {
 }
 
 function clearSequence() {
+  inspector.clear();
   running = false;
   sequence = null;
   historyPositions = history.map(() => -1);
@@ -268,6 +282,7 @@ async function executeManualTurn(token, settle = null) {
   try {
     if (token) {
       if (historyIndex + 1 >= HISTORY_LIMIT) throw new Error("History is full. Save this session before starting another.");
+      inspector.clear();
       invalidateInput();
       // Validate before discarding playback or changing undoable state.
       const next = engine({ op: "twist", cfen: state.cfen, moves: token }).state;
@@ -286,6 +301,7 @@ $("mix-seed").addEventListener("input", () => { if (engine && state && !restorin
 view.selectMove = selectedMove;
 view.onTurnStart = () => {
   if (!engine || busy || job || running || pendingTurns.length) return false;
+  inspector.clear();
   busy = true;
   inputInFlight = true;
   updateControls();
@@ -349,6 +365,7 @@ async function sequenceFrames(moves, stages, expected, preparedFrames, start = s
 }
 
 async function prepareSequence(moves, kind, title, expected, stages = [], preparedFrames) {
+  inspector.clear();
   if (moves.length > MOVE_LIMIT) throw new Error("Sequences allow at most 4096 moves.");
   const inputRevision = revision;
   const wasBusy = busy;
@@ -469,7 +486,7 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
 }
 
 function jump(index, selectedStage = null) {
-  if (!sequence || busy || job) return;
+  if (inspector.active() || !sequence || busy || job) return;
   running = false;
   index = Math.max(0, Math.min(sequence.moves.length, index));
   // A scrub is one undoable state change, rather than invented physical turns.
@@ -490,7 +507,7 @@ function finishSequence() {
 }
 
 async function stepSequence() {
-  if (!sequence || busy || job || sequence.index >= sequence.moves.length) return;
+  if (inspector.active() || !sequence || busy || job || sequence.index >= sequence.moves.length) return;
   busy = true;
   updateControls();
   try {
@@ -504,7 +521,7 @@ async function stepSequence() {
 
 async function playSequence() {
   if (running) { running = false; updateControls(); return; }
-  if (!sequence || busy || job || pendingTurns.length) return;
+  if (inspector.active() || !sequence || busy || job || pendingTurns.length) return;
   running = true;
   updateControls();
   while (running && sequence && sequence.index < sequence.moves.length) await stepSequence();
@@ -597,6 +614,7 @@ function setMode(mode) {
 }
 
 async function computeSequence(request, label, onIncumbent) {
+  inspector.clear();
   const inputRevision = revision;
   const result = await compute(request, label, onIncumbent);
   if (revision !== inputRevision) throw new Error("The cube changed. Start again from this position.");
@@ -619,6 +637,7 @@ async function solve() {
   $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
   if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
   await present(result);
+  inspector.clear();
   notice(result.moves.length ? "Solution ready. Play, step through, or drag the slider to explore." : "Your cube is already solved.");
 }
 
@@ -963,6 +982,7 @@ $("reset").addEventListener("click", () => { freshState(initial); notice("Cube r
 function restoreHistory(delta) {
   running = false;
   if (busy || pendingTurns.length || historyIndex + delta < 0 || historyIndex + delta >= history.length) return;
+  inspector.returnToPlayback();
   invalidateInput();
   historyIndex += delta;
   const position = historyPositions[historyIndex];
@@ -1090,7 +1110,7 @@ function renderLog() {
   }
   if(end<history.length) {const more=document.createElement("span");more.textContent=`+${history.length-end} more`;log.append(more);}
 }
-globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension===4?hyperView.export():null,rendered:dimension===4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
+globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,inspection:inspector.snapshot(),receipt:inspector.snapshot().receipt,session:structuredClone(sessionData()),camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension===4?hyperView.export():null,rendered:dimension===4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
 
 globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
 

@@ -167,3 +167,5 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
 .landing .receipt-note{max-width:65ch;color:#c8d1db}
 .landing .playground{grid-template-rows:auto minmax(240px,1fr) auto auto auto}
 @media(max-width:700px){.landing .playground{grid-template-rows:auto minmax(108px,1fr) auto auto auto}.landing .cube-stage{min-height:108px}.landing .results{gap:16px}.landing .results strong{font-size:.75rem}}
+
+.solve-inspector{margin:0 0 16px;font-size:12px}.solve-inspector>div{display:flex;flex-wrap:wrap;gap:6px}.solve-inspector button{min-height:44px;padding:8px 12px;border:1px solid #71846b;border-radius:7px;background:#fffef9;color:#294333;font:inherit;cursor:pointer}.solve-inspector [aria-pressed=true]{background:#294d38;color:#fffef9}.solve-inspector p{margin:8px 0 0;font-weight:600}.landing .solve-inspector{margin:12px 0;color:#fffef9}.landing .solve-inspector button{background:#26313f;color:#fff;border-color:#ffffff60}.landing .solve-inspector [aria-pressed=true]{background:#d8e7b9;color:#233d33}
