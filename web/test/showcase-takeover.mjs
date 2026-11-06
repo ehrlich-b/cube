@@ -197,9 +197,12 @@ try {
       for (const action of ['scramble','solve','face']) {
         const s = await session(width);const {page} = s;
         await page.waitForFunction(() => window.cubeShowcase?.snapshot().history.length >= 2);
+        await page.evaluate(() => document.addEventListener('click',() => {window.beforeAction=cubeShowcase.snapshot();},{once:true,capture:true}));
         if (action === 'face') await page.locator('[data-face="F"]').click();else await page.locator(`#${action}`).click();
         await idle(page);const owned=await snapshot(page);assert.equal(owned.ownership.state,'user');
-        await settle(page,owned,`${action} takeover`);await closeSession(s,`${action} owns cube`);
+        const before=await page.evaluate(() => beforeAction);
+        assert.deepEqual(owned.history.slice(0,before.history.length),before.history,`${action} preserves committed history`);
+        await settle(page,owned,`${action} takeover`);await closeSession(s,`${action} owns cube and preserves history`);
       }
       {
         const s = await session(width,{reduced:true});const {page} = s;await idle(page);
