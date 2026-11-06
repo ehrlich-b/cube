@@ -4,10 +4,11 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d /tmp/cube-deploy-test.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/server" "$tmp/payload"
-export CUBE_TEST_ROOT="$tmp/server" PATH="$tmp/bin:$PATH"
+export CUBE_TEST_ROOT="$tmp/server" PATH="$tmp/bin:$PATH" CUBE_DEPLOY_TARGET=test@localhost
 cat > "$tmp/bin/ssh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
+echo contact >> "$CUBE_TEST_ROOT/ssh-calls"
 shift
 if [ "${CUBE_CUT:-0}" = 1 ]; then
   head -c 40 > "$CUBE_TEST_ROOT/input" || true
@@ -33,6 +34,12 @@ printf 'one\n' > "$tmp/payload/file"
 id=$(sha256sum "$tmp/payload/MANIFEST" | cut -d ' ' -f 1)
 archive="$tmp/cube-$id.tar.gz"
 tar -C "$tmp/payload" -czf "$archive" .
+# A valid dry run must neither start SSH nor write the stand-in server.
+bash scripts/deploy.sh ship --dry-run --target test@localhost "$archive"
+[ -z "$(find "$tmp/server" -mindepth 1 -print -quit)" ]
+if bash scripts/deploy.sh ship --dry-run --target '-oProxyCommand=bad' "$archive"; then exit 1; fi
+[ ! -e "$tmp/server/ssh-calls" ]
+echo 'PASS dry run validates target and archive without remote contact'
 assert_clean() { [ ! -e "$tmp/server/cube-releases/$id" ]; [ -z "$(compgen -G "$tmp/server/cube-releases/.stage-*" || true)" ]; }
 rm "$tmp/payload/file"; tar -C "$tmp/payload" -czf "$archive" .
 if bash scripts/deploy.sh ship "$archive"; then exit 1; fi; assert_clean
@@ -54,6 +61,11 @@ mkdir "$tmp/server/old"; ln -sfn "$tmp/server/old" "$tmp/server/cube-previous"
 # Interrupt after creating cube.new and before switching the live site.
 if CUBE_INTERRUPT_SWITCH=1 bash scripts/deploy.sh ship "$archive"; then exit 1; else [ "$?" -eq 77 ]; fi
 [ "$(readlink "$tmp/server/cube.new")" = "$tmp/server/cube-releases/$id" ]
+# Retry the interrupted switch before exercising rollback.
+bash scripts/deploy.sh ship "$archive"
+[ "$(readlink "$tmp/server/cube")" = "$tmp/server/cube-releases/$id" ]
+# Restore the explicit preceding release for the rollback assertion.
+ln -sfn "$tmp/server/old" "$tmp/server/cube-previous"
 bash scripts/deploy.sh rollback
 [ "$(readlink "$tmp/server/cube")" = "$tmp/server/old" ]
 [ ! -e "$tmp/server/cube-releases/$id/old" ]
@@ -73,3 +85,20 @@ grep -q 'Malformed MANIFEST' "$tmp/reship.log"
 [ -z "$(compgen -G "$tmp/server/cube-releases/.stage-*" || true)" ]
 echo 'PASS malformed manifests locally and remotely'
 echo 'PASS missing, corrupt, interrupted, symlink, retry, reship and rollback'
+# Path traversal and duplicate entries must be rejected before extraction.
+python3 - "$tmp" <<'PYTEST'
+import io, sys, tarfile
+from pathlib import Path
+root=Path(sys.argv[1])
+for kind in ['traversal', 'duplicate']:
+    with tarfile.open(root/(kind+'.tar.gz'), 'w:gz') as tf:
+        for name in (['../escape'] if kind=='traversal' else ['file','file']):
+            m=tarfile.TarInfo(name); m.size=1; tf.addfile(m,io.BytesIO(b'x'))
+PYTEST
+for bad in traversal duplicate; do
+  mkdir "$tmp/$bad"
+  if python3 scripts/verify-release.py "$tmp/$bad.tar.gz" "$tmp/$bad" "$id"; then exit 1; fi
+  [ -z "$(find "$tmp/$bad" -mindepth 1 -print -quit)" ]
+done
+[ ! -e "$tmp/escape" ]
+echo 'PASS unsafe paths and duplicates rejected before extraction'
