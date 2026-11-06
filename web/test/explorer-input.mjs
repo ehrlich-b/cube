@@ -6,19 +6,19 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
 
+const root = path.resolve(new URL("../../", import.meta.url).pathname);
+// Keep the default receipts beside the checkout, as with the other browser gates.
+const evidence = process.env.EXPLORER_EVIDENCE || path.resolve(root, "../evidence/explorer-input");
+assert.ok(path.isAbsolute(evidence), "EXPLORER_EVIDENCE must be an absolute directory outside the checkout");
+assert.ok(path.resolve(evidence) !== root && !path.resolve(evidence).startsWith(root + path.sep));
 if (!process.env.EXPLORER_WIDTH) {
   for (const width of [390, 1440]) execFileSync(process.execPath, process.argv.slice(1), {
     stdio: 'inherit', env: { ...process.env, EXPLORER_WIDTH: String(width),
-      EXPLORER_EVIDENCE: path.join(process.env.EXPLORER_EVIDENCE, String(width)) },
+      EXPLORER_EVIDENCE: path.join(evidence, String(width)) },
   });
   process.exit(0);
 }
 const width = Number(process.env.EXPLORER_WIDTH);
-// Evidence must stay outside the checkout. The caller supplies a durable path.
-const evidence = process.env.EXPLORER_EVIDENCE;
-assert.ok(evidence && path.isAbsolute(evidence), "Set EXPLORER_EVIDENCE to an absolute directory outside the checkout");
-const root = path.resolve(new URL("../../", import.meta.url).pathname);
-assert.ok(!path.resolve(evidence).startsWith(root + path.sep));
 await mkdir(evidence, { recursive: true });
 const browser = await chromium.launch({ headless: true,
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ["--no-sandbox"] });
