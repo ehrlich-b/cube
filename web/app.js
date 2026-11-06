@@ -289,7 +289,7 @@ async function executeManualTurn(token, settle = null) {
       clearSequence();
       await turn(token, Number($("speed").value), settle, next);
       notice(`Turned ${token}.`);
-    } else { await settle(); view.render(state); }
+    } else { await settle(); inspector.restoreView(); }
   }
   catch (error) { notice(error.message, true); view.render(state); }
   finally { busy = false; inputInFlight = false; updateControls(); scheduleTurns(); }
@@ -301,7 +301,6 @@ $("mix-seed").addEventListener("input", () => { if (engine && state && !restorin
 view.selectMove = selectedMove;
 view.onTurnStart = () => {
   if (!engine || busy || job || running || pendingTurns.length) return false;
-  inspector.clear();
   busy = true;
   inputInFlight = true;
   updateControls();

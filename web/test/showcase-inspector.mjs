@@ -96,6 +96,7 @@ async function session(width, reduced, pathname) {
   await context.addInitScript(() => {
     const NativeWorker = Worker;
     window.inspectorProbe = {solves:0, originals:[], frozen:[]};
+    window.addEventListener('pointerdown', event => {inspectorProbe.pointerID = event.pointerId;}, true);
     window.Worker = class extends NativeWorker {
       callback = null;
       constructor(...args) {
@@ -170,6 +171,32 @@ try {
     assert.deepEqual(after.rendered, before.rendered);
     assert.equal(after.inspection.inspecting, null);
     assert.equal(await page.locator('#step').isDisabled(), false);
+    // Clicks and canceled sticker drags preserve the active receipt, endpoint,
+    // playback cursor and history. Exercise the real raycast pointer handlers.
+    if (!keyboard) for (const endpoint of [null, 'start', 'solved']) {
+      if (endpoint) await activate(page, endpoint === 'start' ? '[data-inspect-before]' : '[data-inspect-after]', false);
+      const saved = await snap(page);
+      for (const cancellation of ['click', 'short drag', 'pointercancel', 'Escape', 'lost capture']) {
+        await page.locator('#stage').scrollIntoViewIfNeeded();
+        const box = await page.locator('#stage').boundingBox();
+        const p = {x:box.x + box.width / 2, y:box.y + box.height / 2};
+        await page.mouse.move(p.x, p.y); await page.mouse.down();
+        assert.equal(await page.locator('#stage').getAttribute('data-dragging'), 'turn', 'gesture hits a sticker');
+        assert.deepEqual((await snap(page)).inspection, saved.inspection, 'pointer-down retains inspection');
+        if (cancellation !== 'click') await page.mouse.move(p.x + (cancellation === 'short drag' ? 12 : 55), p.y + 5, {steps:4});
+        if (cancellation === 'pointercancel') await page.locator('#stage').dispatchEvent('pointercancel', {pointerId:await page.evaluate(() => inspectorProbe.pointerID), pointerType:'mouse'});
+        if (cancellation === 'Escape') await page.keyboard.press('Escape');
+        if (cancellation === 'lost capture') await page.locator('#stage').evaluate(node => node.releasePointerCapture(inspectorProbe.pointerID));
+        await page.mouse.up(); await idle(page);
+        const canceled = await snap(page);
+        preserved(saved, canceled);
+        assert.deepEqual(canceled.inspection, saved.inspection, `${cancellation}: selected endpoint retained`);
+        assert.deepEqual(canceled.rendered, saved.rendered, `${cancellation}: selected colors restored`);
+        assert.equal(await page.locator('#solve-inspector').isVisible(), true);
+        assert.equal(await page.locator('[data-inspect-return]').isVisible(), !!endpoint);
+        assert.equal(await page.locator('[data-inspect-status]').textContent(), endpoint ? `Inspecting ${endpoint}` : 'Playback view');
+      }
+    }
     // Orbit uses the existing camera while inspecting and survives returning.
     await activate(page, '[data-inspect-before]', keyboard);
     if (keyboard) await activate(page, '#stage', true);
@@ -181,9 +208,23 @@ try {
     assert.deepEqual((await snap(page)).camera, orbited.camera);
     // A deliberate edit starts from the preserved playback state, not the endpoint.
     await activate(page, '[data-inspect-after]', keyboard);
-    const expectedTurn = await page.evaluate(cfen => JSON.parse(cubeAPI(JSON.stringify({op:'twist', cfen, moves:'R'}))).data.state.cfen, before.state.cfen);
-    if (keyboard) await page.keyboard.press('r'); else await page.locator('[data-move="R"]').click();
+    if (keyboard) await page.keyboard.press('r');
+    else {
+      // Use the same known sticker hit as the cancellation cases after the
+      // separate camera-preservation check, avoiding a gap between stickers.
+      await page.locator('#home-view').click();
+      await page.locator('#stage').scrollIntoViewIfNeeded();
+      const box = await page.locator('#stage').boundingBox();
+      const p = {x:box.x + box.width / 2, y:box.y + box.height / 2};
+      await page.mouse.move(p.x, p.y); await page.mouse.down();
+      assert.equal(await page.locator('#stage').getAttribute('data-dragging'), 'turn');
+      await page.mouse.move(p.x + 95, p.y + 12, {steps:8}); await page.mouse.up();
+    }
     await idle(page);
+    const move = /Turned (.+)\./.exec(await page.locator('#notice').textContent())?.[1];
+    assert.ok(move, 'deliberate edit commits an explicit turn');
+    if (keyboard) assert.equal(move, 'R');
+    const expectedTurn = await page.evaluate(({cfen, moves}) => JSON.parse(cubeAPI(JSON.stringify({op:'twist', cfen, moves}))).data.state.cfen, {cfen:before.state.cfen, moves:move});
     const edited = await snap(page);
     assert.equal(edited.state.cfen, expectedTurn);
     assert.equal(edited.receipt, null); assert.equal(edited.inspection.inspecting, null);
@@ -205,7 +246,7 @@ try {
     assert.equal(resized.session.sequence, null); assert.equal(resized.inspection.inspecting, null);
     assert.equal(await page.locator('#solve-inspector').isVisible(), false);
     await page.waitForTimeout(200); assert.deepEqual((await snap(page)).session, resized.session);
-    await finish(s, `${keyboard ? 'keyboard only' : 'pointer'} endpoints, lossless return, orbit, turn and size invalidation`);
+    await finish(s, `${keyboard ? 'keyboard only' : 'pointer with clicks and canceled drags'} endpoints, lossless return, orbit, turn and size invalidation`);
   }
   // The homepage retains its receipt, demo ownership and original single cube.
   if (mode !== '--keyboard') for (const width of [390, 1440]) {
@@ -239,6 +280,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     // Layout-only fixtures retain the inherited receipt's bounded move preview.
     // They do not trigger search or change the inspector's real solve receipt.
+    const previewHashes = [];
     for (const count of [0, 1, 12, 13]) {
       await page.evaluate(async ({version, receipt, count}) => {
         const {createReceiptView, countMoves} = await import(`./solve-receipt.${version}.js`);
@@ -246,11 +288,20 @@ try {
         createReceiptView(document.querySelector('#run-receipt'), {moves:document.querySelector('#moves'), time:document.querySelector('#time')})
           .show({...receipt, moves, counts:countMoves(moves, 3), sourceAssetID:'cube.source-bound-engine-with-a-long-fingerprint-for-layout.wasm'});
       }, {version, receipt:before.receipt, count});
+      await page.locator('#run-receipt summary').click();
+      assert.equal(await page.locator('#run-receipt details').evaluate(node => node.open), true);
+      const moveRow = page.locator('#run-receipt dt').filter({hasText:/^Returned moves$/}).locator('+ dd');
+      const preview = Array.from({length:Math.min(count, 12)}, (_, index) => ['R', "U'", 'F2'][index % 3]).join(' ') || 'None';
+      assert.equal(await moveRow.innerText(), preview + (count > 12 ? ' +1 more' : ''));
+      assert.equal(await moveRow.isVisible(), true, 'the captured preview is expanded');
+      assert.equal(await page.locator('#run-receipt dl').isVisible(), true);
       assert.equal(await page.locator('dl button').count(), count > 12 ? 1 : 0);
       if (count > 12) assert.equal(await page.locator('dl button').textContent(), '+1 more');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      await page.locator('#run-receipt').screenshot({path:path.join(evidence, `inspector-preview-${count}-${width}.png`)});
+      const screenshot = await page.locator('#run-receipt').screenshot({path:path.join(evidence, `inspector-preview-${count}-${width}.png`)});
+      previewHashes.push(createHash('sha256').update(screenshot).digest('hex'));
     }
+    assert.equal(new Set(previewHashes).size, 4, 'all four expanded volume screenshots show distinct cases');
     await page.keyboard.press('r');
     await page.waitForFunction(() => !cubeShowcase.snapshot().manualActive && !cubeShowcase.snapshot().pending);
     assert.equal((await page.evaluate(() => cubeShowcase.snapshot())).receipt, null);

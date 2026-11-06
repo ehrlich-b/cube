@@ -17,8 +17,13 @@ export function createShowcaseInspector(root, {decode, display, current, canInsp
   function returnToPlayback() {
     if (!inspecting) return;
     inspecting = null;
-    display(current());
+    restoreView();
     refresh(); changed(inspecting);
+  }
+  // A canceled turn preview must redraw the selected endpoint without changing
+  // either the inspection mode or the underlying playback state.
+  function restoreView() {
+    display(inspecting ? endpoints[inspecting] : current());
   }
   function clear() {
     returnToPlayback();
@@ -48,6 +53,6 @@ export function createShowcaseInspector(root, {decode, display, current, canInsp
     if (event.key === 'Escape' && inspecting) {event.preventDefault(); returnToPlayback(); before.focus();}
   });
   refresh();
-  return Object.freeze({show, clear, refresh, returnToPlayback, active: () => !!inspecting,
+  return Object.freeze({show, clear, refresh, restoreView, returnToPlayback, active: () => !!inspecting,
     snapshot: () => ({inspecting, receipt: structuredClone(receipt)})});
 }
