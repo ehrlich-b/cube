@@ -1,5 +1,5 @@
 import { practiceMix } from './puzzle-adapter.js';
-import { examples, timings } from './showcase-data.js';
+import { examples, timings, machine } from './showcase-data.js';
 // Existing shared links belonged to the explorer; keep their complete fragment.
 function openSessionLink() {
   if (!location.hash || location.hash === '#library') return;
@@ -11,6 +11,7 @@ openSessionLink();
 addEventListener('hashchange', openSessionLink);
 const $ = id => document.getElementById(id);
 $('examples').textContent = examples.map(example => `$ ${example}`).join('\n');
+$('timing-machine').textContent = `${machine.cores} cores · ${machine.memoryGiB} GiB RAM`;
 for (const row of timings) {
   const tr = document.createElement('tr');
   for (const value of [`${row.size} × ${row.size}`, row.moves, `${row.ms} ms`]) { const td = document.createElement('td'); td.textContent = value; tr.append(td); }

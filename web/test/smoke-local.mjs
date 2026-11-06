@@ -31,7 +31,7 @@ try {
     const started=performance.now();
     await page.goto(base, {waitUntil:'load'});
     const release=await page.evaluate(async()=>await (await fetch('./release.json')).json());
-    const explorer=await page.locator('a.explore').getAttribute('href');
+    await page.screenshot({path:`${evidence}/page-${width}.png`,fullPage:true});
     await page.locator('a.explore').click(); await idle(page);
     const loadedMs=Math.round(performance.now()-started);
     const home=(await snapshot(page)).state.cfen;
@@ -53,7 +53,7 @@ try {
       await page.locator('#stage').focus(); await page.keyboard.type('rufl'); await idle(page);
       await page.waitForFunction(()=>cubeExplorer.snapshot().historyIndex===4);
       assert.equal((await snapshot(page)).state.cfen,(await turn(page,home,'R U F L')).cfen);
-      await page.locator('#solve-method').selectOption('beginner');
+      await page.locator('#solve-method').selectOption('cfop');
       await page.locator('#solve').click(); await idle(page);
       await page.waitForFunction(()=>!document.querySelector('#playback').hidden);
       const count=Number(await page.locator('#scrubber').getAttribute('max')); assert(count>0);
@@ -61,9 +61,9 @@ try {
       await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved&&!document.querySelector('#reset').disabled,null,{timeout:120000});
       assert.equal((await snapshot(page)).state.cfen,home);
       assert.equal(await page.locator('#scrubber').inputValue(),String(count));
-      return {size:3,method:'beginner',moves:count,exactSolvedState:true};
+      return {size:3,method:'cfop',moves:count,exactSolvedState:true};
     });
-    let sharedState, sharedPosition;
+    let sharedState, sharedPosition, sharedTitle;
     await check('checkpoint navigation',async()=>{
       const buttons=page.locator('#checkpoints button'), count=await buttons.count(); assert(count>=2);
       const samples=[];
@@ -71,12 +71,12 @@ try {
         const button=buttons.nth(index), end=await button.getAttribute('data-index');
         await button.click(); await idle(page);
         assert.equal(await page.locator('#scrubber').inputValue(),end);
-        assert.equal(await button.getAttribute('aria-pressed'),'true');
+        assert.equal(await button.getAttribute('aria-current'),'step');
         const state=(await snapshot(page)).state;
         if(index===count-1) assert.equal(state.cfen,home);
         samples.push({name:await button.textContent(),position:Number(end),cfen:state.cfen});
       }
-      sharedState=(await snapshot(page)).state.cfen; sharedPosition=await page.locator('#scrubber').inputValue();
+      sharedState=(await snapshot(page)).state.cfen; sharedPosition=await page.locator('#scrubber').inputValue(); sharedTitle=await page.locator('#sequence-title').textContent();
       await shot('checkpoints');
       return {count,samples};
     });
@@ -87,7 +87,7 @@ try {
       await reopened.goto(link); await idle(reopened);
       assert.equal((await snapshot(reopened)).state.cfen,sharedState);
       assert.equal(await reopened.locator('#scrubber').inputValue(),sharedPosition);
-      assert.equal(await reopened.locator('#solve-method').inputValue(),'beginner');
+      assert.equal(await reopened.locator('#sequence-title').textContent(),sharedTitle);
       await fresh.close();
       return {freshStorage:true,exactState:true,playbackPosition:Number(sharedPosition)};
     });
