@@ -64,7 +64,7 @@ func LookupAlgorithm(query string) []Algorithm {
 
 	for _, alg := range AlgorithmDatabase {
 		if normalizeAlgorithmName(alg.Name) == nameQuery || strings.EqualFold(alg.CaseID, query) || exactAlias(alg.Aliases, nameQuery) || commonPermutationAlias(alg, nameQuery) {
-			exact = append(exact, alg)
+			exact = append(exact, cloneAlgorithm(alg))
 			continue
 		}
 		// Check if query matches name, moves, or description
@@ -73,7 +73,7 @@ func LookupAlgorithm(query string) []Algorithm {
 			strings.Contains(strings.ToLower(alg.Description), query) ||
 			strings.Contains(strings.ToLower(alg.CaseID), query) ||
 			matchesAlias(alg.Aliases, query) {
-			results = append(results, alg)
+			results = append(results, cloneAlgorithm(alg))
 		}
 	}
 
@@ -92,7 +92,7 @@ func LookupByMoves(moves string) []Algorithm {
 
 	for _, alg := range AlgorithmDatabase {
 		if alg.Moves == moves {
-			results = append(results, alg)
+			results = append(results, cloneAlgorithm(alg))
 		}
 	}
 
@@ -106,11 +106,32 @@ func GetByCategory(category string) []Algorithm {
 
 	for _, alg := range AlgorithmDatabase {
 		if alg.HasCategory(category) {
-			results = append(results, alg)
+			results = append(results, cloneAlgorithm(alg))
 		}
 	}
 
 	return results
+}
+
+// cloneAlgorithm returns an Algorithm whose metadata slices are independent of
+// the stored database entry, preserving nil slices and element order.
+func cloneAlgorithm(alg Algorithm) Algorithm {
+	alg.Categories = cloneStrings(alg.Categories)
+	alg.Sources = cloneStrings(alg.Sources)
+	alg.References = cloneStrings(alg.References)
+	alg.Aliases = cloneStrings(alg.Aliases)
+	alg.Variants = cloneStrings(alg.Variants)
+	alg.Related = cloneStrings(alg.Related)
+	return alg
+}
+
+func cloneStrings(values []string) []string {
+	if values == nil {
+		return nil
+	}
+	cloned := make([]string, len(values))
+	copy(cloned, values)
+	return cloned
 }
 
 // CalculateMoveCount returns the number of moves in an algorithm string
