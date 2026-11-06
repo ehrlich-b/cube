@@ -27,6 +27,21 @@ func TestDsLookupSliceOwnership(t *testing.T) {
 				dsCheckLookupOwnership(t, snapshot, lookup.fn)
 			})
 		}
+		for _, query := range []string{"Alpha", "pha"} {
+			t.Run(query, func(t *testing.T) {
+				first := LookupAlgorithm(query)
+				if !reflect.DeepEqual(first, snapshot[:1]) {
+					t.Fatal("lookup did not return the expected matching algorithm")
+				}
+				dsMutateAlgorithms(first)
+				if !reflect.DeepEqual(LookupAlgorithm(query), snapshot[:1]) {
+					t.Fatal("mutating the matching algorithm changed a later lookup result")
+				}
+				if !reflect.DeepEqual(AlgorithmDatabase, snapshot) {
+					t.Fatal("mutating the matching algorithm changed the stored database")
+				}
+			})
+		}
 	})
 
 	t.Run("live_database", func(t *testing.T) {

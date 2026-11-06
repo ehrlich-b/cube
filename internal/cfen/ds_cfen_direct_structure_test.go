@@ -220,6 +220,14 @@ func TestDsCFENDirectStructure(t *testing.T) {
 				if state != nil {
 					t.Fatalf("FromCube returned %#v, want nil", state)
 				}
+				text, err := GenerateCFEN(c)
+				if err == nil || text != "" {
+					t.Fatalf("GenerateCFEN returned %q, %v, want an empty string and grid shape error", text, err)
+				}
+				_, err = FromCube(c, CFENOrientation{Up: cube.White, Front: cube.Green})
+				if err == nil {
+					t.Fatal("FromCube with rotated orientation: expected a grid shape error, got nil")
+				}
 				if !reflect.DeepEqual(c, before) {
 					t.Fatal("FromCube changed its input cube")
 				}

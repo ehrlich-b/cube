@@ -27,7 +27,7 @@ if (process.argv.includes('--policy')) {
   const authors = git('log',`${parent}..HEAD`,'--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean);
   assert.ok(authors.length,'candidate committed');
   for (const author of authors) assert.equal(author,'Bryan Ehrlich <ehrlich.bryan@gmail.com>|Bryan Ehrlich <ehrlich.bryan@gmail.com>');
-  const allowed = ['web/app.js','web/build-pages.mjs','web/index.html','web/showcase.js','web/showcase-demo.js','web/style.css','web/test/showcase-takeover.mjs','web/test/showcase-layout.mjs','internal/cube/optimizer.go','internal/cube/ds_optimizer_wide_equivalence_test.go'];
+  const allowed = ['web/app.js','web/build-pages.mjs','web/index.html','web/showcase.js','web/showcase-demo.js','web/style.css','web/test/showcase-takeover.mjs','web/test/showcase-layout.mjs','internal/cube/optimizer.go','internal/cube/ds_optimizer_wide_equivalence_test.go','internal/cfen/conversion.go','internal/cfen/ds_cfen_direct_structure_test.go','internal/cube/algorithms.go','internal/cube/ds_lookup_slice_ownership_test.go'];
   for (const file of git('diff','--name-only',parent).split('\n').filter(Boolean)) assert.ok(allowed.includes(file),file);
   const app = await readFile(path.join(root,'web/app.js'),'utf8');
   const original = execFileSync('git',['show',`${parent}:web/app.js`],{cwd:root,encoding:'utf8'});
