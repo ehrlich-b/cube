@@ -12,6 +12,7 @@ import {checkReleaseBytes, measureReleaseBytes} from './release-bytes.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const parent = 'f9e02e3f6af4af13b5b2542ffebfbb792b3b6e34';
+const previous = 'b0f54f425d590c89218d53dec0654c0a8b60c75d';
 const evidence = path.resolve(process.env.CUBE_WEB_EVIDENCE || path.join(root,'../evidence'));
 const scratch = path.resolve(process.env.CUBE_TAKEOVER_SCRATCH || path.join(root,'../scratch/takeover'));
 assert.ok(!evidence.startsWith(root) && !scratch.startsWith(root),'outputs outside checkout');
@@ -20,11 +21,13 @@ const git = (...args) => execFileSync('git',args,{cwd:root,encoding:'utf8'}).tri
 assert.equal(git('merge-base',parent,'HEAD'),parent,'build on qualified stage');
 const source = git('rev-parse','HEAD');
 if (process.argv.includes('--policy')) {
-  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(root,'../sources/previous'),encoding:'utf8'}).trim(),parent);
+  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(root,'../sources/previous'),encoding:'utf8'}).trim(),previous);
+  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(root,'../sources/stage'),encoding:'utf8'}).trim(),parent);
+  assert.equal(git('merge-base',previous,'HEAD'),previous,'retain the previous ownership and loading fixes');
   const authors = git('log',`${parent}..HEAD`,'--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean);
   assert.ok(authors.length,'candidate committed');
   for (const author of authors) assert.equal(author,'Bryan Ehrlich <ehrlich.bryan@gmail.com>|Bryan Ehrlich <ehrlich.bryan@gmail.com>');
-  const allowed = ['web/app.js','web/build-pages.mjs','web/index.html','web/showcase.js','web/showcase-demo.js','web/style.css','web/test/showcase-takeover.mjs','web/test/showcase-layout.mjs'];
+  const allowed = ['web/app.js','web/build-pages.mjs','web/index.html','web/showcase.js','web/showcase-demo.js','web/style.css','web/test/showcase-takeover.mjs','web/test/showcase-layout.mjs','internal/cube/optimizer.go','internal/cube/ds_optimizer_wide_equivalence_test.go'];
   for (const file of git('diff','--name-only',parent).split('\n').filter(Boolean)) assert.ok(allowed.includes(file),file);
   const app = await readFile(path.join(root,'web/app.js'),'utf8');
   const original = execFileSync('git',['show',`${parent}:web/app.js`],{cwd:root,encoding:'utf8'});
@@ -37,7 +40,7 @@ if (process.argv.includes('--policy')) {
   }
   await access(process.env.CHROMIUM_PATH || chromium.executablePath());
   assert.ok(runtimeAssets.includes('showcase-demo.js'));
-  const policy = {source,parent,authors,dependencies,hostname:os.hostname(),isForge:os.hostname()==='forge',workers:1,goMaxProcs:process.env.GOMAXPROCS,
+  const policy = {source,parent,previous,authors,dependencies,hostname:os.hostname(),isForge:os.hostname()==='forge',workers:1,goMaxProcs:process.env.GOMAXPROCS,
     decisions:'Headless, no dialogs. Preserve the qualified stage, existing renderer and explorer input queue. Fixed four-turn demo uses the existing real solver. Cached dependencies only; no installation, remote writes or privileged/kernel operations. No item list was added, so list volume/plan limits do not apply.',
     unmeasured:'Physical devices and broad performance.'};
   await writeFile(path.join(evidence,'takeover-policy.json'),JSON.stringify(policy,null,2)+'\n');
