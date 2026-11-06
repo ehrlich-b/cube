@@ -1,4 +1,5 @@
-import { practiceMix } from './puzzle-adapter.js';
+import { createDemoOwnership } from './showcase-demo.js';
+import { PuzzleAdapter, practiceMix } from './puzzle-adapter.js';
 import { examples, timings } from './showcase-data.js';
 // Existing shared links belonged to the explorer; keep their complete fragment.
 function openSessionLink() {
@@ -17,9 +18,28 @@ for (const row of timings) {
   $('timings').append(tr);
 }
 const colors = { W:'#fffcef', Y:'#f3d45d', R:'#e7604c', O:'#f3a44d', B:'#6aa7db', G:'#81c388' };
-let state, busy = true, id = 0, worker;
-function render(next) {
-  state = next;
+const adapter = new PuzzleAdapter();
+let state, history = [], revision = 0, id = 0, worker, job;
+let manualActive = false;
+const manualQueue = [];
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const canceled = () => Object.assign(new Error('Cube changed'), {name:'AbortError'});
+function invalidateInput() {
+  revision++;
+  job?.cancel();
+  worker?.terminate(); worker = null;
+}
+const demo = createDemoOwnership({
+  cancel: invalidateInput, reducedMotion: motion.matches, hidden: document.hidden,
+  changed: ({state: owner, playing, completed}) => {
+    document.body.dataset.demoState = owner;
+    $('demo-control').textContent = owner === 'user' || owner === 'failed' || completed ? 'Replay demo' : playing ? 'Take control' : 'Play demo';
+  },
+});
+function render(next, move = null, reset = false) {
+  state = next; adapter.commit(next);
+  if (reset) history = [{cfen:next.cfen, move:null}];
+  else history.push({cfen:next.cfen, move});
   for (const face of document.querySelectorAll('[data-face]')) {
     face.style.gridTemplateColumns = `repeat(${next.size}, 1fr)`;
     face.replaceChildren(...next.faces[face.dataset.face].map(color => { const tile = document.createElement('span'); tile.style.background = colors[color]; return tile; }));
@@ -27,37 +47,134 @@ function render(next) {
   $('state').textContent = next.solved ? 'Solved' : 'Mixed';
   $('cube').dataset.solved = String(next.solved);
 }
-function lock(value) { busy = value; for (const name of ['size','scramble','solve']) $(name).disabled = value; }
+function lock(value) { for (const name of ['size','scramble','solve']) $(name).disabled = value; }
 function request(request) {
+  const inputRevision = revision, requestedRevision = adapter.revision, requestID = ++id;
+  worker ??= new Worker(new URL('./worker.js', import.meta.url), {type:'module'});
+  const activeWorker = worker;
   return new Promise((resolve, reject) => {
-    const job = ++id, timer = setTimeout(() => reject(new Error('Solver timed out')), 120000);
-    worker.onmessage = ({data}) => {
-      if (data.id !== job || data.type) return;
-      clearTimeout(timer); data.ok ? resolve(data.data) : reject(new Error(data.error));
+    let finished = false;
+    const finish = (error, result) => {
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      activeWorker.onmessage = activeWorker.onerror = activeWorker.onmessageerror = null;
+      job = null;
+      if (!error && (revision !== inputRevision || !adapter.accepts(requestedRevision))) error = canceled();
+      if (error) reject(error); else resolve(result);
     };
-    worker.onerror = event => { event.preventDefault(); clearTimeout(timer); reject(new Error('Solver unavailable')); };
-    worker.postMessage({id:job, request});
+    const timer = setTimeout(() => { finish(new Error('Solver timed out')); activeWorker.terminate(); if (worker === activeWorker) worker = null; }, 120000);
+    job = {cancel:() => finish(canceled())};
+    activeWorker.onmessage = ({data}) => {
+      if (finished || data.id !== requestID || data.revision !== inputRevision || revision !== inputRevision || data.type) return;
+      finish(data.ok ? null : new Error(data.error), data.data);
+    };
+    activeWorker.onerror = event => { event.preventDefault(); finish(new Error('Solver unavailable')); activeWorker.terminate(); if (worker === activeWorker) worker = null; };
+    activeWorker.onmessageerror = () => finish(new Error('Solver unavailable'));
+    try { activeWorker.postMessage({id:requestID, revision:inputRevision, request}); }
+    catch (error) { finish(error); }
   });
+}
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function playback(frames, moves, ticket) {
+  for (const [index, frame] of frames.entries()) {
+    await delay(motion.matches ? 0 : 160);
+    // A frame computed before takeover must never commit after it.
+    if (!demo.accepts(ticket)) return false;
+    render(frame, moves[index]);
+  }
+  return true;
+}
+async function startDemo(ticket = demo.ticket()) {
+  try {
+    const initial = await request({op:'state', size:Number($('size').value)});
+    if (!demo.accepts(ticket)) return;
+    render(initial.state, null, true);
+    demo.ready(ticket);
+    $('moves').textContent = $('time').textContent = '—';
+    if (!demo.snapshot().playing) { $('status').textContent = 'Demo ready'; return; }
+    const moves = ['R', 'U', 'F2', 'L'];
+    const mixed = await request({op:'sequence', cfen:state.cfen, moves:moves.join(' ')});
+    if (!demo.accepts(ticket)) return;
+    $('status').textContent = 'Mixing…';
+    if (!await playback(mixed.frames, moves, ticket)) return;
+    $('status').textContent = 'Solving…';
+    const result = await request({op:'solve', cfen:state.cfen, method:state.size === 3 ? 'kociemba' : 'reduction'});
+    if (!demo.accepts(ticket)) return;
+    const solution = await request({op:'sequence', cfen:state.cfen, moves:result.moves.join(' ')});
+    if (!demo.accepts(ticket)) return;
+    $('status').textContent = 'Playing solution…';
+    $('moves').textContent = result.moves.length; $('time').textContent = `${Math.round(result.computedMs)} ms`;
+    if (!await playback(solution.frames, result.moves, ticket)) return;
+    $('status').textContent = 'Solved'; demo.complete(ticket);
+  } catch (error) {
+    if (error.name === 'AbortError' || !demo.accepts(ticket)) return;
+    $('status').textContent = error.message; demo.fail(ticket);
+  }
+}
+async function userAction(action) {
+  demo.take();
+  if (manualQueue.length >= 32) return;
+  manualQueue.push(action);
+  if (manualActive) return;
+  manualActive = true; lock(true);
+  try {
+    while (manualQueue.length) {
+      const next = manualQueue.shift();
+      try {
+        if (!state) render((await request({op:'state',size:Number($('size').value)})).state, null, true);
+        await next?.();
+        $('status').textContent = state.solved ? 'Solved' : 'Ready to solve';
+      } catch (error) { if (error.name !== 'AbortError') $('status').textContent = error.message; }
+    }
+  } finally { manualActive = false; lock(false); }
 }
 async function mix() {
   const size = Number($('size').value);
   const moves = practiceMix(String(Date.now()) + Math.random(), size).join(' ');
-  render((await request({op:'state', size, moves})).state);
-  $('moves').textContent = $('time').textContent = '—'; $('status').textContent = 'Ready to solve';
+  const result = await request({op:'state', size, moves});
+  render(result.state, 'Scramble', true);
+  $('moves').textContent = $('time').textContent = '—';
 }
 async function solve() {
   $('status').textContent = 'Solving…';
   const result = await request({op:'solve', cfen:state.cfen, method:state.size === 3 ? 'kociemba' : 'reduction'});
   $('moves').textContent = result.moves.length; $('time').textContent = `${Math.round(result.computedMs)} ms`;
-  render(result.state); $('status').textContent = 'Solved';
+  render(result.state, 'Solve');
 }
-async function run(action) { if (busy) return; lock(true); try { await action(); } catch (error) { $('status').textContent = error.message; } finally { lock(false); } }
-$('scramble').onclick = () => run(mix);
-$('solve').onclick = () => run(solve);
-$('size').onchange = () => run(mix);
-// Two frames give the browser an opportunity to paint before loading any solver data.
-requestAnimationFrame(() => requestAnimationFrame(async () => {
-  try { worker = new Worker(new URL('./worker.js', import.meta.url), {type:'module'}); await mix(); await solve(); }
-  catch (error) { $('status').textContent = error.message; }
-  finally { lock(false); }
-}));
+const manualTurn = token => userAction(async () => render((await request({op:'twist',cfen:state.cfen,moves:token})).state, token));
+$('scramble').onclick = () => userAction(mix);
+$('solve').onclick = () => userAction(solve);
+$('size').onchange = () => userAction(mix);
+$('demo-control').onclick = () => {
+  const {state:owner, playing, completed} = demo.snapshot();
+  if ((owner === 'loading' || owner === 'demo') && playing && !completed) userAction();
+  else {
+    // An explicit replay may replace a pending visitor action, never the reverse.
+    manualQueue.length = 0;
+    const ticket = demo.replay();
+    void startDemo(ticket);
+  }
+};
+for (const face of document.querySelectorAll('[data-face]')) {
+  face.addEventListener('click', () => manualTurn(face.dataset.face));
+  face.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); manualTurn(face.dataset.face); }
+  });
+}
+addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (!/^[urfdlb]$/i.test(event.key)) return;
+  event.preventDefault(); manualTurn(event.key.toUpperCase() + (event.shiftKey ? "'" : ''));
+});
+function pauseDemo() {
+  if (!['loading','demo'].includes(demo.snapshot().state)) return;
+  demo.pause(); $('status').textContent = state ? 'Demo paused' : 'Loading paused';
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDemo(); });
+motion.addEventListener('change', () => { if (motion.matches) pauseDemo(); });
+// Read-only diagnostics use the same committed state as the visible stickers.
+globalThis.cubeShowcase = Object.freeze({snapshot:() => ({...adapter.snapshot(), ownership:demo.snapshot(), history:structuredClone(history), pending:!!job, manualActive})});
+document.body.dataset.demoState = 'loading';
+$('demo-control').textContent = motion.matches || document.hidden ? 'Play demo' : 'Take control';
+// Two frames allow the stage to paint before starting the real worker.
+requestAnimationFrame(() => requestAnimationFrame(() => { if (demo.snapshot().state === 'loading' && demo.ticket() === 0) void startDemo(); }));

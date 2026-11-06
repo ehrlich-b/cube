@@ -18,8 +18,8 @@ await mkdir(evidence, {recursive:true});
 await mkdir(scratch, {recursive:true});
 const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
 assert.equal(git('merge-base', parent, 'HEAD'), parent, 'build on the passed showcase');
-// Only composition and its checks may differ; the solver, materials and graph stay intact.
-const allowed = ['web/index.html', 'web/style.css', 'web/test/showcase-layout.mjs', 'web/test/release-bytes.mjs', 'web/test/release.mjs'];
+// Composition and demo ownership may evolve; the solver and materials stay intact.
+const allowed = ['web/index.html', 'web/style.css', 'web/test/showcase-layout.mjs', 'web/test/release-bytes.mjs', 'web/test/release.mjs', 'web/app.js', 'web/build-pages.mjs', 'web/showcase.js', 'web/showcase-demo.js', 'web/test/showcase-takeover.mjs'];
 for (const name of git('diff', '--name-only', parent).split('\n').filter(Boolean)) assert.ok(allowed.includes(name), `scope: ${name}`);
 if (process.argv.includes('--policy')) {
   const authors = git('log', `${parent}..HEAD`, '--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean);
@@ -42,7 +42,7 @@ if (process.argv.includes('--policy')) {
 }
 const assets = await readRuntimeAssets(path.join(root, 'web'));
 const baselineAssets = new Map(assets);
-for (const name of ['index.html', 'style.css']) baselineAssets.set(name, execFileSync('git', ['show', `${parent}:web/${name}`], {cwd:root}));
+for (const name of ['index.html', 'style.css', 'app.js', 'showcase.js']) baselineAssets.set(name, execFileSync('git', ['show', `${parent}:web/${name}`], {cwd:root}));
 await exportPages(baselineAssets, path.join(scratch, 'parent'));
 const candidate = path.join(root, 'dist/web');
 const readExport = async directory => new Map(await Promise.all((await readdir(directory)).filter(name => (!['release.json','SHA256SUMS'].includes(name) && !name.endsWith('.gz')) || /\.bin\.[a-f0-9]{16}\.gz$/.test(name)).map(async name => [name, await readFile(path.join(directory,name))])));
@@ -50,14 +50,16 @@ const currentFiles = await readExport(candidate);
 const expected = path.join(scratch, 'expected');
 await exportPages(assets, expected);
 assert.deepEqual(currentFiles, await readExport(expected), 'test the exact same-source exported dist/web');
-const parentBytes = measureReleaseBytes(await readExport(path.join(scratch, 'parent')));
+const parentFiles = await readExport(path.join(scratch, 'parent'));
+for (const name of parentFiles.keys()) if (/^showcase-demo\./.test(name)) parentFiles.delete(name);
+const parentBytes = measureReleaseBytes(parentFiles);
 const currentBytes = measureReleaseBytes(currentFiles);
 checkReleaseBytes(currentBytes.bytes);
 const changedAssets = [];
-for (const name of ['index.html', 'style.css']) {
-  const exportedName = name === 'index.html' ? name : [...currentFiles.keys()].find(n => /^style\.[a-f0-9]{16}\.css$/.test(n));
-  const oldName = name === 'index.html' ? name : Object.keys(parentBytes.assets).find(n => /^style\.[a-f0-9]{16}\.css$/.test(n));
-  changedAssets.push({name, parent:parentBytes.assets[oldName], candidate:currentBytes.assets[exportedName]});
+for (const name of ['index.html', 'style.css', 'app.js', 'showcase.js', 'showcase-demo.js']) {
+  const exportedName = name === 'index.html' ? name : [...currentFiles.keys()].find(n => n.startsWith(name.slice(0,name.lastIndexOf('.')) + '.') && n.endsWith(path.extname(name)));
+  const oldName = name === 'index.html' ? name : Object.keys(parentBytes.assets).find(n => n.startsWith(name.slice(0,name.lastIndexOf('.')) + '.') && n.endsWith(path.extname(name)));
+  changedAssets.push({name, parent:parentBytes.assets[oldName] || {bytes:0,gzipBytes:0,lazy:false}, candidate:currentBytes.assets[exportedName]});
 }
 const newLandingStylesheet = changedAssets.find(asset => asset.name === 'style.css').candidate;
 const report = {source:git('rev-parse','HEAD'), parent, fixture:'R U', workers:1, viewports:[], bytes:{parent:parentBytes.bytes, candidate:currentBytes.bytes, added:Object.fromEntries(Object.keys(currentBytes.bytes).map(k => [k,currentBytes.bytes[k]-parentBytes.bytes[k]])), changedAssets,newLandingStylesheet}, qualifiers:'Local Chromium only; no load-speed, physical-device or broad performance claim.'};

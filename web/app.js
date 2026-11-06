@@ -1,11 +1,14 @@
-import { parseSize, capabilities } from "./cube-contract.js";
-import { loadEngine } from "./engine.js";
-import { ExplorerView } from "./explorer-view.js";
-import { PuzzleAdapter, practiceMix, hyperMix } from "./puzzle-adapter.js";
-import { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash } from "./session.js";
-import { colors } from "./cube-view.js";
-import { sessionSize } from "./session.js";
-import { solverAssets } from "./solver-assets.js";
+if (document.body.classList.contains("landing")) {
+  await import(new URL("./showcase.js", import.meta.url));
+} else {
+const { parseSize, capabilities } = await import(new URL("./cube-contract.js", import.meta.url));
+const { loadEngine } = await import(new URL("./engine.js", import.meta.url));
+const { ExplorerView } = await import(new URL("./explorer-view.js", import.meta.url));
+const { PuzzleAdapter, practiceMix, hyperMix } = await import(new URL("./puzzle-adapter.js", import.meta.url));
+const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash } = await import(new URL("./session.js", import.meta.url));
+const { colors } = await import(new URL("./cube-view.js", import.meta.url));
+const { sessionSize } = await import(new URL("./session.js", import.meta.url));
+const { solverAssets } = await import(new URL("./solver-assets.js", import.meta.url));
 
 const $ = id => document.getElementById(id);
 const view = new ExplorerView($("cube"), $("net"), $("camera"), $("stage"));
@@ -1003,3 +1006,5 @@ function renderLog() {
 globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension===4?hyperView.export():null,rendered:dimension===4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
 
 globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
+
+}

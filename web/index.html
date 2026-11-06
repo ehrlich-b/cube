@@ -12,9 +12,9 @@
       <div class="hero-copy"><p class="eyebrow">THE CUBE SOLVER</p><h1>Make a mess.<br>Watch the engine work.</h1><p>A cube solver you can play with. A Go engine you can build with.</p><div class="hero-actions"><a class="code-link" href="#library">Use this cube in code <span>↓</span></a><a class="explore" href="./explorer.html">Open explorer <span>↗</span></a></div></div>
       <div class="playground">
         <div class="play-top"><span class="live"><i></i> LIVE CUBE</span><span id="status" role="status">Starting…</span></div>
-        <div class="cube-stage" aria-label="Cube state"><div class="cube" id="cube"><div class="face face-u" data-face="U"></div><div class="face face-f" data-face="F"></div><div class="face face-r" data-face="R"></div></div><div class="shadow"></div></div>
+        <div class="cube-stage" aria-label="Cube state"><button id="demo-control" type="button">Take control</button><div class="cube" id="cube"><div class="face face-u" data-face="U" role="button" tabindex="0" aria-label="Turn U"></div><div class="face face-f" data-face="F" role="button" tabindex="0" aria-label="Turn F"></div><div class="face face-r" data-face="R" role="button" tabindex="0" aria-label="Turn R"></div></div><div class="shadow"></div></div>
         <div class="results"><div><span>MOVES</span><strong id="moves">—</strong></div><div><span>TIME</span><strong id="time">—</strong></div><div><span>STATE</span><strong id="state">Loading</strong></div></div>
-        <div class="controls"><label>SIZE <select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select></label><button id="scramble" disabled>Scramble ↝</button><button id="solve" class="primary" disabled>Solve →</button></div>
+        <div class="controls"><label>SIZE <select id="size"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select></label><button id="scramble">Scramble ↝</button><button id="solve" class="primary">Solve →</button></div>
       </div>
     </section>
     <section class="library" id="library"><div class="library-heading"><div><p class="eyebrow">BUILD WITH CUBE</p><h2>The engine is yours.</h2></div><a href="https://gitlab.com/ehrlich-b/cube">View repository ↗</a></div>
@@ -22,5 +22,5 @@
 cd cube &amp;&amp; make build</code></pre><h3>Try the CLI</h3><pre><code id="examples"></code></pre></div><div><h3>One scramble, six sizes</h3><p class="caption">CLI solve · R U F2 L · cold process · this machine</p><table><thead><tr><th>SIZE</th><th>MOVES</th><th>TIME</th></tr></thead><tbody id="timings"></tbody></table></div></div>
     </section>
   </main><footer>Open source. Six faces. Infinite curiosity.</footer>
-  <script type="module" src="./showcase.js"></script>
+  <script type="module" src="./app.js"></script>
 </body></html>
