@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {historyRestore} from './history-restore.mjs';
-import {manualDuringCompute,queuedPlayback} from './input-availability.mjs';
+import {manualDuringCompute,historyDuringCompute,queuedPlayback} from './input-availability.mjs';
 import assert from "node:assert/strict";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -259,6 +259,11 @@ try {
   });
   await check("A2 enabled manual turns interrupt computation", async () => {
     const records = await manualDuringCompute(page);
+    await page.locator('#reset').click();
+    return { records };
+  });
+  await check("A2 enabled Undo and Redo interrupt computation", async () => {
+    const records = await historyDuringCompute(page);
     await page.locator('#reset').click();
     return { records };
   });

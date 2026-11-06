@@ -45,6 +45,43 @@ export async function manualDuringCompute(page) {
  return records;
 }
 
+export async function historyDuringCompute(page, directions=['undo','redo']) {
+ await page.locator('#size').selectOption('3');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const records=[];
+ for(const direction of directions){
+  await page.locator('#reset').click();
+  for(const move of ['R','F']){await page.locator(`[data-move="${move}"]`).click();await idle(page);}
+  if(direction==='redo')await page.locator('#undo').click();
+  const before=await snapshot(page),target=before.historyIndex+(direction==='undo'?-1:1);
+  let release,requested;
+  const held=new Promise(resolve=>{release=resolve;});
+  const request=new Promise(resolve=>{requested=resolve;});
+  const handler=async route=>{requested();await held;try{await route.continue();}catch{}};
+  await page.route('**/worker.js',handler);
+  try{
+   await page.locator('#solve').click();await request;
+   assert.equal(await page.locator('#cancel-task').isVisible(),true,'real worker computation is active');
+   assert.equal(await page.locator(`#${direction}`).isEnabled(),true);
+   await page.locator(`#${direction}`).click();
+   assert.equal(await page.locator('#cancel-task').isVisible(),false,`${direction} cancels pending computation`);
+   await idle(page);
+   const after=await snapshot(page);
+   assert.equal(after.historyIndex,target,`${direction} restores the requested history entry`);
+   assert.equal(after.state.cfen,before.log.states[target]);
+   assert.equal(after.revision,before.revision+1,'history navigation commits exactly one state change');
+   assert.equal(after.historyLength,before.historyLength,'navigation preserves all committed history');
+   assert.deepEqual(after.log.states,before.log.states);
+   assert.deepEqual(after.log.labels,before.log.labels);
+   records.push({direction,before,after});
+  }finally{
+   await page.evaluate(()=>cubeExplorer.cancel());release();
+   await page.unroute('**/worker.js',handler);
+  }
+ }
+ return records;
+}
+
 export async function queuedPlayback(page) {
  await page.locator('#size').selectOption('20');
  await page.emulateMedia({reducedMotion:'reduce'});
@@ -107,6 +144,10 @@ if(process.argv[1]===new URL(import.meta.url).pathname){
   const page=await browser.newPage({viewport:{width,height}});
   await page.goto(`http://127.0.0.1:${server.address().port}/explorer.html`);await idle(page);
   if(!process.env.INPUT_ONLY||process.env.INPUT_ONLY==='compute'){await manualDuringCompute(page);console.log(`PASS ${width}x${height} button and keyboard cancel real pending worker and commit`);}
+  if(!process.env.INPUT_ONLY||process.env.INPUT_ONLY.startsWith('history')){
+   const directions=process.env.INPUT_ONLY?.startsWith('history-')?[process.env.INPUT_ONLY.slice(8)]:['undo','redo'];
+   await historyDuringCompute(page,directions);console.log(`PASS ${width}x${height} ${directions.join('/')} cancel real pending worker and preserve history`);
+  }
   if(!process.env.INPUT_ONLY||process.env.INPUT_ONLY==='playback'){await queuedPlayback(page);console.log(`PASS ${width}x${height} pending turns exclude Play; queue drains and fresh Play/Pause works`);}
   await page.close();
  }}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

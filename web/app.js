@@ -903,7 +903,7 @@ $("scrubber").addEventListener("input", event => jump(Number(event.target.value)
 $("reset").addEventListener("click", () => { freshState(initial); notice("Cube reset to solved."); });
 function restoreHistory(delta) {
   running = false;
-  if (busy || pendingTurns.length || job || historyIndex + delta < 0 || historyIndex + delta >= history.length) return;
+  if (busy || pendingTurns.length || historyIndex + delta < 0 || historyIndex + delta >= history.length) return;
   invalidateInput();
   historyIndex += delta;
   const position = historyPositions[historyIndex];
