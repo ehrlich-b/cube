@@ -1,3 +1,4 @@
+import { createReceiptView, validateReceipt, sourceAssetID } from './solve-receipt.js';
 import { createDemoOwnership } from './showcase-demo.js';
 import { PuzzleAdapter, practiceMix } from './puzzle-adapter.js';
 import { examples, timings, machine } from './showcase-data.js';
@@ -20,6 +21,9 @@ for (const row of timings) {
 }
 const colors = { W:'#fffcef', Y:'#f3d45d', R:'#e7604c', O:'#f3a44d', B:'#6aa7db', G:'#81c388' };
 const adapter = new PuzzleAdapter();
+const receiptView = createReceiptView($('run-receipt'), {moves:$('moves'),time:$('time')});
+let receipt = null;
+function clearReceipt(message) { receipt = null; receiptView.clear(message); }
 let state, history = [], revision = 0, id = 0, worker, job;
 let manualActive = false;
 const manualQueue = [];
@@ -27,6 +31,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const canceled = () => Object.assign(new Error('Cube changed'), {name:'AbortError'});
 function invalidateInput() {
   revision++;
+  clearReceipt();
   job?.cancel();
   worker?.terminate(); worker = null;
 }
@@ -66,7 +71,8 @@ function request(request) {
     const timer = setTimeout(() => { finish(new Error('Solver timed out')); activeWorker.terminate(); if (worker === activeWorker) worker = null; }, 120000);
     job = {cancel:() => finish(canceled())};
     activeWorker.onmessage = ({data}) => {
-      if (finished || data.id !== requestID || data.revision !== inputRevision || revision !== inputRevision || data.type) return;
+      if (finished || data.id !== requestID || revision !== inputRevision || data.type) return;
+      if (data.revision !== inputRevision || data.sourceAssetID !== sourceAssetID) { finish(new Error('This solve came from a different engine or cube revision. Solve again.')); return; }
       finish(data.ok ? null : new Error(data.error), data.data);
     };
     activeWorker.onerror = event => { event.preventDefault(); finish(new Error('Solver unavailable')); activeWorker.terminate(); if (worker === activeWorker) worker = null; };
@@ -91,7 +97,7 @@ async function startDemo(ticket = demo.ticket()) {
     if (!demo.accepts(ticket)) return;
     render(initial.state, null, true);
     demo.ready(ticket);
-    $('moves').textContent = $('time').textContent = '—';
+    clearReceipt();
     if (!demo.snapshot().playing) { $('status').textContent = 'Demo ready'; return; }
     const moves = ['R', 'U', 'F2', 'L'];
     const mixed = await request({op:'sequence', cfen:state.cfen, moves:moves.join(' ')});
@@ -99,17 +105,14 @@ async function startDemo(ticket = demo.ticket()) {
     $('status').textContent = 'Mixing…';
     if (!await playback(mixed.frames, moves, ticket)) return;
     $('status').textContent = 'Solving…';
-    const result = await request({op:'solve', cfen:state.cfen, method:state.size === 3 ? 'kociemba' : 'reduction'});
-    if (!demo.accepts(ticket)) return;
-    const solution = await request({op:'sequence', cfen:state.cfen, moves:result.moves.join(' ')});
+    const {result, solution} = await verifiedSolve();
     if (!demo.accepts(ticket)) return;
     $('status').textContent = 'Playing solution…';
-    $('moves').textContent = result.moves.length; $('time').textContent = `${Math.round(result.computedMs)} ms`;
     if (!await playback(solution.frames, result.moves, ticket)) return;
     $('status').textContent = 'Solved'; demo.complete(ticket);
   } catch (error) {
     if (error.name === 'AbortError' || !demo.accepts(ticket)) return;
-    $('status').textContent = error.message; demo.fail(ticket);
+    $('status').textContent = error.message; demo.fail(ticket); clearReceipt('Solve unavailable');
   }
 }
 async function userAction(action) {
@@ -123,9 +126,10 @@ async function userAction(action) {
       const next = manualQueue.shift();
       try {
         if (!state) render((await request({op:'state',size:Number($('size').value)})).state, null, true);
+        clearReceipt();
         await next?.();
         $('status').textContent = state.solved ? 'Solved' : 'Ready to solve';
-      } catch (error) { if (error.name !== 'AbortError') $('status').textContent = error.message; }
+      } catch (error) { if (error.name !== 'AbortError') {clearReceipt('Solve unavailable'); $('status').textContent = error.message;} }
     }
   } finally { manualActive = false; lock(false); }
 }
@@ -135,12 +139,23 @@ async function mix() {
   const resized = size !== state.size;
   const result = await request({op:'state', size, ...(!resized ? {cfen:state.cfen} : {}), moves});
   render(result.state, 'Scramble', resized);
-  $('moves').textContent = $('time').textContent = '—';
+  clearReceipt();
+}
+async function verifiedSolve() {
+  clearReceipt('Solving…');
+  const initialCFEN = state.cfen, size = state.size, inputRevision = revision;
+  const method = size === 3 ? 'kociemba' : 'reduction';
+  const result = await request({op:'solve', cfen:initialCFEN, method});
+  const solution = await request({op:'sequence', cfen:initialCFEN, moves:result.moves.join(' ')});
+  const replay = solution.frames.at(-1) || (await request({op:'state',cfen:initialCFEN})).state;
+  if (result.state.cfen !== replay.cfen || !result.state.solved) throw new Error('This solve did not replay to solved.');
+  receipt = validateReceipt(result.receipt,{initialCFEN,size,method,revision:inputRevision,moves:result.moves,replay});
+  receiptView.show(receipt);
+  return {result,solution};
 }
 async function solve() {
   $('status').textContent = 'Solving…';
-  const result = await request({op:'solve', cfen:state.cfen, method:state.size === 3 ? 'kociemba' : 'reduction'});
-  $('moves').textContent = result.moves.length; $('time').textContent = `${Math.round(result.computedMs)} ms`;
+  const {result} = await verifiedSolve();
   render(result.state, 'Solve');
 }
 const manualTurn = token => userAction(async () => render((await request({op:'twist',cfen:state.cfen,moves:token})).state, token));
@@ -175,7 +190,7 @@ function pauseDemo() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDemo(); });
 motion.addEventListener('change', () => { if (motion.matches) pauseDemo(); });
 // Read-only diagnostics use the same committed state as the visible stickers.
-globalThis.cubeShowcase = Object.freeze({snapshot:() => ({...adapter.snapshot(), ownership:demo.snapshot(), history:structuredClone(history), pending:!!job, manualActive})});
+globalThis.cubeShowcase = Object.freeze({snapshot:() => ({...adapter.snapshot(), ownership:demo.snapshot(), history:structuredClone(history), receipt:structuredClone(receipt), pending:!!job, manualActive})});
 document.body.dataset.demoState = 'loading';
 $('demo-control').textContent = motion.matches || document.hidden ? 'Play demo' : 'Take control';
 // Two frames allow the stage to paint before starting the real worker.

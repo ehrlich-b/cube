@@ -156,3 +156,14 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
 .stage-why{font-size:12px;line-height:1.5;color:var(--muted);margin:6px 0 10px}.sequence-stage>.case-action{display:grid;grid-template-columns:80px minmax(0,1fr);gap:10px;margin:10px 0}.action-name{font-size:11px;margin:0 0 5px;overflow-wrap:anywhere}.action-moves{display:flex;flex-wrap:wrap;gap:4px}.recognition-net{display:grid;grid-template-columns:repeat(4,18px);grid-template-rows:repeat(3,18px);gap:2px;align-content:start}.recognition-net>div{display:grid;grid-template-columns:repeat(3,1fr);gap:1px}.recognition-net i{display:block;border:1px solid #0002}.recognition-net [data-face=U]{grid-column:2}.recognition-net [data-face=L]{grid-row:2;grid-column:1}.recognition-net [data-face=F]{grid-row:2;grid-column:2}.recognition-net [data-face=R]{grid-row:2;grid-column:3}.recognition-net [data-face=B]{grid-row:2;grid-column:4}.recognition-net [data-face=D]{grid-row:3;grid-column:2}
 .keep-searching { display: flex; align-items: center; gap: .4rem; font-size: .85rem; margin: .75rem 0; }
 .keep-searching input { width: auto; accent-color: var(--green); }
+.landing .run-receipt{font-size:.75rem;line-height:1.5;min-width:0}
+.landing .run-receipt p{margin:0 0 4px}
+.landing .run-receipt summary{cursor:pointer;min-height:44px;display:list-item;align-content:center;width:fit-content}
+.landing .run-receipt details[hidden]{display:none}
+.landing .run-receipt dl{display:grid;grid-template-columns:100px minmax(0,1fr);gap:6px 12px;margin:12px 0}
+.landing .run-receipt dt{color:#b7c4d2}
+.landing .run-receipt dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,monospace}
+.landing .run-receipt button{min-height:44px;background:transparent;color:inherit;border:1px solid #ffffff60;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+.landing .receipt-note{max-width:65ch;color:#c8d1db}
+.landing .playground{grid-template-rows:auto minmax(240px,1fr) auto auto auto}
+@media(max-width:700px){.landing .playground{grid-template-rows:auto minmax(108px,1fr) auto auto auto}.landing .cube-stage{min-height:108px}.landing .results{gap:16px}.landing .results strong{font-size:.75rem}}

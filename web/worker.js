@@ -1,4 +1,5 @@
 import { loadEngine } from "./engine.js";
+import { executeSolve, sourceAssetID } from "./solve-receipt.js";
 
 let engine, sendAsset;
 let queue = Promise.resolve();
@@ -10,12 +11,12 @@ self.onmessage = ({ data }) => {
 };
 
 async function run(data) {
-  const send = message => self.postMessage({ ...message, id: data.id, revision: data.revision });
+  const send = message => self.postMessage({ ...message, id: data.id, revision: data.revision, sourceAssetID });
   sendAsset = (key, bytes) => send({ type: "asset", key, bytes });
   try {
+    const started = performance.now();
     engine ??= loadEngine({ module: data.module, worker: !!data.request?.prepareFrames,
       cachedAssets: data.assets, onAsset: (key, bytes) => sendAsset(key, bytes) });
-    const started = performance.now();
     send({ type: "progress", phase: "loading" });
     const loading = engine;
     let call;
@@ -23,6 +24,16 @@ async function run(data) {
     catch (error) { if (engine === loading) engine = undefined; throw error; }
     if (!data.request) return;
     const { request } = data;
+    if (request.op === "solve") {
+      send({ type: "progress", phase: "solving" });
+      const result = await executeSolve({call, request, revision:data.revision, setupStarted:started,
+        onFrames:(frames,completed,total) => {
+          send({type:"progress", phase:"replay", completed,total});
+          send({type:"frames", frames,completed,total});
+        }});
+      send({ok:true, data:result});
+      return;
+    }
     await call.prepare(request);
     send({ type: "progress", phase: "solving" });
     const result = call(request, incumbent => send({ type: "incumbent", data: incumbent }));

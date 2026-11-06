@@ -1,0 +1,88 @@
+// The exported filename fingerprints the complete, source-bound engine graph.
+export const sourceAssetID = new URL('./cube.wasm', import.meta.url).pathname.split('/').at(-1);
+export const RECEIPT_VERSION = 1;
+export const MOVE_PREVIEW_LIMIT = 12;
+
+export function countMoves(moves, size) {
+  if (size !== 3) return {moves: moves.length}; // Preserve reduction's token count.
+  const gripRotations = moves.filter(move => /^[xyz](?:2|')?$/.test(move)).length;
+  return {faceTurns: moves.length - gripRotations, gripRotations};
+}
+
+// Only the synchronous engine invocation is compute. Engine/data preparation and
+// replay each have their own boundary; playback happens later on the main thread.
+export async function executeSolve({call, request, revision, setupStarted = null, onFrames, clock = () => performance.now()}) {
+  const initial = call({op:'state', cfen:request.cfen, size:request.size}).state;
+  await call.prepare(request);
+  const started = clock();
+  const setupMs = setupStarted === null ? null : started - setupStarted;
+  const result = call(request);
+  const computeMs = clock() - started;
+  let replay = call({op:'state', cfen:initial.cfen}).state;
+  for (let index = 0; index < result.moves.length; index += 32) {
+    const batch = call({op:'sequence', cfen:replay.cfen, moves:result.moves.slice(index,index+32).join(' ')}).frames;
+    replay = batch.at(-1);
+    if (request.prepareFrames) onFrames?.(batch, Math.min(index+32,result.moves.length),result.moves.length);
+    // Yield between replay batches; none of this is included in compute.
+    await new Promise(resolve => setTimeout(resolve,0));
+  }
+  const receipt = {
+    version:RECEIPT_VERSION, sourceAssetID, revision, size:initial.size, method:result.method,
+    initialCFEN:initial.cfen, moves:[...result.moves], resultingCFEN:replay.cfen,
+    computeMs, setupMs, counts:countMoves(result.moves,initial.size),
+    replayStatus:replay.solved && replay.cfen === result.state.cfen ? 'solved' : 'unsolved',
+  };
+  return {...result, computedMs:computeMs, receipt};
+}
+
+export function validateReceipt(receipt, {initialCFEN, size, method, revision, moves, replay, assetID = sourceAssetID}) {
+  const fail = () => { throw new Error('This solve could not be verified. Solve again.'); };
+  if (!receipt || receipt.version !== RECEIPT_VERSION || receipt.sourceAssetID !== assetID ||
+      receipt.revision !== revision || receipt.initialCFEN !== initialCFEN || receipt.size !== size || receipt.method !== method ||
+      !Array.isArray(moves) || JSON.stringify(receipt.moves) !== JSON.stringify(moves) ||
+      !Number.isFinite(receipt.computeMs) || receipt.computeMs < 0 ||
+      (receipt.setupMs !== null && (!Number.isFinite(receipt.setupMs) || receipt.setupMs < 0)) ||
+      JSON.stringify(receipt.counts) !== JSON.stringify(countMoves(moves,size)) ||
+      receipt.replayStatus !== 'solved' || !replay?.solved || receipt.resultingCFEN !== replay.cfen) fail();
+  return receipt;
+}
+
+export function createReceiptView(root, {moves, time}) {
+  const details = root.querySelector('details'), summary = root.querySelector('summary');
+  const status = root.querySelector('[data-receipt-status]'), fields = root.querySelector('dl');
+  const close = () => {details.open = false; summary.focus();};
+  root.querySelector('[data-receipt-close]').onclick = close;
+  details.addEventListener('keydown', event => {if (event.key === 'Escape') {event.preventDefault(); close();}});
+  const clear = (message = 'No solve yet') => {
+    moves.textContent = time.textContent = '—'; status.textContent = `This run · ${message}`;
+    details.open = false; details.hidden = true; fields.replaceChildren();
+  };
+  const show = receipt => {
+    if (receipt.replayStatus !== 'solved') {clear('Replay unverified'); return;}
+    const counts = receipt.counts;
+    moves.textContent = receipt.size === 3 ? `${counts.faceTurns} turns · ${counts.gripRotations} grips` : `${counts.moves} moves`;
+    time.textContent = `${Math.round(receipt.computeMs)} ms`;
+    status.textContent = 'This run · Replayed to solved';
+    const row = (name, value) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = name; dd.textContent = value; fields.append(dt,dd); return dd;
+    };
+    fields.replaceChildren();
+    row('Puzzle', `${receipt.size} × ${receipt.size}`); row('Method',receipt.method);
+    row('Source asset',receipt.sourceAssetID); row('Receipt',`v${receipt.version} · revision ${receipt.revision}`);
+    row('Start CFEN',receipt.initialCFEN);
+    const moveRow = row('Returned moves', receipt.moves.slice(0,MOVE_PREVIEW_LIMIT).join(' ') || 'None');
+    if (receipt.moves.length > MOVE_PREVIEW_LIMIT) {
+      const more = document.createElement('button'); more.type = 'button'; more.textContent = `+${receipt.moves.length-MOVE_PREVIEW_LIMIT} more`;
+      more.onclick = () => {moveRow.textContent = receipt.moves.join(' ');}; moveRow.append(' ',more);
+    }
+    row('Result CFEN',receipt.resultingCFEN);
+    if (receipt.size === 3) {row('Face turns',counts.faceTurns); row('Grip rotations',counts.gripRotations);}
+    else row('Moves',counts.moves);
+    row('Compute',`${receipt.computeMs.toFixed(2)} ms`);
+    row('Engine setup + data', receipt.setupMs === null ? 'Unavailable' : `${receipt.setupMs.toFixed(2)} ms`);
+    row('Replay','Replayed to solved');
+    details.hidden = false;
+  };
+  clear(); return {clear,show};
+}
