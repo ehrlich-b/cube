@@ -146,8 +146,13 @@ async function verifiedSolve() {
   const initialCFEN = state.cfen, size = state.size, inputRevision = revision;
   const method = size === 3 ? 'kociemba' : 'reduction';
   const result = await request({op:'solve', cfen:initialCFEN, method});
-  const solution = await request({op:'sequence', cfen:initialCFEN, moves:result.moves.join(' ')});
-  const replay = solution.frames.at(-1) || (await request({op:'state',cfen:initialCFEN})).state;
+  const solution = {frames:[]};
+  let replay = (await request({op:'state',cfen:initialCFEN})).state;
+  for (let index = 0; index < result.moves.length; index += 32) {
+    const batch = await request({op:'sequence', cfen:replay.cfen, moves:result.moves.slice(index,index+32).join(' ')});
+    solution.frames.push(...batch.frames);
+    replay = batch.frames.at(-1);
+  }
   if (result.state.cfen !== replay.cfen || !result.state.solved) throw new Error('This solve did not replay to solved.');
   receipt = validateReceipt(result.receipt,{initialCFEN,size,method,revision:inputRevision,moves:result.moves,replay});
   receiptView.show(receipt);

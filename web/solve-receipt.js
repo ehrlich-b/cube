@@ -11,11 +11,13 @@ export function countMoves(moves, size) {
 
 // Only the synchronous engine invocation is compute. Engine/data preparation and
 // replay each have their own boundary; playback happens later on the main thread.
-export async function executeSolve({call, request, revision, setupStarted = null, onFrames, clock = () => performance.now()}) {
+export async function executeSolve({call, request, revision, onFrames, clock = () => performance.now()}) {
   const initial = call({op:'state', cfen:request.cfen, size:request.size}).state;
   await call.prepare(request);
   const started = clock();
-  const setupMs = setupStarted === null ? null : started - setupStarted;
+  // Loading and prepare may fetch assets. Without separate download boundaries,
+  // their elapsed time cannot establish an engine-only setup duration.
+  const setupMs = null;
   const result = call(request);
   const computeMs = clock() - started;
   let replay = call({op:'state', cfen:initial.cfen}).state;
@@ -80,7 +82,7 @@ export function createReceiptView(root, {moves, time}) {
     if (receipt.size === 3) {row('Face turns',counts.faceTurns); row('Grip rotations',counts.gripRotations);}
     else row('Moves',counts.moves);
     row('Compute',`${receipt.computeMs.toFixed(2)} ms`);
-    row('Engine setup + data', receipt.setupMs === null ? 'Unavailable' : `${receipt.setupMs.toFixed(2)} ms`);
+    row('Setup', receipt.setupMs === null ? 'Unavailable' : `${receipt.setupMs.toFixed(2)} ms`);
     row('Replay','Replayed to solved');
     details.hidden = false;
   };

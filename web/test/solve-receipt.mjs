@@ -53,9 +53,10 @@ const call=req => {
   if(req.op==='sequence') {now+=80; return {frames:[end]};}
   throw new Error(req.op);
 };
-call.prepare=async () => {now+=300;};
-const timed=await executeSolve({call,request:{op:'solve',cfen:'initial'},revision:4,setupStarted:100,clock:()=>now});
-assert.equal(timed.receipt.setupMs,500); assert.equal(timed.receipt.computeMs,7);
+const preparationDownloadMs=1000, preparationSetupMs=300;
+call.prepare=async () => {now+=preparationDownloadMs+preparationSetupMs;};
+const timed=await executeSolve({call,request:{op:'solve',cfen:'initial'},revision:4,clock:()=>now});
+assert.equal(timed.receipt.setupMs,null); assert.equal(timed.receipt.computeMs,7);
 now+=1200; // Simulate animation after completion.
 assert.equal(timed.receipt.computeMs,7); assert.equal(start.cfen,'initial');
 assert.equal((await executeSolve({call,request:{op:'solve',cfen:'initial'},revision:4,clock:()=>now})).receipt.setupMs,null);
@@ -65,7 +66,7 @@ for(const changed of [{initialCFEN:'other'}, {sourceAssetID:'wrong'}, {revision:
 assert.throws(()=>validateReceipt(timed.receipt,{...expected,replay:{...end,solved:false}}));
 assert.deepEqual(countMoves(['R','x',"y'",'U2','z2'],3),{faceTurns:2,gripRotations:3});
 for(const size of [2,4,5,6,7]) assert.deepEqual(countMoves(['Rw','x','2R2'],size),{moves:3});
-await writeFile(path.join(evidence,'receipt-clock.json'),JSON.stringify({setupMs:timed.receipt.setupMs,computeMs:timed.receipt.computeMs,replayMs:80,animationMs:1200,unobservedSetup:null},null,2)+'\n');
+await writeFile(path.join(evidence,'receipt-clock.json'),JSON.stringify({preparationDownloadMs,preparationSetupMs,setupMs:timed.receipt.setupMs,computeMs:timed.receipt.computeMs,replayMs:80,animationMs:1200,unobservedSetup:null},null,2)+'\n');
 console.log('PASS deterministic compute/setup/replay/animation boundaries, null setup, invalid receipt fixtures and method-specific counts');
 if(process.argv.includes('--unit')) process.exit(0);
 
@@ -95,15 +96,27 @@ async function session(width,mutation='none', reduced=false) {
   await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   await context.addInitScript(({mutation})=>{
     const NativeWorker=Worker;
-    window.receiptProbe={solves:0,completions:[]};
+    window.receiptProbe={solves:0,completions:[],replays:[]};
     window.Worker=class extends NativeWorker {
       callback=null;requests=new Map();
       constructor(...args){super(...args);super.addEventListener('message',event=>{
         let data=event.data;const req=this.requests.get(data.id);
         if (!data.type && data.ok && req?.op==='state' && !req.cfen) this.changedStart=data.data.state.cfen;
+        if (!data.type && data.ok && req?.op==='sequence' && this.solved) {
+          receiptProbe.replays.push({initialCFEN:req.cfen,moves:req.moves.split(' '),resultingCFEN:data.data.frames.at(-1).cfen});
+        }
         if(!data.type && req?.op==='solve') {
+          this.solved=true;
           receiptProbe.completions.push(structuredClone(data));
 
+          if(mutation==='long') {
+            // Nine complete face rotations are an identity. Extend a real,
+            // shallow solution past the engine's batch limit without more search.
+            data.data.moves=[...Array(36).fill('R'),...data.data.moves];
+            data.data.receipt.moves=[...data.data.moves];
+            const grips=data.data.moves.filter(move=>/^[xyz](?:2|')?$/.test(move)).length;
+            data.data.receipt.counts={faceTurns:data.data.moves.length-grips,gripRotations:grips};
+          }
           if(mutation==='move') data.data.moves[0]='R'; // Legal, but wrong, move.
           if(mutation==='failed') data={...data,ok:false,error:'Worker failed fixture'};
           if(mutation==='asset') data.sourceAssetID='cube.wrong.wasm';
@@ -149,6 +162,7 @@ try {
     assert.ok(receipt);assert.equal(receipt.sourceAssetID,`cube.${version}.wasm`);
     assert.equal(receipt.resultingCFEN,snap.state.cfen);assert.equal(receipt.size,3);
     assert.equal(receipt.method,'kociemba');assert.equal(receipt.replayStatus,'solved');
+    assert.equal(receipt.setupMs,null);
     const replay=independent(receipt);
     await writeFile(path.join(evidence,`receipt-example-${width}.json`),JSON.stringify({receipt,independentReplay:replay,qualifier:'One actual shallow worker run, not a browser benchmark.'},null,2)+'\n');
     assert.match(await page.locator('#moves').textContent(),new RegExp(`^${receipt.counts.faceTurns} turns · ${receipt.counts.gripRotations} grips$`));
@@ -160,6 +174,8 @@ try {
     await page.keyboard.press('Enter');assert.equal(await page.locator('details').getAttribute('open'),'');
     assert.ok(await page.locator('dl dt').count()>=12);
     assert.match(await page.locator('dl').textContent(),/Start CFEN.*Returned moves.*Result CFEN/s);
+    assert.match(await page.locator('dl').textContent(),/SetupUnavailable/);
+    assert.match(await page.locator('.receipt-note').textContent(),/cannot be timed separately from downloads/);
     await page.screenshot({path:path.join(evidence,`receipt-details-${width}.png`),fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.keyboard.press('Escape');assert.equal(await page.locator('details').getAttribute('open'),null);
@@ -200,6 +216,20 @@ try {
     await page.waitForFunction(()=>!!cubeShowcase.snapshot().receipt && !cubeShowcase.snapshot().manualActive);
     independent((await page.evaluate(()=>cubeShowcase.snapshot())).receipt);
     await done(s,'real demo and visitor receipts, independent 54-sticker replay/count, keyboard details and bounded move previews');
+    const long=await session(width,'long');
+    await long.page.waitForFunction(()=>window.cubeShowcase?.snapshot().ownership.completed);
+    const longSnap=await long.page.evaluate(()=>cubeShowcase.snapshot());
+    assert.ok(longSnap.receipt.moves.length>32);
+    assert.equal(longSnap.receipt.resultingCFEN,longSnap.state.cfen);
+    independent(longSnap.receipt);
+    const batches=(await long.page.evaluate(()=>receiptProbe)).replays;
+    assert.deepEqual(batches.map(batch=>batch.moves.length),[32,longSnap.receipt.moves.length-32]);
+    assert.equal(batches[0].initialCFEN,longSnap.receipt.initialCFEN);
+    assert.equal(batches[1].initialCFEN,batches[0].resultingCFEN);
+    assert.equal(batches[1].resultingCFEN,longSnap.receipt.resultingCFEN);
+    assert.deepEqual(batches.flatMap(batch=>batch.moves),longSnap.receipt.moves);
+    assert.match(await long.page.locator('#run-receipt').textContent(),/Replayed to solved/);
+    await done(long,'long solution replays in chained batches of at most 32 moves with independent sticker/count verification');
     for(const mutation of ['start','move','failed','asset','receipt-asset','revision','receipt-revision']) {
       const s=await session(width,mutation);
       await s.page.waitForFunction(()=>window.cubeShowcase?.snapshot().ownership.state==='failed');

@@ -26,7 +26,7 @@ async function run(data) {
     const { request } = data;
     if (request.op === "solve") {
       send({ type: "progress", phase: "solving" });
-      const result = await executeSolve({call, request, revision:data.revision, setupStarted:started,
+      const result = await executeSolve({call, request, revision:data.revision,
         onFrames:(frames,completed,total) => {
           send({type:"progress", phase:"replay", completed,total});
           send({type:"frames", frames,completed,total});
