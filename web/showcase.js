@@ -170,7 +170,7 @@ addEventListener('keydown', event => {
 });
 function pauseDemo() {
   if (!['loading','demo'].includes(demo.snapshot().state)) return;
-  demo.pause(); $('status').textContent = state ? 'Demo paused' : 'Loading paused';
+  demo.pause(); $('status').textContent = state ? 'Demo paused' : 'Loading…';
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDemo(); });
 motion.addEventListener('change', () => { if (motion.matches) pauseDemo(); });

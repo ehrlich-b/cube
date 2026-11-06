@@ -24,6 +24,8 @@ export function createDemoOwnership({ cancel, changed, reducedMotion = false, hi
     },
     pause() {
       if (state === 'user' || state === 'failed') return;
+      // Loading paints the initial cube; only playback needs cancellation.
+      if (state === 'loading') { playing = false; notify(); return; }
       generation++; playing = false;
       cancel(); notify();
     },

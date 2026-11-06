@@ -147,13 +147,45 @@ async function midTakeover(width, keyboard = false) {
   await settle(page,owned,'mid-playback takeover');
   await closeSession(s,keyboard ? 'keyboard mid-playback takeover' : 'mid-playback takeover');
 }
+async function pauseDuringLoading(width, reason) {
+  const s = await session(width,{delayInitial:600});const {page} = s;
+  await page.waitForFunction(() => window.workerProbe?.received.some(r => r.request?.op === 'state'));
+  const loading = await snapshot(page);
+  assert.equal(loading.state,null,'pause before delayed initial-state delivery');
+  assert.equal(loading.pending,true);
+  if (reason === 'reduced motion') await page.emulateMedia({reducedMotion:'reduce'});
+  else await page.evaluate(() => {Object.defineProperty(document,'hidden',{configurable:true,get:() => true});document.dispatchEvent(new Event('visibilitychange'));});
+  await page.waitForFunction(() => !cubeShowcase.snapshot().ownership.playing);
+  await page.waitForTimeout(800);
+  const initial = await snapshot(page);
+  assert.ok(initial.state,`${reason} during loading renders the real initial state`);
+  const real = await page.evaluate(() => workerProbe.received.find(r => r.request?.op === 'state').data.data.state);
+  assert.deepEqual(initial.state,real,'render the real worker state');
+  assert.equal(initial.state.solved,true);assert.deepEqual(initial.history,[{cfen:real.cfen,move:null}]);
+  assert.equal(initial.ownership.state,'demo');assert.equal(initial.ownership.playing,false);
+  assert.equal(initial.pending,false);assert.equal(initial.ownership.generation,loading.ownership.generation);
+  const faces = await page.locator('[data-face]').evaluateAll(nodes => nodes.map(node => ({face:node.dataset.face,stickers:node.children.length})));
+  assert.ok(faces.length > 0);
+  for (const {face,stickers} of faces) assert.equal(stickers,real.faces[face].length,`${face} initial stickers render`);
+  assert.equal(await page.locator('#demo-control').textContent(),'Play demo');
+  if (reason === 'reduced motion') await page.emulateMedia({reducedMotion:'no-preference'});
+  else await page.evaluate(() => {Object.defineProperty(document,'hidden',{configurable:true,get:() => false});document.dispatchEvent(new Event('visibilitychange'));});
+  await settle(page,initial,`${reason} loading pause restored`);
+  assert.equal((await snapshot(page)).ownership.playing,false);
+  assert.deepEqual(await page.evaluate(() => workerProbe.sent.map(r => r.op)),['state'],'no automatic scramble or solve');
+  await page.screenshot({path:path.join(evidence,`loading-${reason === 'reduced motion' ? 'reduced' : 'hidden'}-${width}.png`)});
+  await closeSession(s,`${reason} during loading paints initial state without restart`);
+}
 try {
   browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
   report.browser = browser.version();
   if (process.argv.includes('--stale-only')) {
     await midTakeover(390);
+  } else if (process.argv.includes('--loading-only')) {
+    for (const width of [390,1440]) for (const reason of ['reduced motion','hidden']) await pauseDuringLoading(width,reason);
   } else {
     for (const width of [390,1440]) {
+      for (const reason of ['reduced motion','hidden']) await pauseDuringLoading(width,reason);
       for (const keyboard of [false,true]) {
         const s = await session(width,{delayInitial:600});const {page} = s;
         await page.waitForFunction(() => window.workerProbe?.received.some(r => r.request?.op === 'state'));
@@ -243,6 +275,6 @@ try {
     assert.equal((await page.evaluate(() => cubeExplorer.snapshot())).state.cfen,initial.state.cfen);
     assert.deepEqual(s.errors,[]);await s.context.close();console.log('PASS explorer keyboard, history and undo retained');
   }
-  await writeFile(path.join(evidence,process.argv.includes('--stale-only')?'stale-positive.json':'takeover.json'),JSON.stringify(report,null,2)+'\n');
+  await writeFile(path.join(evidence,process.argv.includes('--stale-only')?'stale-positive.json':process.argv.includes('--loading-only')?'loading.json':'takeover.json'),JSON.stringify(report,null,2)+'\n');
   console.log('PASS exported fingerprint graph and release byte budgets',JSON.stringify(bytes.bytes));
 } finally {await browser?.close();await new Promise(resolve => server.close(resolve));}
