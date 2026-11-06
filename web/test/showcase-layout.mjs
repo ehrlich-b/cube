@@ -18,8 +18,9 @@ await mkdir(evidence, {recursive:true});
 await mkdir(scratch, {recursive:true});
 const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
 assert.equal(git('merge-base', parent, 'HEAD'), parent, 'build on the passed showcase');
-// Composition and demo ownership may evolve; the solver and materials stay intact.
-const allowed = ['web/index.html', 'web/style.css', 'web/test/showcase-layout.mjs', 'web/test/release-bytes.mjs', 'web/test/release.mjs', 'web/app.js', 'web/build-pages.mjs', 'web/showcase.js', 'web/showcase-demo.js', 'web/test/showcase-takeover.mjs'];
+// Composition and demo ownership may evolve, along with the restored wide-turn
+// optimizer equivalence; rendering materials and the solver stay intact.
+const allowed = ['web/index.html', 'web/style.css', 'web/test/showcase-layout.mjs', 'web/test/release-bytes.mjs', 'web/test/release.mjs', 'web/app.js', 'web/build-pages.mjs', 'web/showcase.js', 'web/showcase-demo.js', 'web/test/showcase-takeover.mjs', 'internal/cube/optimizer.go', 'internal/cube/ds_optimizer_wide_equivalence_test.go'];
 for (const name of git('diff', '--name-only', parent).split('\n').filter(Boolean)) assert.ok(allowed.includes(name), `scope: ${name}`);
 if (process.argv.includes('--policy')) {
   const authors = git('log', `${parent}..HEAD`, '--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean);
