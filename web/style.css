@@ -148,3 +148,7 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
  .landing .library-heading a{min-height:44px;display:inline-flex;align-items:center}
  .landing footer{padding-inline:16px}
 }
+
+.landing #demo-control{position:absolute;right:0;top:0;z-index:2;min-height:44px;border:1px solid #ffffff4d;border-radius:7px;background:#26313f;color:#fff;padding:8px 10px;font:600 .8125rem/1.4 system-ui;cursor:pointer}
+.landing .cube [role="button"]{cursor:pointer}
+@media(prefers-reduced-motion:reduce){.landing{scroll-behavior:auto}.landing *{scroll-behavior:auto}}
