@@ -132,8 +132,9 @@ async function userAction(action) {
 async function mix() {
   const size = Number($('size').value);
   const moves = practiceMix(String(Date.now()) + Math.random(), size).join(' ');
-  const result = await request({op:'state', size, moves});
-  render(result.state, 'Scramble', true);
+  const resized = size !== state.size;
+  const result = await request({op:'state', size, ...(!resized ? {cfen:state.cfen} : {}), moves});
+  render(result.state, 'Scramble', resized);
   $('moves').textContent = $('time').textContent = '—';
 }
 async function solve() {
