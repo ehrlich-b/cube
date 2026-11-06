@@ -364,6 +364,30 @@ try {
     });
     assert.ok(validation.every(Boolean));
   });
+  await check("A4 rejected replacement preserves playback and selected net survives size changes", async () => {
+    await page.locator("#size").selectOption("3"); await idle();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator("#algorithm").fill("R U");
+    await page.locator("#run-algorithm").click(); await idle();
+    await page.waitForFunction(() => document.getElementById("progress").textContent === "2 / 2");
+    await page.locator("#algorithm").fill(Array(4097).fill("R").join(" "));
+    await page.locator("#run-algorithm").click();
+    await page.waitForFunction(() => document.getElementById("notice").textContent.includes("4096"));
+    assert.equal(await page.locator("#playback").isVisible(), true);
+    assert.equal(await page.locator("#sequence-moves button").count(), 2);
+    await page.locator("#algorithm").fill("R");
+    await page.reload(); await idle();
+    assert.equal(await page.locator("#sequence-moves button").count(), 2);
+    assert.equal(await page.locator("#playback").isVisible(), true);
+    await page.locator("#view-net").click();
+    for (const size of ["4", "h2", "3"]) {
+      await page.locator("#size").selectOption(size); await idle();
+      assert.equal(await page.locator("#view-net").getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("#net").isVisible(), size !== "h2");
+      assert.equal(await page.locator("#stage").isVisible(), false);
+    }
+    await page.locator("#view-3d").click();
+  });
   assert.deepEqual(errors, []);
 } finally {
   await writeFile(path.join(evidence, "interaction-traces.json"), JSON.stringify({ results, events: [...events, ...await page.evaluate(() => inputTrace).catch(() => [])], metrics, realDevice: "not_measured", errors }, null, 2) + "\n");

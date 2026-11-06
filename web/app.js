@@ -90,8 +90,9 @@ function configureSize(nextSize,nextDimension=3) {
   document.body.dataset.dimension=dimension;
   document.querySelector('.state-card p.muted').textContent=dimension===4?'Save every move, your selected piece and view.':'CFEN records every sticker, including rotated grips.';
   $("hypercube").hidden=dimension!==4;
-  $("stage").hidden=dimension===4;
-  $("net").hidden=true;
+  const netSelected = $("view-net").getAttribute("aria-pressed") === "true";
+  $("stage").hidden=dimension===4 || netSelected;
+  $("net").hidden=dimension===4 || !netSelected;
   $("rewind-hyper").hidden=dimension!==4;
   // Reduction tables are sizable. Reuse them for this size, without keeping
   // several dimensions' caches alive when a phone switches cube sizes.
@@ -351,6 +352,7 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
     // Validate the complete candidate before replacing playback or history.
     const frames = await sequenceFrames(moves, stages, expected, preparedFrames);
     if (revision !== inputRevision) throw new Error("The cube changed. Start again from this position.");
+    if (kind === "ALGORITHM") clearSequence();
     historyPositions = history.map(() => -1);
     historyPositions[historyIndex] = 0;
     sequence = { moves, frames, index: 0, historyStart: historyIndex, kind, title, stages, selectedStage: null, buttons: [], highlighted: -1 };
@@ -635,7 +637,6 @@ async function mix() {
 async function algorithm() {
   const moves = engine({ op: "twist", size, moves: $("algorithm").value }).moves;
   if (!moves.length) throw new Error("Type an algorithm first, for example R U R' U'.");
-  clearSequence();
   await prepareSequence(moves, "ALGORITHM", "Explore your sequence");
   await playSequence();
 }
