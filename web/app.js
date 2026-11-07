@@ -291,7 +291,7 @@ async function executeManualTurn(token, settle = null) {
       notice(`Turned ${token}.`);
     } else { await settle(); inspector.restoreView(); }
   }
-  catch (error) { notice(error.message, true); view.render(state); }
+  catch (error) { notice(error.message, true); inspector.restoreView(); }
   finally { busy = false; inputInFlight = false; updateControls(); scheduleTurns(); }
 }
 

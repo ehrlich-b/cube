@@ -20,7 +20,7 @@ export function createShowcaseInspector(root, {decode, display, current, canInsp
     restoreView();
     refresh(); changed(inspecting);
   }
-  // A canceled turn preview must redraw the selected endpoint without changing
+  // A canceled or rejected turn must redraw the selected endpoint without changing
   // either the inspection mode or the underlying playback state.
   function restoreView() {
     display(inspecting ? endpoints[inspecting] : current());

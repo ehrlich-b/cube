@@ -19,28 +19,34 @@ const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).
 const parent = '7b413a4c1b7f4588a598921a400b074f2e378aad';
 const source = git('rev-parse', 'HEAD');
 const mode = process.argv[2] || '--all';
-if (['--policy', '--identity', '--headless'].includes(mode)) {
+if (['--policy', '--identity', '--headless', '--ancestry'].includes(mode)) {
   assert.equal(git('merge-base', parent, 'HEAD'), parent);
-  assert.equal(git('branch', '--show-current'), 'codex/cube-origin-inspector-1105-20261106');
+  assert.equal(git('merge-base', '3827bc5a442d78ca2434efc106922490330ea858', 'HEAD'), '3827bc5a442d78ca2434efc106922490330ea858');
+  assert.equal(git('branch', '--show-current'), 'codex/cube-origin-inspector-1105-r11061211-20261107');
   const identities = git('log', `${parent}..HEAD`, '--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean);
   assert.ok(identities.length, 'candidate must be committed');
   for (const identity of identities) assert.equal(identity, 'Bryan Ehrlich <ehrlich.bryan@gmail.com>|Bryan Ehrlich <ehrlich.bryan@gmail.com>');
+  const previous = '3827bc5a442d78ca2434efc106922490330ea858';
+  assert.equal(git('-C', '../sources/previous', 'rev-parse', 'HEAD'), previous);
+  assert.equal(git('-C', '../sources/receipt', 'rev-parse', 'HEAD'), parent);
   const lock = JSON.parse(await readFile(path.join(root, 'web/package-lock.json'))).packages;
   const dependencies = {};
-  for (const name of ['playwright', 'playwright-core', 'esbuild', 'binaryen', 'three']) {
-    dependencies[name] = JSON.parse(await readFile(path.join(root, 'web/node_modules', name, 'package.json'))).version;
-    assert.equal(dependencies[name], lock[`node_modules/${name}`].version);
+  if (mode === '--policy') {
+    for (const name of ['playwright', 'playwright-core', 'esbuild', 'binaryen', 'three']) {
+      dependencies[name] = JSON.parse(await readFile(path.join(root, 'web/node_modules', name, 'package.json'))).version;
+      assert.equal(dependencies[name], lock[`node_modules/${name}`].version);
+    }
+    await access(process.env.CHROMIUM_PATH || chromium.executablePath());
   }
-  await access(process.env.CHROMIUM_PATH || chromium.executablePath());
   assert.equal(process.env.GOMAXPROCS, '2');
   const test = await readFile(fileURLToPath(import.meta.url), 'utf8');
   assert.ok(test.includes('headless:true'));
   assert.ok(test.includes("errors.push('Unexpected dialog')"));
-  const report = {source, parent, identities, hostname:os.hostname(), isForge:os.hostname() === 'forge', dependencies, workers:1,
+  const report = {source, parent, previous, identities, hostname:os.hostname(), isForge:os.hostname() === 'forge', dependencies, workers:1,
     decisions:'The screen answers what this solve changed. Reuse the current view, preserve playback, and use an inline fixed pair of actions. No item list or plan limit was introduced. Receipt layout covers 12 long-value fields and 0/1/12/13 move previews. Headless decisions require no question or dialog. The dependency uses resultingCFEN for the requested result CFEN.',
     qualifiers:'Cached Chromium only; physical devices and broad performance unmeasured. No installs, pushes, deployment, posting or privileged operations.'};
   await writeFile(path.join(evidence, `inspector${mode}.json`), JSON.stringify(report, null, 2) + '\n');
-  console.log(`PASS ${mode}: dependency ancestry, candidate identities, cached prerequisites, exact host check and headless decisions`);
+  console.log(`PASS ${mode}: reviewed and receipt ancestry, exact source checkouts, candidate identities, exact host check and headless decisions${mode === '--policy' ? ', locked cached prerequisites' : ''}`);
   process.exit(0);
 }
 
@@ -90,6 +96,53 @@ function preserved(before, after) {
   assert.deepEqual(after.log, before.log);
   assert.deepEqual(after.receipt, before.receipt, 'receipt unchanged');
 }
+async function displayedCFEN(page, snapshot) {
+  // Encode the six GPU-readback faces, then canonicalize their CFEN spelling.
+  // No adapter state or renderer color metadata supplies the displayed stickers.
+  const faces = snapshot.rendered;
+  const raw = `${faces.U[4]}${faces.F[4]}|${[...'URFDLB'].map(face => faces[face].join('')).join('/')}`;
+  return page.evaluate(cfen => JSON.parse(cubeAPI(JSON.stringify({op:'state', cfen}))).data.state.cfen, raw);
+}
+async function preservedView(page, before, after) {
+  preserved(before, after);
+  assert.deepEqual(after.inspection, before.inspection, 'selected endpoint and retained receipt');
+  assert.deepEqual(after.rendered, before.rendered, 'actual displayed stickers');
+  const endpoint = after.inspection.inspecting;
+  const label = endpoint ? `Inspecting ${endpoint}` : 'Playback view';
+  assert.equal(await page.locator('[data-inspect-status]').textContent(), label);
+  assert.equal(await page.locator('#state-label').textContent(), endpoint ? label : after.state.solved ? '● Solved' : '● Mixed');
+  assert.equal(await displayedCFEN(page, after), endpoint === 'start' ? after.receipt.initialCFEN : endpoint === 'solved' ? after.receipt.resultingCFEN : after.state.cfen);
+}
+async function attemptTurn(page, keyboard) {
+  if (keyboard) {await page.keyboard.press('r'); return;}
+  await page.locator('#home-view').click();
+  await page.locator('#stage').scrollIntoViewIfNeeded();
+  const box = await page.locator('#stage').boundingBox();
+  const p = {x:box.x + box.width / 2, y:box.y + box.height / 2};
+  await page.mouse.move(p.x, p.y); await page.mouse.down();
+  assert.equal(await page.locator('#stage').getAttribute('data-dragging'), 'turn');
+  await page.mouse.move(p.x + 95, p.y + 12, {steps:8}); await page.mouse.up();
+}
+async function committedTurn(page, keyboard, endpoint) {
+  await activate(page, endpoint === 'start' ? '[data-inspect-before]' : '[data-inspect-after]', keyboard);
+  const before = await snap(page);
+  await attemptTurn(page, keyboard); await idle(page);
+  const move = /Turned (.+)\./.exec(await page.locator('#notice').textContent())?.[1];
+  assert.ok(move, 'deliberate edit commits an explicit turn');
+  if (keyboard) assert.equal(move, 'R');
+  const expected = await page.evaluate(({cfen, moves}) => JSON.parse(cubeAPI(JSON.stringify({op:'twist', cfen, moves}))).data.state.cfen, {cfen:before.state.cfen, moves:move});
+  const after = await snap(page);
+  assert.equal(after.state.cfen, expected, 'edit begins at playback, not the inspected endpoint');
+  assert.equal(await displayedCFEN(page, after), expected);
+  assert.equal(after.historyIndex, before.historyIndex + 1);
+  assert.equal(after.historyLength, before.historyLength + 1);
+  assert.deepEqual(after.log.states.slice(0, -1), before.log.states);
+  assert.equal(after.receipt, null); assert.equal(after.inspection.inspecting, null);
+  assert.equal(after.session.sequence, null);
+  assert.equal(await page.locator('#solve-inspector').isVisible(), false);
+  assert.equal(await page.locator('#state-label').textContent(), after.state.solved ? '● Solved' : '● Mixed');
+  await page.waitForTimeout(200); assert.equal((await snap(page)).state.cfen, expected, 'old answer never replays');
+}
 async function session(width, reduced, pathname) {
   const context = await browser.newContext({viewport:{width, height:width === 390 ? 844 : 900}, reducedMotion:reduced ? 'reduce' : 'no-preference', serviceWorkers:'block'});
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
@@ -126,7 +179,7 @@ async function finish(s, label) {
   assert.ok(probe.solves <= 3);
   assert.deepEqual(probe.originals, probe.frozen, 'original worker receipts never mutated');
   assert.deepEqual(s.errors, []);
-  report.cases.push({width:s.width, reduced:s.reduced, label, solves:probe.solves, receipts:probe.originals});
+  report.cases.push({width:s.width, reduced:s.reduced, label, solves:probe.solves, receipts:probe.originals, rejections:s.rejections || []});
   await s.context.close(); console.log(`PASS ${s.width} ${s.reduced ? 'reduced' : 'normal'}: ${label}; ${probe.solves} real solves`);
 }
 try {
@@ -159,12 +212,24 @@ try {
       assert.equal(await page.locator(selector).getAttribute('aria-pressed'), 'true');
       const expected = await page.evaluate(cfen => JSON.parse(cubeAPI(JSON.stringify({op:'state', cfen}))).data.state.faces, endpoint);
       assert.deepEqual(during.rendered, expected, 'actual rendered sticker colors match receipt endpoint');
+      assert.equal(await displayedCFEN(page, during), endpoint);
       assert.equal(await page.locator('#step').isDisabled(), true);
       assert.equal(await page.locator('#scrubber').isDisabled(), true);
       assert.equal(await page.evaluate(() => location.hash), hash, 'inspection never persists an endpoint');
       assert.equal(await page.evaluate(() => document.querySelector('#stage canvas') === originalCanvas), true);
       assert.equal(await page.locator('#stage canvas').count(), 1);
       if (keyboard && reduced) await page.locator('.cube-card').screenshot({path:path.join(evidence, `inspector-${label.endsWith('start') ? 'before' : 'after'}-${width}.png`)});
+      if (keyboard) {
+        await page.keyboard.press('Escape');
+        const canceled = await snap(page);
+        preserved(before, canceled);
+        assert.equal(canceled.inspection.inspecting, null);
+        assert.equal(await displayedCFEN(page, canceled), before.state.cfen);
+        assert.equal(await page.locator('[data-inspect-status]').textContent(), 'Playback view');
+        assert.equal(await page.locator('#state-label').textContent(), before.state.solved ? '● Solved' : '● Mixed');
+        await activate(page, selector, true);
+        await preservedView(page, during, await snap(page));
+      }
     }
     await activate(page, '[data-inspect-return]', keyboard);
     const after = await snap(page); preserved(before, after);
@@ -189,9 +254,7 @@ try {
         if (cancellation === 'lost capture') await page.locator('#stage').evaluate(node => node.releasePointerCapture(inspectorProbe.pointerID));
         await page.mouse.up(); await idle(page);
         const canceled = await snap(page);
-        preserved(saved, canceled);
-        assert.deepEqual(canceled.inspection, saved.inspection, `${cancellation}: selected endpoint retained`);
-        assert.deepEqual(canceled.rendered, saved.rendered, `${cancellation}: selected colors restored`);
+        await preservedView(page, saved, canceled);
         assert.equal(await page.locator('#solve-inspector').isVisible(), true);
         assert.equal(await page.locator('[data-inspect-return]').isVisible(), !!endpoint);
         assert.equal(await page.locator('[data-inspect-status]').textContent(), endpoint ? `Inspecting ${endpoint}` : 'Playback view');
@@ -206,34 +269,58 @@ try {
     assert.equal(orbited.camera.yaw, before.camera.yaw + 15);
     await activate(page, '[data-inspect-return]', keyboard);
     assert.deepEqual((await snap(page)).camera, orbited.camera);
-    // A deliberate edit starts from the preserved playback state, not the endpoint.
-    await activate(page, '[data-inspect-after]', keyboard);
-    if (keyboard) await page.keyboard.press('r');
-    else {
-      // Use the same known sticker hit as the cancellation cases after the
-      // separate camera-preservation check, avoiding a gap between stickers.
-      await page.locator('#home-view').click();
-      await page.locator('#stage').scrollIntoViewIfNeeded();
-      const box = await page.locator('#stage').boundingBox();
-      const p = {x:box.x + box.width / 2, y:box.y + box.height / 2};
-      await page.mouse.move(p.x, p.y); await page.mouse.down();
-      assert.equal(await page.locator('#stage').getAttribute('data-dragging'), 'turn');
-      await page.mouse.move(p.x + 95, p.y + 12, {steps:8}); await page.mouse.up();
-    }
-    await idle(page);
-    const move = /Turned (.+)\./.exec(await page.locator('#notice').textContent())?.[1];
-    assert.ok(move, 'deliberate edit commits an explicit turn');
-    if (keyboard) assert.equal(move, 'R');
-    const expectedTurn = await page.evaluate(({cfen, moves}) => JSON.parse(cubeAPI(JSON.stringify({op:'twist', cfen, moves}))).data.state.cfen, {cfen:before.state.cfen, moves:move});
-    const edited = await snap(page);
-    assert.equal(edited.state.cfen, expectedTurn);
-    assert.equal(edited.receipt, null); assert.equal(edited.inspection.inspecting, null);
-    assert.equal(edited.session.sequence, null);
-    assert.equal(await page.locator('#solve-inspector').isVisible(), false);
-    await page.waitForTimeout(200); assert.equal((await snap(page)).state.cfen, expectedTurn, 'old answer never replays');
-    // A second shallow solve supplies a fresh receipt, then changing size clears it.
+    // Commit from each endpoint, within the inherited three-solves-per-case cap.
+    await committedTurn(page, keyboard, 'start');
     await activate(page, '#solve', keyboard); await idle(page);
     await page.waitForFunction(() => !!cubeExplorer.snapshot().receipt);
+    await committedTurn(page, keyboard, 'solved');
+    // Use the supported file importer at its exact history bound. Solving must
+    // succeed without requiring another history entry, and rejected turns must
+    // preserve the receipt, selected endpoint, rendered CFEN and playhead together.
+    const data = (await snap(page)).session;
+    const entry = {cfen:data.history[data.cursor].cfen, move:null, position:-1};
+    data.history = Array.from({length:2048}, () => ({...entry})); data.cursor = 2047;
+    data.sequence = null;
+    data.explorer.labels = Array.from({length:2048}, (_, index) => `Imported position ${index + 1} with a retained mixed cube`);
+    await page.locator('#session-file').setInputFiles({name:'history-limit.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))});
+    await idle(page);
+    assert.equal((await snap(page)).historyLength, 2048);
+    assert.equal((await snap(page)).historyIndex, 2047);
+    const imported = await snap(page);
+    await activate(page, '#solve', keyboard); await idle(page);
+    await page.waitForFunction(() => !!cubeExplorer.snapshot().receipt);
+    const full = await snap(page);
+    assert.deepEqual(full.session.history, imported.session.history.map((entry, index) => ({...entry, position:index === 2047 ? 0 : -1})));
+    assert.equal(full.historyLength, 2048); assert.equal(full.historyIndex, 2047);
+    assert.equal(full.session.sequence.index, 0);
+    assert.equal(full.state.cfen, imported.state.cfen);
+    assert.notEqual(full.state.cfen, full.receipt.resultingCFEN, 'mixed playback differs from solved endpoint');
+    for (const endpoint of ['start', 'solved']) {
+      await activate(page, endpoint === 'start' ? '[data-inspect-before]' : '[data-inspect-after]', keyboard);
+      // Set the camera before the saved comparison, as in the original pointer test.
+      if (!keyboard) await page.locator('#home-view').click();
+      const saved = await snap(page);
+      await attemptTurn(page, keyboard); await idle(page);
+      assert.match(await page.locator('#notice').textContent(), /History is full/);
+      const rejected = await snap(page);
+      await preservedView(page, saved, rejected);
+      const inspectionLabel = await page.locator('[data-inspect-status]').textContent();
+      assert.equal(await page.locator('#notice').evaluate(node => node.classList.contains('error')), true);
+      if (reduced) await page.locator('.cube-card').screenshot({path:path.join(evidence, `inspector-rejected-${endpoint}-${keyboard ? 'keyboard' : 'pointer'}-${width}.png`)});
+      await activate(page, '[data-inspect-return]', keyboard);
+      const returned = await snap(page);
+      preserved(saved, returned);
+      assert.equal(returned.inspection.inspecting, null);
+      assert.equal(await displayedCFEN(page, returned), full.state.cfen);
+      assert.equal(await page.locator('[data-inspect-status]').textContent(), 'Playback view');
+      assert.equal(await page.locator('#state-label').textContent(), '● Mixed');
+      (s.rejections ||= []).push({endpoint, input:keyboard ? 'keyboard' : 'pointer',
+        displayedCFEN:await displayedCFEN(page, rejected), inspection:rejected.inspection.inspecting,
+        label:inspectionLabel,
+        playbackCFEN:rejected.state.cfen, historyLength:rejected.historyLength, historyIndex:rejected.historyIndex,
+        playhead:rejected.session.sequence.index, receiptRetained:JSON.stringify(rejected.receipt) === JSON.stringify(saved.receipt),
+        returnedCFEN:await displayedCFEN(page, returned)});
+    }
     await activate(page, '[data-inspect-before]', keyboard);
     if (keyboard) {
       for (let i=0; i<180 && !await page.locator('#size').evaluate(node => node === document.activeElement); i++) await page.keyboard.press('Tab');
@@ -246,7 +333,7 @@ try {
     assert.equal(resized.session.sequence, null); assert.equal(resized.inspection.inspecting, null);
     assert.equal(await page.locator('#solve-inspector').isVisible(), false);
     await page.waitForTimeout(200); assert.deepEqual((await snap(page)).session, resized.session);
-    await finish(s, `${keyboard ? 'keyboard only' : 'pointer with clicks and canceled drags'} endpoints, lossless return, orbit, turn and size invalidation`);
+    await finish(s, `${keyboard ? 'keyboard only' : 'pointer with clicks and canceled drags'} endpoints, lossless return, orbit, committed edits, imported history-limit rejections and size invalidation`);
   }
   // The homepage retains its receipt, demo ownership and original single cube.
   if (mode !== '--keyboard') for (const width of [390, 1440]) {
