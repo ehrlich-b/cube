@@ -63,6 +63,12 @@ try{
   await page.locator('#live-start').click();await page.waitForFunction(()=>document.querySelector('#live-status').textContent.includes('complete at this depth'),null,{timeout:20000});
   assert.match(await page.locator('#live-status').textContent(),/^2 shortest routes · 9 moves/);assert.equal(await page.locator('#live-results .route-row').count(),2);
   await shot('live');
+  await setCase(page,apply(solved(),'R L'));await page.locator('#live-depth').fill('2');await page.locator('#live-start').click();
+  await page.waitForFunction(()=>document.querySelector('#live-status').textContent.includes('complete at this depth'),null,{timeout:15000});
+  assert.match(await page.locator('#live-status').textContent(),/^2 shortest routes · 2 moves/);
+  assert.equal(await page.locator('#live-results .route-row').count(),2);
+  const commutingRoutes=await page.locator('#live-results').textContent();
+  assert(commutingRoutes.includes("R' L'"));assert(commutingRoutes.includes("L' R'"));await shot('opposite');
   for(const faces of ['RU','RUF','RUD']){
    await setCase(page,apply(solved(),'R U'));await page.locator('#move-set').selectOption(faces);await page.locator('#live-depth').fill('2');await page.locator('#live-start').click();
    await page.waitForFunction(()=>document.querySelector('#live-status').textContent.includes('complete at this depth'),null,{timeout:15000});assert.match(await page.locator('#live-status').textContent(),/2 moves/);
@@ -77,7 +83,7 @@ try{
   await page.locator('#clear').click();await waitRoutes(page);assert.equal(await page.locator('#route-count').textContent(),'36,096 routes');assert.equal(await page.locator('#route-list .route-row').count(),8);await shot('all-grey');
   await page.locator('#route-filter').fill('Corner & Edge');assert.equal(await page.locator('#route-list .route-row').count(),8);assert.match(await page.locator('#route-list').textContent(),/Corner & Edge in Top/);await shot('long-names');await page.locator('#route-filter').fill('');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No horizontal overflow');
-  results.push({width,editor:'tap, pick, orientation, immediate validity',library:'4 cycle, 1 route, 0 routes, 36,096 unmasked completions; limit 8 and +N more',playback:'one tap solves full representative',live:'2 shortest nine-move routes; four move choices; cancel; edit cancels stale results',dialogs:0});
+  results.push({width,editor:'tap, pick, orientation, immediate validity',library:'4 cycle, 1 route, 0 routes, 36,096 unmasked completions; limit 8 and +N more',playback:'one tap solves full representative',live:'2 shortest nine-move routes; both R/L commuting orders at depth 2; four move choices; cancel; edit cancels stale results',dialogs:0});
   if(finishRecording)await finishRecording();await context.close();
  }
  assert.deepEqual(errors,[]);await writeFile(path.join(evidence,recording?'browser-recording.json':'browser-editor.json'),JSON.stringify({browser:browser.version(),exported,version,results,errors},null,2)+'\n');console.log('PASS browser:',JSON.stringify(results));

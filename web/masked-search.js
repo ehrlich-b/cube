@@ -36,8 +36,7 @@ export function search(mask,{faces='URFDLB',maxDepth=9,timeMs=5000}={},emit=()=>
     if(left===0){solutions++;emit({type:'solution',notation:path.join(' '),depth:path.length});return;}
     for(let i=0;i<moves.length;i++){
       const f=moves[i].token[0];if(f===last)continue;
-      // Canonical order for commuting opposite faces; no distinct state is lost.
-      if(['DU','LR','BF'].includes(last+f))continue;
+      // Keep both orders of commuting faces: each is a distinct shortest route.
       path.push(moves[i].token);
       visit(states.map((s,j)=>s.map(x=>groups[j].maps[i][x])),left-1,f);
       path.pop();if(timedOut)return;

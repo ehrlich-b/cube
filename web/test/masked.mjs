@@ -71,6 +71,23 @@ if(['all','library'].includes(section)){
  console.log(`PASS library: ${library.length} algorithms × 24 grips × 16 AUFs = ${catalog.length}; Aa/Ab, inverse playback, ${examples.length} native Go sticker comparisons`);
 }
 if(['all','search'].includes(section)){
+ // Opposite faces commute, but both orders must stream before completion.
+ // Cover every quarter/half-turn pairing, plus the restricted U/D move set.
+ let oppositeCases=0;
+ for(const [faces,pairs] of [['URFDLB',['RL','UD','FB']],['RUD',['UD']]]){
+  for(const [a,b] of pairs)for(const ta of ['',"'",'2'])for(const tb of ['',"'",'2']){
+   const scramble=`${a}${ta} ${b}${tb}`,state=apply(solved(),scramble),events=[];
+   const result=search(state,{faces,maxDepth:2,timeMs:5000},event=>events.push(event));
+   const found=events.filter(event=>event.type==='solution').map(event=>event.notation);
+   const expected=[inverse(scramble),`${inverse(a+ta)} ${inverse(b+tb)}`];
+   assert.equal(result.depth,2,scramble);assert(!result.timedOut,scramble);
+   assert.equal(result.solutions,2,scramble);assert.equal(events.at(-1),result);
+   assert.deepEqual(found.sort(),expected.sort(),scramble);
+   for(const route of found)assert.deepEqual(apply(state,route),solved());
+   oppositeCases++;
+  }
+ }
+ console.log(`PASS search: both commuting orders in ${oppositeCases} opposite-face cases, shortest depth, completion event, replay`);
  const solutions=[],result=search(cycleCase(),{maxDepth:9,timeMs:10000},r=>{if(r.type==='solution')solutions.push(r.notation);});
  assert.equal(result.depth,9);assert(!result.timedOut);assert.equal(result.solutions,2);
  for(const notation of solutions)assert.deepEqual(apply(cycleCase(),notation),solved());
