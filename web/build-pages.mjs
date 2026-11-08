@@ -6,7 +6,7 @@ import { transform } from "esbuild";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "explorer.html", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();

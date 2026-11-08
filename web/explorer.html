@@ -14,7 +14,7 @@
   <div class="shell">
     <header>
       <a class="brand" href="./" aria-label="Cube home"><img src="./icon.svg" alt="" width="30" height="30">cube<span class="brand-dot">.</span></a>
-      <span class="header-note">A hands-on cube playground</span>
+      <a class="header-note" href="./case.html">Mask pieces · Find every route ↗</a>
       <div class="header-actions"><button id="help-toggle" class="quiet" popovertarget="keyboard-help" aria-label="Keyboard help">Keys <kbd>?</kbd></button><button id="share" class="quiet">Share ↗</button></div>
     </header>
     <main>
@@ -50,6 +50,7 @@
           <div class="tabs" role="tablist" aria-label="Mode"><button id="tab-practice" role="tab" aria-selected="true" aria-controls="practice">Practice</button><button id="tab-lesson" role="tab" aria-selected="false" aria-controls="lesson" tabindex="-1">Lesson</button><button id="tab-search" role="tab" aria-selected="false" aria-controls="search" tabindex="-1">Search</button></div>
           <div id="practice" class="panel" role="tabpanel" aria-labelledby="tab-practice">
             <div class="section-heading"><h2>Give it a turn</h2><span id="size-label" class="small-pill">3 × 3</span></div>
+            <p><a href="./case.html">Mask pieces · Compare solve strategies ↗</a></p>
             <p class="muted">Click a move, or use your keyboard. Hold <kbd>shift</kbd> for a prime turn.</p>
             <div class="layer-picker"><label for="turn-layer">Layer <select id="turn-layer"><option value="1">1 · outer</option><option value="2">2</option><option value="3">3</option></select></label><label for="turn-width">Turn <select id="turn-width"><option value="single">Single layer</option><option value="wide">Wide · 1 to layer</option></select></label><span>Type 1–<span id="layer-max">20</span> to pick a layer · W toggles wide.</span></div>
             <div id="move-buttons" class="move-grid"></div>
