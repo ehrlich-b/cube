@@ -5,6 +5,7 @@ import {mkdir,readFile,readdir,writeFile,access} from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
+import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {exportPages,readRuntimeAssets,runtimeAssets} from '../build-pages.mjs';
@@ -15,12 +16,12 @@ const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 const parent='4a749bf8fd77df6b2e408a1678d0d8d37db84cf3';
 const mode=process.argv[2]||'--browser';
 const report={head:git('rev-parse','HEAD'),parent,hostname:os.hostname(),workers:1,cases:[],
-  decisions:'The screen answers how two existing methods solve this receipt’s starting cube. A fixed pair needs 0/1/2 results, with move previews bounded at 12 and +N more. No modal or item collection. Cached dependencies are reused by a local symlink; make -o skips its install recipe. Headless defaults require no question. No aggregate claims; physical devices and broad performance remain unmeasured.'};
+  decisions:'The screen answers how two existing methods solve this receipt’s starting cube. A fixed pair needs 0/1/2 results, with move previews bounded at 12 and +N more. No modal or item collection. Cached locked dependencies are copied locally after a borrowed checkout changed; make -o skips its install recipe. Headless defaults require no question. No aggregate claims; physical devices and broad performance remain unmeasured.'};
 if (mode!=='--browser') {
   assert.ok(['--host','--ancestry','--policy','--identity','--headless'].includes(mode));
   assert.equal(process.env.GOMAXPROCS,'2');
   assert.equal(git('merge-base',parent,'HEAD'),parent);
-  assert.equal(git('-C','../sources/dependency','rev-parse','HEAD'),parent);
+  assert.equal(git('rev-parse',`${parent}:web/showcase-inspector.js`),git('rev-parse','HEAD:web/showcase-inspector.js'),'preserve the passed inspector');
   assert.equal(git('branch','--show-current'),'codex/cube-method-pair-1105-20261108');
   report.identities=git('log',`${parent}..HEAD`,'--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean);
   assert.ok(report.identities.length);
@@ -29,7 +30,13 @@ if (mode!=='--browser') {
   const lock=JSON.parse(await readFile(path.join(root,'web/package-lock.json'))).packages;
   report.dependencies={};
   for(const name of ['playwright','playwright-core','esbuild','binaryen','three']) {
-    const version=JSON.parse(await readFile(path.join(root,'web/node_modules',name,'package.json'))).version;
+    let directory=path.dirname(createRequire(import.meta.url).resolve(name));
+    let manifest;
+    while (!manifest) {
+      try {const candidate=JSON.parse(await readFile(path.join(directory,'package.json')));if(candidate.name===name)manifest=candidate;} catch {}
+      if (!manifest) {const parent=path.dirname(directory);assert.notEqual(parent,directory,`Missing cached package ${name}`);directory=parent;}
+    }
+    const version=manifest.version;
     assert.equal(version,lock[`node_modules/${name}`].version);report.dependencies[name]=version;
   }
   await access(chromium.executablePath());
