@@ -293,15 +293,20 @@ E follows D. Load-bearing conservation and inverse invariants remain intact.
 
 ## Remaining work
 
-CFOP now solves a complete 3×3 using `FindPattern` for an optimal white cross,
-paired database F2L insertions with search fallback, and OLL/PLL pattern matching
-with AUF. The imported database supplies all last-layer moves; reverse Dijkstra
-composes valid algorithms into complete 216-orientation and 288-permutation
-recognition tables when the raw cases are incomplete. Cross/F2L search uses
-admissible fixed four-edge and corner-edge pair bounds. Every checkpoint and
-full solution are replayed, and the site exposes the same seven named stages.
-The 200-state Go oracle measures 57.405 mean and 73 maximum turns; see README
-for stage lengths and measured timings.
+CFOP solves a complete 3×3 using `FindPattern` for a shortest white cross,
+then named F2L insertions after bounded extraction triggers and top-face alignment.
+All 57 OLL and 21 PLL cases have verified library entries. Direct recognition
+with alignment covers 216 OLL orientations and 288 PLL permutations. Algorithms
+are selected for the actual case; unrelated last-layer algorithms are never
+presented as matched cases. Some supplemental sequences combine existing
+algorithms and are longer than common variants.
+
+Every checkpoint and full solution are replayed. The site exposes seven named
+stages, their goals, recognition pictures from the engine, step/back playback,
+and CFOP's turn count beside Kociemba's count for the same starting state.
+The 200-state Go oracle measures 66.195 mean and 84 maximum turns; an independent
+geometry oracle and 200 random scramble case-recognition checks cover playback.
+See README for stage lengths and the turn-count convention.
 
 CFOP color neutrality, extended cross and F2L look-ahead remain future work.
 Full CLI solving supports 2×2 through 7×7: the 2×2 follows a 3×3 corners path,

@@ -10,6 +10,24 @@ const text = (value, max) => typeof value === "string" && value.length <= max;
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const keys = (value, names) => value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every(key => names.includes(key));
 
+// Recognition pictures come from verified replay frames, including restored
+// sessions. Never trust saved sticker arrays or detached algorithm boundaries.
+export function stageDetails(stage, frames, start) {
+  if (stage.explanation !== undefined && !text(stage.explanation, 512)) fail();
+  if (stage.actions === undefined) return [];
+  if (!Array.isArray(stage.actions) || stage.actions.length > 8) fail();
+  if (!stage.actions.length) return [];
+  if (stage.actions.some(action => !action || !text(action.name, 256) || !Array.isArray(action.moves) || action.moves.some(move => !moveToken(move))) ||
+      stage.actions.flatMap(action => action.moves).join(" ") !== stage.moves.join(" ")) fail();
+  let offset = start;
+  return stage.actions.map(action => {
+    const before = frames[offset];
+    if (!before || (action.before && action.before.cfen !== before.cfen)) fail();
+    offset += action.moves.length;
+    return { name: action.name, moves: action.moves, before };
+  });
+}
+
 export function parseSession(source, engine) {
   if (byteLength(source) > FILE_BYTES) throw new Error("Session files must be 16 MiB or smaller.");
   const data = JSON.parse(source);
@@ -48,6 +66,7 @@ export function parseSession(source, engine) {
     for (const stage of s.stages) {
       if (!stage || !text(stage.name, 256) || !integer(stage.turns, 0, MOVE_LIMIT) || !Array.isArray(stage.cases) ||
           stage.cases.length > 64 || stage.cases.some(name => !text(name, 256)) || !Array.isArray(stage.moves) || stage.moves.some(move => !moveToken(move))) fail();
+      stage.actions = stageDetails(stage, frames, end);
       end += stage.moves.length;
       if (stage.after && stage.after.cfen !== frames[end]?.cfen) throw new Error("Stage did not reach its verified checkpoint.");
     }

@@ -119,6 +119,9 @@ Use --headless for space-separated solution moves, or --cfen for final state.`,
 				fmt.Fprintln(out, "Solution:", cube.FormatMoves(result.Solution))
 				for _, stage := range result.Stages {
 					fmt.Fprintf(out, "%s: %s (%d turns)\n  %s\n", stage.Name, stage.CaseName(), cube.TurnCount(stage.Moves), cube.FormatMoves(stage.Moves))
+					if stage.Explanation != "" {
+						fmt.Fprintln(out, "  Why:", stage.Explanation)
+					}
 				}
 				fmt.Fprintln(out, "Steps:", result.Steps)
 				fmt.Fprintln(out, "Time:", time.Since(started))

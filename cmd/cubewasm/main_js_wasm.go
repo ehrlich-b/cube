@@ -36,6 +36,16 @@ type snapshot struct {
 	Faces  map[string][]string `json:"faces"`
 }
 
+func copyCube(c *cube.Cube) *cube.Cube {
+	result := cube.NewCube(c.Size)
+	for f := range c.Faces {
+		for r := range c.Faces[f] {
+			copy(result.Faces[f][r], c.Faces[f][r])
+		}
+	}
+	return result
+}
+
 func parseMoves(text string) ([]cube.Move, error) {
 	return webapi.ParseMoves(text)
 }
@@ -208,6 +218,7 @@ func dispatch(req request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		stageStart := copyCube(c)
 		if err := c.ApplyMoves(result.Solution); err != nil {
 			return nil, err
 		}
@@ -217,7 +228,18 @@ func dispatch(req request) (any, error) {
 		stages := make([]any, 0, len(result.Stages))
 		offset := 0
 		for _, stage := range result.Stages {
-			stages = append(stages, map[string]any{"name": stage.Name, "cases": stage.Cases, "moves": tokens(stage.Moves), "turns": cube.TurnCount(stage.Moves), "after": view(stage.After), "start": offset, "end": offset + len(stage.Moves), "receipt": stage.Reduction})
+			actions := make([]any, 0, len(stage.Actions))
+			cursor := copyCube(stageStart)
+			for _, action := range stage.Actions {
+				actions = append(actions, map[string]any{"name": action.Name, "moves": tokens(action.Moves), "before": view(cursor)})
+				if err := cursor.ApplyMoves(action.Moves); err != nil {
+					return nil, err
+				}
+			}
+			if err := stageStart.ApplyMoves(stage.Moves); err != nil {
+				return nil, err
+			}
+			stages = append(stages, map[string]any{"explanation": stage.Explanation, "actions": actions, "name": stage.Name, "cases": stage.Cases, "moves": tokens(stage.Moves), "turns": cube.TurnCount(stage.Moves), "after": view(stage.After), "start": offset, "end": offset + len(stage.Moves), "receipt": stage.Reduction})
 			offset += len(stage.Moves)
 		}
 		return map[string]any{"state": view(c), "moves": tokens(result.Solution), "method": method, "stages": stages, "solveMs": float64(result.Duration.Microseconds()) / 1000}, nil

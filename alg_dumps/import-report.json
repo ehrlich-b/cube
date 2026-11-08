@@ -1,10 +1,10 @@
 {
-  "Files": 9,
-  "Rows": 159,
-  "Imported": 115,
+  "Files": 10,
+  "Rows": 180,
+  "Imported": 136,
   "Merged": 12,
   "Quarantined": 44,
-  "Verified3x3": 94,
+  "Verified3x3": 115,
   "VerifiedOther": 14,
   "Categories": {
     "2x2-CLL": 6,
@@ -17,17 +17,17 @@
     "6x6-PARITY": 1,
     "Advanced": 7,
     "F2L": 23,
-    "OLL": 39,
-    "PLL": 18,
+    "OLL": 57,
+    "PLL": 21,
     "ROUX-CMLL": 2,
     "ROUX-LSE": 2,
     "Trigger": 8
   },
-  "InversePairs": 22,
-  "MirrorPairs": 7,
+  "InversePairs": 26,
+  "MirrorPairs": 8,
   "PhysicalChecks": {
     "F2L": 23,
-    "OLL": 39,
-    "PLL": 18
+    "OLL": 57,
+    "PLL": 21
   }
 }

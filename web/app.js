@@ -5,7 +5,7 @@ const { parseSize, capabilities } = await import(new URL("./cube-contract.js", i
 const { loadEngine } = await import(new URL("./engine.js", import.meta.url));
 const { ExplorerView } = await import(new URL("./explorer-view.js", import.meta.url));
 const { PuzzleAdapter, practiceMix, hyperMix } = await import(new URL("./puzzle-adapter.js", import.meta.url));
-const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash } = await import(new URL("./session.js", import.meta.url));
+const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, stageDetails } = await import(new URL("./session.js", import.meta.url));
 const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
 const { solverAssets } = await import(new URL("./solver-assets.js", import.meta.url));
@@ -338,6 +338,7 @@ async function sequenceFrames(moves, stages, expected, preparedFrames, start = s
     if (stages.flatMap(stage => stage.moves).join(" ") !== moves.join(" ")) throw new Error("Stage moves differ from the verified solution.");
     let end = 0;
     for (const stage of stages) {
+      stage.actions = stageDetails(stage, frames, end);
       end += stage.moves.length;
       if (stage.after?.cfen && stage.after.cfen !== frames[end].cfen) throw new Error("Stage did not reach its verified checkpoint.");
     }
@@ -397,8 +398,46 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
         cases.className = "case-name";
         cases.textContent = stage.cases.join(" + ");
         const buttons = document.createElement("div");
-        group.append(heading, cases, buttons);
-        for (const move of stage.moves) appendMove(buttons, move, index++);
+        group.append(heading, cases);
+        if (stage.explanation) {
+          const why = document.createElement("p");
+          why.className = "stage-why";
+          why.textContent = stage.explanation;
+          group.append(why);
+        }
+        if (stage.actions?.length) {
+          for (const action of stage.actions) {
+            const row = document.createElement("div");
+            row.className = "case-action";
+            const picture = document.createElement("div");
+            picture.className = "recognition-net";
+            picture.setAttribute("role", "img");
+            picture.setAttribute("aria-label", `Cube before ${action.name}`);
+            for (const face of ["U", "L", "F", "R", "B", "D"]) {
+              const tiles = document.createElement("div");
+              tiles.dataset.face = face;
+              for (const color of action.before.faces[face]) {
+                const tile = document.createElement("i");
+                tile.style.background = colors[color];
+                tiles.append(tile);
+              }
+              picture.append(tiles);
+            }
+            const detail = document.createElement("div");
+            const label = document.createElement("p");
+            label.className = "action-name";
+            label.textContent = action.name;
+            const turns = document.createElement("div");
+            turns.className = "action-moves";
+            for (const move of action.moves) appendMove(turns, move, index++);
+            detail.append(label, turns);
+            row.append(picture, detail);
+            group.append(row);
+          }
+        } else {
+          group.append(buttons);
+          for (const move of stage.moves) appendMove(buttons, move, index++);
+        }
         $("sequence-moves").append(group);
       }
     } else {
@@ -560,11 +599,18 @@ async function computeSequence(request, label) {
 async function solve() {
   if (!capabilities(size).solve) throw new Error("Solve is available on 2 × 2 through 7 × 7.");
   const started = performance.now();
-  const result = await computeSequence({ op: "solve", cfen: state.cfen, method: $("solve-method").value, prepareFrames: size !== 3, profile: $("cube").hasAttribute("data-profile-solve") }, "Finding a verified solution…");
+  const startCFEN = state.cfen;
+  const result = await computeSequence({ op: "solve", cfen: startCFEN, method: $("solve-method").value, prepareFrames: size !== 3, profile: $("cube").hasAttribute("data-profile-solve") }, "Finding a verified solution…");
   $("cube").dataset.solveMs = result.solveMs;
   $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
   if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
-  await prepareSequence(result.moves, "SOLUTION", `Your path to solved · ${result.method}`, result.state.cfen, result.stages, result.frames);
+  let title = `Your path to solved · ${result.method}`;
+  if (result.method === "cfop") {
+    const compact = await computeSequence({ op: "solve", cfen: startCFEN, method: "kociemba" }, "Comparing with Kociemba…");
+    const turns = moves => moves.filter(move => !/^[xyz]/.test(move)).length;
+    title = `CFOP ${turns(result.moves)} turns · Kociemba ${turns(compact.moves)} turns`;
+  }
+  await prepareSequence(result.moves, "SOLUTION", title, result.state.cfen, result.stages, result.frames);
   notice(result.moves.length ? "Solution ready. Play, step through, or drag the slider to explore." : "Your cube is already solved.");
 }
 
@@ -743,7 +789,7 @@ function sessionData() {
     cursor: historyIndex, draft: $("algorithm").value, scramble, base: baseCFEN,
     sequence: sequence ? { base: sequence.frames[0].cfen, moves: sequence.moves, index: sequence.index, kind: sequence.kind,
       title: sequence.title, selectedStage: sequence.selectedStage,
-      stages: sequence.stages.map(stage => ({ ...stage, after: stage.after ? { cfen: stage.after.cfen } : undefined })) } : null };
+      stages: sequence.stages.map(stage => ({ ...stage, actions: stage.actions?.map(({ name, moves }) => ({ name, moves })), after: stage.after ? { cfen: stage.after.cfen } : undefined })) } : null };
 }
 
 function persistHash() {

@@ -428,40 +428,41 @@ CUBE_CACHE_DIR=$PWD/.scratch/cube-cache taskpolicy -b nice -n 15 make import-alg
 ./dist/cube solve "R U F2 L' B" --method cfop
 ```
 
-CFOP uses `FindPattern` for a shortest white cross (at most eight face turns),
-then recognizes safe one-slot F2L algorithms from the imported CFEN patterns,
-with U setups and rotated slots.
-When no database case matches, `FindPattern` inserts a pair while preserving the
-cross and every solved slot. Last-layer recognition uses yellow-sticker masks
-for OLL and full permutations for PLL. The valid database algorithms plus AUF
-are composed into complete tables of **216 OLL orientations and 288 PLL
-permutations**; incomplete raw case sets do not require a full-solver fallback.
+CFOP uses `FindPattern` for a shortest white cross (at most eight face turns).
+For each F2L pair, it recognizes a library case after top-face alignment. If a
+piece is trapped in an unfinished slot, at most two extraction triggers free
+it before a named insertion. The cross and every finished pair stay protected;
+there is no generic pair-search fallback.
+
+The library covers all **57 OLL and 21 PLL cases**. Last-layer recognition uses
+yellow-sticker masks for OLL and full permutations for PLL, with top-face
+alignment before and after the selected algorithm. Direct recognition covers
+**216 OLL orientations and 288 PLL permutations**. Supplemental entries in
+`alg_dumps/cfop_completed.csv` are engine-composed sequences checked against
+independent standard physical fixtures; their explanations and pictures are
+our own. Some combinations are longer than familiar speedcubing variants.
 Every checkpoint and the complete solution are replayed and verified.
 
-The seeded 200-uniform-state Go oracle measured these real lengths on this Mac
-under background QoS on 2026-10-07:
+The seeded 200-uniform-state Go oracle measures these turn counts:
 
 | Stage | Mean turns | Max turns |
 |---|---:|---:|
 | Cross | 5.790 | 8 |
-| F2L 1 | 6.820 | 12 |
-| F2L 2 | 6.715 | 12 |
-| F2L 3 | 7.025 | 12 |
-| F2L 4 | 7.350 | 12 |
-| OLL | 10.635 | 18 |
-| PLL | 13.070 | 20 |
-| Total | **57.405** | **73** |
+| F2L 1 | 8.685 | 15 |
+| F2L 2 | 9.010 | 15 |
+| F2L 3 | 9.315 | 15 |
+| F2L 4 | 9.355 | 15 |
+| OLL | 10.725 | 18 |
+| PLL | 13.315 | 22 |
+| Total | **66.195** | **84** |
 
-The same Go sample took **8.81 s total, 44.04 ms mean, 835.87 ms maximum**,
-including first-use setup. A separate Python 3D geometry oracle replayed every
-checkpoint on **200 independent uniform physical states**, including all 24
-rigid grips: **58.275 mean, 75 maximum turns**. Fresh CLI processes averaged
-**835.14 ms**, maximum **1796.34 ms** (167.03 s total, including table setup in
-every process).
-A face, wide or slice turn counts as one, including half turns; grip rotations
-are excluded. Stage maxima can occur on different states. These samples are
-not worst-case runtime or solution-length guarantees. This is paired F2L with
-search fallback, without look-ahead or color neutrality.
+A separate Python 3D geometry oracle replays every checkpoint on **200
+independent uniform physical states**, including all 24 rigid grips: **67.675
+mean, 84 maximum turns**. A second Go sample solves **200 seeded 25-turn random
+scrambles** and checks every named case against independent physical fixtures
+at its point of use. A face, wide or slice turn counts as one, including half
+turns; grip rotations are excluded. Stage maxima can occur on different states.
+These samples are not worst-case runtime or solution-length guarantees.
 
 ## Quick Start
 
@@ -532,8 +533,11 @@ work on phones too. Solving produces a verified sequence with play/pause,
 step forward/back, clickable moves, a position slider, and adjustable speed.
 The selector beside Solve defaults to Kociemba and also offers Beginner and
 CFOP. CFOP playback groups moves into Cross, F2L 1–4, OLL and PLL with case names,
-turn counts and skips; every move retains click, step and scrub playback.
-The solution heading identifies the method that ran.
+turn counts and skips. Each stage explains its goal and shows engine-generated
+recognition nets before its setup and named algorithm. Every move retains click,
+step, back and scrub playback. The heading compares CFOP's turn count with
+Kociemba on the same starting cube. Kociemba uses two-phase search and does not
+claim a globally shortest solution.
 4×4 and 5×5 reduction playback exposes Centers, Edge pairing, OLL parity,
 PLL parity and Final 3x3 checkpoints. Click a checkpoint to reach its exact
 boundary, including skipped stages, or scrub and step through its moves.
@@ -631,7 +635,7 @@ their own runtime memory; they do not share a buffer.
 
 The WASM binary embeds no solver tables. Kociemba, 2x2 reduction and pattern
 search fetch the coordinates on first use; 4x4–7x7 reduction also fetches only
-the selected size's table. Basic interaction, beginner lessons, CFOP and solved
+the selected size's table. The CFOP comparison also loads the coordinate asset. Basic interaction, beginner lessons, CFOP and solved
 cubes in any orientation need no table download. Verified compressed assets
 remain in a page-lifetime cache, bounded by the manifest's 4,544,007 bytes for
 all five assets. Repeat solves and returning to a loaded size work without

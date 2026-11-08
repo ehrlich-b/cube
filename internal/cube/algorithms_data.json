@@ -512,6 +512,531 @@
     "Related": null
   },
   {
+    "Name": "OLL 5 combination",
+    "CaseID": "OLL-5",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:1"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "B L U L' U' B' R B U B' U' R'",
+    "MoveCount": 12,
+    "Pattern": "YB|Y2BY2G2O2/GY2R6/RY2B6/W9/RBYO6/ORBG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "R U B U' B' R' B U L U' L' B'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 6 combination",
+    "CaseID": "OLL-6",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:2"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "R B U B' U' R' Bw L U L' U' Bw'",
+    "MoveCount": 12,
+    "Pattern": "YB|Y2OY2R2G2/Y2BR6/Y2OB6/W9/RBGO6/YOBG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "Bw U L U' L' Bw' R U B U' B' R'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 7 combination",
+    "CaseID": "OLL-7",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:3"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "L F U F' U' L' Bw L U L' U' Bw'",
+    "MoveCount": 12,
+    "Pattern": "YB|RYBY2OYBO/GY2R6/GY2B6/W9/BGRO6/ORYG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "Bw U L U' L' Bw' L U F U' F' L'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 8 combination",
+    "CaseID": "OLL-8",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:4"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "Bw' R' U' R U Bw Lw' B' U' B U Lw",
+    "MoveCount": 12,
+    "Pattern": "YB|BY4ORG2/Y2OR6/Y2OB6/W9/YRGO6/B2RG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "Lw' U' B' U B Lw Bw' U' R' U R Bw",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 9 combination",
+    "CaseID": "OLL-9",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:5"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "Lw' B' U' B U Lw B U2 B' U' B U' B'",
+    "MoveCount": 13,
+    "Pattern": "YB|RYGY2GBRY/BYOR6/Y2OB6/W9/YORO6/YBG7",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "B U B' U B U2 B' Lw' U' B' U B Lw",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 10 combination",
+    "CaseID": "OLL-10",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:6"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "Bw L U L' U' Bw' F U F' U F U2 F'",
+    "MoveCount": 13,
+    "Pattern": "YB|BYRY2ROBY/GY2R6/GYRB6/W9/O2YO6/BGYG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "F U2 F' U' F U' F' Bw U L U' L' Bw'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 11 combination",
+    "CaseID": "OLL-11",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:7"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "F U2 F2 U' F2 U' F2 U2 F F R U R' U' F'",
+    "MoveCount": 15,
+    "Pattern": "YB|BY4BORG/RYBR6/GY2B6/W9/OGYO6/ROYG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "F U R U' R' F' F' U2 F2 U F2 U F2 U2 F'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 17 combination",
+    "CaseID": "OLL-17",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:8"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "Lw' B' U' B U Lw R U R' U' R' F R F'",
+    "MoveCount": 14,
+    "Pattern": "YB|RBYRYOYGO/GYBR6/BY2B6/W9/Y2O7/RYG7",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "F R' F' R U R U' R' Lw' U' B' U B Lw",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 18 combination",
+    "CaseID": "OLL-18",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:9"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "Rw U R' U' M U R U' R' R B U B' U' R'",
+    "MoveCount": 15,
+    "Pattern": "YB|YGYRYBGOG/RYBR6/Y3B6/W9/BYO7/RYOG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "R U B U' B' R' R U R' U' M' U R U' Rw'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 20 combination",
+    "CaseID": "OLL-20",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:10"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "OLL-20",
+    "Moves": "L U L' U' M U L U' Lw' Rw U R' U' M U R U' R'",
+    "MoveCount": 18,
+    "Pattern": "YB|YOYGYBYRY/RYR7/BYB7/W9/OYO7/GYG7",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "R U R' U' M' U R U' Rw' Lw U L' U' M' U L U' L'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 35 combination",
+    "CaseID": "OLL-35",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:11"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "B U2 B' U' B U' B' L F U F' U' L'",
+    "MoveCount": 13,
+    "Pattern": "YB|Y2GY2ORBY/BYOR6/BYOB6/W9/G2YO6/YR2G6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "L U F U' F' L' B U B' U B U2 B'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 37 combination",
+    "CaseID": "OLL-37",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:12"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "B U B' U B U2 B' Fw' L' U' L U Fw",
+    "MoveCount": 13,
+    "Pattern": "YB|Y2RY2G2BY/GY2R6/Y2RB6/W9/BRO7/BO2G6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "Fw' U' L' U L Fw B U2 B' U' B U' B'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 38 combination",
+    "CaseID": "OLL-38",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:13"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "L U L' U L U2 L' L F U F' U' L'",
+    "MoveCount": 13,
+    "Pattern": "YB|GY4BYO2/Y2GR6/RYB7/W9/R2BO6/OGYG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "L U F U' F' L' L U2 L' U' L U' L'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 39 combination",
+    "CaseID": "OLL-39",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:14"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "F U F' U F U2 F' Fw R U R' U' Fw'",
+    "MoveCount": 13,
+    "Pattern": "YB|Y2BGYBOY2/GYR7/GR2B6/W9/BY2O6/YO2G6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "Fw U R U' R' Fw' F U2 F' U' F U' F'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 40 combination",
+    "CaseID": "OLL-40",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:15"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "L F U F' U' L' F U F' U F U2 F'",
+    "MoveCount": 13,
+    "Pattern": "YB|RY2RYOY2B/OYGR6/RGYB6/W9/Y2BO6/OBG7",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "F U2 F' U' F U' F' L U F U' F' L'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 46 combination",
+    "CaseID": "OLL-46",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:16"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "R U2 R' U' R U' R' Rw' F' U' F U Rw",
+    "MoveCount": 13,
+    "Pattern": "YB|RY2OYR2Y2/BYGR6/B2OB6/W9/Y3O6/OG8",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "Rw' U' F' U F Rw R U R' U R U2 R'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 47 combination",
+    "CaseID": "OLL-47",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:17"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "Bw L U L' U' Bw' R U R' U R U2 R'",
+    "MoveCount": 13,
+    "Pattern": "YB|BYBY2BO2R/Y2R7/GYGB6/W9/ORYO6/YGYG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "R U2 R' U' R U' R' Bw U L U' L' Bw'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "OLL 48 combination",
+    "CaseID": "OLL-48",
+    "Category": "OLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:18"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "",
+    "Moves": "F R U R' U' F' F R U R' U' F'",
+    "MoveCount": 12,
+    "Pattern": "YB|GYRY2B2GR/BYGR6/OY2B6/W9/YOYO6/YROG6",
+    "Description": "Orient the last layer while preserving all four pairs.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "F U R U' R' F' F U R U' R' F'",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "PLL E combination",
+    "CaseID": "PLL-E",
+    "Category": "PLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:19"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "PLL-E",
+    "Moves": "B L' B R2 B' L B R2 B2 R B' R F2 R' B R F2 R2",
+    "MoveCount": 18,
+    "Pattern": "YB|Y9/BRGR6/RBOB6/W9/GOBO6/OGRG6",
+    "Description": "Place the last-layer pieces and align the top face.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "R2 F2 R' B' R F2 R' B R' B2 R2 B' L' B R2 B' L B'",
+    "Mirror": "PLL-E",
+    "Related": null
+  },
+  {
+    "Name": "PLL Nb combination",
+    "CaseID": "PLL-Nb",
+    "Category": "PLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:20"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "PLL-Nb",
+    "Moves": "F2 D F D' F L2 Fw' L Fw L2 B2 D B D' B R2 Bw' R Bw R2 U",
+    "MoveCount": 21,
+    "Pattern": "YB|Y9/O2R7/B2GB6/W9/R2O7/G2BG6",
+    "Description": "Place the last-layer pieces and align the top face.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "U' R2 Bw' R' Bw R2 B' D B' D' B2 L2 Fw' L' Fw L2 F' D F' D' F2",
+    "Mirror": "",
+    "Related": null
+  },
+  {
+    "Name": "PLL Ra combination",
+    "CaseID": "PLL-Ra",
+    "Category": "PLL",
+    "Categories": null,
+    "Dimension": 3,
+    "Sources": [
+      "cfop_completed.csv:21"
+    ],
+    "References": [
+      "engine composition"
+    ],
+    "Aliases": null,
+    "InverseID": "PLL-Ra",
+    "Moves": "R2 D R D' R F2 Rw' F Rw F2 R B' R F2 R' B R F2 R2",
+    "MoveCount": 19,
+    "Pattern": "YB|Y9/BGR7/RBOB6/W9/O2BO6/GRG7",
+    "Description": "Place the last-layer pieces and align the top face.",
+    "Recognition": "Match the engine-generated sticker picture before applying this sequence.",
+    "Probability": 0,
+    "Variants": null,
+    "Inverse": "R2 F2 R' B' R F2 R' B R' F2 Rw' F' Rw F2 R' D R' D' R2",
+    "Mirror": "",
+    "Related": null
+  },
+  {
     "Name": "Basic Case 1",
     "CaseID": "F2L-1",
     "Category": "F2L",

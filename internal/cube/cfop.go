@@ -1,7 +1,6 @@
 package cube
 
 import (
-	"container/heap"
 	"fmt"
 	"sort"
 	"strings"
@@ -9,13 +8,22 @@ import (
 	"time"
 )
 
+// SolveAction records the setup or recognized library algorithm in a stage.
+type SolveAction struct {
+	Name    string
+	Moves   []Move
+	pattern *Cube
+}
+
 // SolveStage is a verified solver checkpoint. Empty stages represent skips.
 type SolveStage struct {
-	Name      string
-	Cases     []string
-	Moves     []Move
-	After     *Cube
-	Reduction *ReductionReceipt
+	Explanation string
+	Actions     []SolveAction
+	Name        string
+	Cases       []string
+	Moves       []Move
+	After       *Cube
+	Reduction   *ReductionReceipt
 }
 
 // TurnCount counts face, wide and slice turns; grip rotations are separate.
@@ -106,6 +114,7 @@ type cfopCase struct {
 	moves   []Move
 	names   []string
 	state   cubie
+	actions []SolveAction
 }
 
 type cfopDatabase struct {
@@ -201,35 +210,15 @@ func llKey(s cubie, oll bool) string {
 	return string(s.cp[:4]) + string(s.ep[:4])
 }
 
-type llNode struct {
-	state cubie
-	moves []Move
-	names []string
-	cost  int
-}
-type llQueue []llNode
-
-func (q llQueue) Len() int           { return len(q) }
-func (q llQueue) Less(i, j int) bool { return q[i].cost < q[j].cost }
-func (q llQueue) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
-func (q *llQueue) Push(x any)        { *q = append(*q, x.(llNode)) }
-func (q *llQueue) Pop() any          { old := *q; n := old[len(old)-1]; *q = old[:len(old)-1]; return n }
-
-// Reverse Dijkstra closes the incomplete CSV sets under verified database
-// algorithms and AUF. OLL has 216 orientation states; PLL has 288 permutations.
-// Every resulting recognition pattern is an inverse-to-goal state, just like
-// the imported CFEN patterns. No generic full-cube solver supplies LL moves.
+// Enumerate direct library cases with top-face alignment before and after the
+// algorithm. No algorithm is applied to an unrelated case as a group generator.
 func compileLastLayer(macros []cfopCase, oll bool) []cfopCase {
-	queue := &llQueue{{state: identityCubie()}}
-	heap.Init(queue)
-	distance := map[string]int{llKey(identityCubie(), oll): 0}
-	var cases []cfopCase
-	for queue.Len() > 0 {
-		current := heap.Pop(queue).(llNode)
-		if distance[llKey(current.state, oll)] != current.cost {
-			continue
-		}
-		pattern := cfopCube(current.state)
+	byKey := make(map[string]cfopCase)
+	add := func(moves []Move, names []string) {
+		before := NewCube(3)
+		before.ApplyMoves(inverseSequence(moves))
+		state := readCubie(before)
+		pattern := before.clone()
 		if oll {
 			for f := range pattern.Faces {
 				for r := range pattern.Faces[f] {
@@ -241,20 +230,39 @@ func compileLastLayer(macros []cfopCase, oll bool) []cfopCase {
 				}
 			}
 		}
-		cases = append(cases, cfopCase{pattern: pattern, moves: current.moves, names: current.names, state: current.state})
-		for _, macro := range macros {
-			next := current.state.mul(macro.state.inverse())
-			key := llKey(next, oll)
-			cost := current.cost + TurnCount(macro.moves)
-			if old, ok := distance[key]; ok && old <= cost {
-				continue
+		key := llKey(state, oll)
+		if old, ok := byKey[key]; ok && TurnCount(old.moves) <= TurnCount(moves) {
+			return
+		}
+		var actions []SolveAction
+		if len(moves) > 0 {
+			actions = []SolveAction{{Name: names[0], Moves: moves, pattern: pattern}}
+		}
+		byKey[key] = cfopCase{pattern: pattern, moves: moves, names: names, state: state, actions: actions}
+	}
+	add(nil, nil)
+	for turns := 1; turns < 4; turns++ {
+		add(aufMoves(turns), []string{"AUF"})
+	}
+	for _, macro := range macros {
+		for pre := 0; pre < 4; pre++ {
+			for post := 0; post < 4; post++ {
+				moves := append(append(aufMoves(pre), macro.moves...), aufMoves(post)...)
+				add(moves, macro.names)
 			}
-			distance[key] = cost
-			moves := append(append([]Move(nil), macro.moves...), current.moves...)
-			names := append(append([]string(nil), macro.names...), current.names...)
-			heap.Push(queue, llNode{next, moves, names, cost})
 		}
 	}
+	cases := make([]cfopCase, 0, len(byKey))
+	for _, candidate := range byKey {
+		cases = append(cases, candidate)
+	}
+	sort.Slice(cases, func(i, j int) bool {
+		a, b := TurnCount(cases[i].moves), TurnCount(cases[j].moves)
+		if a != b {
+			return a < b
+		}
+		return llKey(cases[i].state, oll) < llKey(cases[j].state, oll)
+	})
 	return cases
 }
 
@@ -343,6 +351,7 @@ func loadCFOPDatabase() {
 					}
 					candidate.pattern = pattern
 					candidate.names = []string{cfopAlgorithmName(a, "F2L")}
+					candidate.actions = []SolveAction{{Name: candidate.names[0], Moves: seq, pattern: pattern}}
 					cfopDB.f2l = append(cfopDB.f2l, candidate)
 				}
 			}
@@ -356,21 +365,72 @@ func loadCFOPDatabase() {
 			}
 		}
 	}
-	// U/U2/U' are explicit AUF edges, so before/after alignment is covered.
-	for turns := 1; turns < 4; turns++ {
-		seq := aufMoves(turns)
-		c := NewCube(3)
-		c.ApplyMoves(seq)
-		candidate := cfopCase{moves: seq, names: []string{"AUF"}, state: readCubie(c)}
-		oll = append(oll, candidate)
-		pll = append(pll, candidate)
-	}
 	cfopDB.oll = compileLastLayer(oll, true)
 	cfopDB.pll = compileLastLayer(pll, false)
 	if len(cfopDB.oll) != 216 || len(cfopDB.pll) != 288 {
 		cfopDB.err = fmt.Errorf("database LL coverage: OLL %d/216, PLL %d/288", len(cfopDB.oll), len(cfopDB.pll))
 	}
 	sort.SliceStable(cfopDB.f2l, func(i, j int) bool { return TurnCount(cfopDB.f2l[i].moves) < TurnCount(cfopDB.f2l[j].moves) })
+}
+
+// At most two extractions bring a target corner and edge into the top layer.
+// Only unfinished slots may be opened; completed pairs remain protected.
+func findF2LCase(start *Cube) ([]Move, []string, []SolveAction, bool) {
+	type node struct {
+		cube  *Cube
+		setup []Move
+		depth int
+	}
+	queue := []node{{cube: start}}
+	seen := map[string]bool{start.String(): true}
+	protected := cfopSlots(start)
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		for auf := 0; auf < 4; auf++ {
+			setup := append(append([]Move(nil), current.setup...), aufMoves(auf)...)
+			probe := current.cube.clone()
+			probe.ApplyMoves(aufMoves(auf))
+			for _, candidate := range cfopDB.f2l {
+				if !matchesStickerPattern(probe, candidate.pattern) {
+					continue
+				}
+				after := probe.clone()
+				after.ApplyMoves(candidate.moves)
+				slots := cfopSlots(after)
+				if slots&protected != protected || slots == protected || !WhiteCrossSolved(after) {
+					continue
+				}
+				actions := append([]SolveAction(nil), candidate.actions...)
+				if len(setup) > 0 {
+					actions = append([]SolveAction{{Name: "Pair setup", Moves: setup}}, actions...)
+				}
+				moves := append(append([]Move(nil), setup...), candidate.moves...)
+				return moves, append([]string(nil), candidate.names...), actions, true
+			}
+		}
+		if current.depth == 2 {
+			continue
+		}
+		for yaw := 0; yaw < 4; yaw++ {
+			for _, text := range []string{"R U R'", "R U' R'", "R U2 R'"} {
+				trigger, _ := ParseMoves(text)
+				seq := fixedFrameMoves(append(append(yawMoves(yaw), trigger...), inverseSequence(yawMoves(yaw))...))
+				next := current.cube.clone()
+				next.ApplyMoves(seq)
+				if cfopSlots(next)&protected != protected || !WhiteCrossSolved(next) {
+					continue
+				}
+				key := next.String()
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				queue = append(queue, node{next, append(append([]Move(nil), current.setup...), seq...), current.depth + 1})
+			}
+		}
+	}
+	return nil, nil, nil, false
 }
 
 func solveCFOP(c *Cube) (*SolverResult, error) {
@@ -380,13 +440,20 @@ func solveCFOP(c *Cube) (*SolverResult, error) {
 	}
 	work, rotations, _ := canonical3x3(c)
 	result := &SolverResult{}
-	add := func(name string, names []string, moves []Move) {
+	add := func(name string, names []string, moves []Move, actions []SolveAction, explanation string) {
 		// Returned stage slices must not expose the immutable recognition cache.
 		moves = append([]Move(nil), moves...)
 		names = append([]string(nil), names...)
+		actions = append([]SolveAction(nil), actions...)
+		for i := range actions {
+			actions[i].Moves = append([]Move(nil), actions[i].Moves...)
+			if actions[i].pattern != nil {
+				actions[i].pattern = actions[i].pattern.clone()
+			}
+		}
 		work.ApplyMoves(moves)
 		result.Solution = append(result.Solution, moves...)
-		result.Stages = append(result.Stages, SolveStage{Name: name, Cases: names, Moves: moves, After: work.clone()})
+		result.Stages = append(result.Stages, SolveStage{Name: name, Cases: names, Moves: moves, After: work.clone(), Actions: actions, Explanation: explanation})
 	}
 	cross, ok := FindPattern(work, cfopTarget(0), nil, 8)
 	if !ok {
@@ -395,7 +462,7 @@ func solveCFOP(c *Cube) (*SolverResult, error) {
 	// The search used the canonical copy; replay the grip change exactly once
 	// from the user's original frame when recording the Cross checkpoint.
 	work = c.clone()
-	add("Cross", []string{"Optimal white cross"}, append(rotations, cross...))
+	add("Cross", []string{"Optimal white cross"}, append(rotations, cross...), nil, "Align the four white edges with their side centers using a shortest cross search.")
 	cfopOnce.Do(loadCFOPDatabase)
 	if cfopDB.err != nil {
 		return nil, cfopDB.err
@@ -403,46 +470,23 @@ func solveCFOP(c *Cube) (*SolverResult, error) {
 	for n := 1; n <= 4; n++ {
 		protected := cfopSlots(work)
 		if protected == 15 {
-			add(fmt.Sprintf("F2L %d", n), []string{"Skip"}, nil)
+			add(fmt.Sprintf("F2L %d", n), []string{"Skip"}, nil, nil, "This pair is already in place; keep it solved.")
 			continue
 		}
-		var chosen []Move
-		var names []string
-		found := false
-		for _, candidate := range cfopDB.f2l {
-			for auf := 0; auf < 4; auf++ {
-				probe := work.clone()
-				setup := aufMoves(auf)
-				probe.ApplyMoves(setup)
-				if !matchesStickerPattern(probe, candidate.pattern) {
-					continue
-				}
-				probe.ApplyMoves(candidate.moves)
-				if slots := cfopSlots(probe); slots&protected != protected || slots == protected || !WhiteCrossSolved(probe) {
-					continue
-				}
-				seq := OptimizeMoves(append(setup, candidate.moves...))
-				if !found || TurnCount(seq) < TurnCount(chosen) {
-					chosen = seq
-					names = candidate.names
-					found = true
-				}
+		chosen, names, actions, found := findF2LCase(work)
+		if !found {
+			return nil, fmt.Errorf("CFOP F2L %d has no recognized insertion", n)
+		}
+		after := work.clone()
+		after.ApplyMoves(chosen)
+		var slots []string
+		for slot, label := range []string{"FR", "FL", "BL", "BR"} {
+			if cfopSlots(after)&(1<<slot) != 0 && protected&(1<<slot) == 0 {
+				slots = append(slots, label)
 			}
 		}
-		if !found {
-			// Select the next unsolved pair and preserve every existing slot.
-			for slot := 0; slot < 4; slot++ {
-				if protected&(1<<slot) == 0 {
-					chosen, found = FindPattern(work, cfopTarget(protected|(1<<slot)), nil, 12)
-					names = []string{fmt.Sprintf("Pattern search · %s", []string{"FR", "FL", "BL", "BR"}[slot])}
-					break
-				}
-			}
-		}
-		if !found {
-			return nil, fmt.Errorf("CFOP F2L %d exceeded search bound", n)
-		}
-		add(fmt.Sprintf("F2L %d", n), names, chosen)
+		add(fmt.Sprintf("F2L %d", n), names, chosen, actions,
+			"Solve the "+strings.Join(slots, " and ")+" corner–edge pair. Free trapped pieces, align their stickers, then use the pictured case to insert without disturbing finished pairs.")
 		if cfopSlots(work)&protected != protected || cfopSlots(work) == protected || !WhiteCrossSolved(work) {
 			return nil, fmt.Errorf("CFOP F2L checkpoint failed")
 		}
@@ -458,7 +502,14 @@ func solveCFOP(c *Cube) (*SolverResult, error) {
 				if len(names) == 0 {
 					names = []string{"Skip"}
 				}
-				add(stage.name, names, candidate.moves)
+				why := "Match the yellow sticker pattern and orient the last layer while keeping all four pairs solved."
+				if stage.name == "PLL" {
+					why = "Match the side sticker cycle and permute the last layer, then align the top face."
+				}
+				if len(candidate.moves) == 0 {
+					why = "This last-layer step is already complete."
+				}
+				add(stage.name, names, candidate.moves, candidate.actions, why)
 				found = true
 				break
 			}
