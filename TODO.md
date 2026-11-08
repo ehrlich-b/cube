@@ -12,8 +12,8 @@ recoverable playback. The white-layer sublesson remains explicit via `--goal fir
 - Move engine: correct, NxN, covered by fuzz + invariant tests ✅
 - CFEN verify / optimize: working ✅
 - Find: coordinate IDA* for exact/wildcard 3×3 targets, restricted moves and BFS fallback ✅
-- Algorithm DB: **108 unique entries, all with verified inverse-to-solved patterns**;
-  115/159 CSV rows accepted, 12 merged, 44 quarantined with reasons ✅
+- Algorithm DB: **129 unique entries, all with verified inverse-to-solved patterns**;
+  136/180 CSV rows accepted, 12 merged, 44 quarantined with reasons ✅
   Counts checked against [import-report.json](./alg_dumps/import-report.json) by Go tests.
 - White first layer: cross + four corners, rotations, saved CFEN and recovery ✅
 - Physical 3×3 input validation and independent cubie/geometry oracles ✅

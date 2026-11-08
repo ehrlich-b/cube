@@ -392,11 +392,11 @@ method, parity examples and saved-state usage.
 
 ## Algorithm database and CFOP
 
-The nine CSV files contain **159 rows** (including an empty `zz_misc.csv`). The
-reproducible importer accepts **115**, merges **12** duplicate move sequences
+The ten CSV files contain **180 rows** (including an empty `zz_misc.csv`). The
+reproducible importer accepts **136**, merges **12** duplicate move sequences
 across files/categories, and quarantines **44** with original rows and reasons
 in [quarantine.json](./alg_dumps/quarantine.json). Together with the five existing
-algorithms this produces **108 unique entries: 94 for 3×3, 14 for other sizes**.
+algorithms this produces **129 unique entries: 115 for 3×3, 14 for other sizes**.
 Every entry has a concrete inverse-to-solved CFEN recognition pattern and passes
 CFEN verification. The importer also checks that 3×3 OLL/PLL preserve F2L,
 PLL preserves orientation, and F2L preserves the cross. Independent named
@@ -407,14 +407,14 @@ validate the claimed 2×2/big-cube case or parity description.
 
 | Category | Entries |
 |---|---:|
-| F2L / OLL / PLL | 23 / 39 / 18 |
+| F2L / OLL / PLL | 23 / 57 / 21 |
 | Trigger / Advanced | 8 / 7 |
 | Roux CMLL / LSE | 2 / 2 |
 | 2×2 CLL / EG1 / EG2 / OLL / PBL | 6 / 1 / 1 / 1 / 2 |
 | 4×4 / 5×5 / 6×6 parity | 2 / 1 / 1 |
 
 Counts are category memberships; merged entries preserve aliases, categories,
-and file/row provenance. **22 inverse pairs and 7 mirror pairs** are detected
+and file/row provenance. **26 inverse pairs and 8 mirror pairs** are detected
 from exact sticker permutations (including self-inverse/self-mirror cases).
 Unknown relationships stay empty. Mirror means reflection in the left/right
 plane; this does not claim every familiar case mirror matches without AUF.
@@ -635,8 +635,9 @@ their own runtime memory; they do not share a buffer.
 
 The WASM binary embeds no solver tables. Kociemba, 2x2 reduction and pattern
 search fetch the coordinates on first use; 4x4–7x7 reduction also fetches only
-the selected size's table. The CFOP comparison also loads the coordinate asset. Basic interaction, beginner lessons, CFOP and solved
-cubes in any orientation need no table download. Verified compressed assets
+the selected size's table. The CFOP comparison also loads the coordinate asset.
+Basic interaction, beginner lessons, CFOP stage planning and solved cubes in any
+orientation need no table download. Verified compressed assets
 remain in a page-lifetime cache, bounded by the manifest's 4,544,007 bytes for
 all five assets. Repeat solves and returning to a loaded size work without
 another table download, including after worker cancellation; a page reload

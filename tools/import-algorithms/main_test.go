@@ -94,7 +94,7 @@ func TestCommittedDatabaseIsReproducibleAndVerified(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Files != 9 || report.Rows != 159 || report.Imported+report.Quarantined != report.Rows || len(db) != 5+report.Imported-report.Merged {
+	if report.Files != 10 || report.Rows != 180 || report.Imported+report.Quarantined != report.Rows || len(db) != 5+report.Imported-report.Merged {
 		t.Fatalf("unaccounted input: %+v", report)
 	}
 	for name, value := range map[string]any{"internal/cube/algorithms_data.json": db, "alg_dumps/quarantine.json": quarantine, "alg_dumps/import-report.json": report} {

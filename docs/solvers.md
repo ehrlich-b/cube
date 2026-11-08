@@ -109,7 +109,8 @@ first use with an empty cache copies those exact bytes to the user's cache
 directory under `cube/`; `CUBE_CACHE_DIR` overrides that directory. The browser
 WASM embeds no solver tables: Kociemba, 2×2 reduction and pattern search lazily
 fetch `coordinates-web-v1.bin.gz` (3,010,837 bytes); 4×4–7×7 reduction also
-fetches the selected size's `nxn-N-v1.bin.gz`. Basic turns, beginner/CFOP and
+fetches the selected size's `nxn-N-v1.bin.gz`. The CFOP comparison also loads
+the coordinate asset. Basic turns, beginner lessons, CFOP stage planning and
 solved cubes in any grip need no table download. Verified compressed assets
 stay cached for the page's lifetime (at most 4,544,007 bytes across all sizes),
 so replacing or canceling workers does not require another download. Reloading
@@ -332,7 +333,7 @@ checks every sticker against the solved center frame. Embedded setup trees and
 commutators are compared with full regeneration in the unit tests. See
 [NxN examples and measurements](../examples/solving.md#solve-other-sizes).
 Beginner, CFOP, optimal search and lessons still support 3×3 only.
-`solving_db.go` remains an unwired historical experiment. All 108 database
+`solving_db.go` remains an unwired historical experiment. All 129 database
 entries carry inverse-to-solved verification patterns; 44 raw rows are quarantined.
 Shorter big-cube solutions, dimensions above 7, stronger deep optimal search and human usability work remain
 future milestones.
