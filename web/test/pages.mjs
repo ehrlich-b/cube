@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { chromium } from "playwright";
-import { exportPages, readRuntimeAssets } from "../build-pages.mjs";
+import { exportPages, readRuntimeAssets, exportedFiles } from "../build-pages.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const scratch = process.env.CUBE_WEB_EVIDENCE || (process.env.CUBE_EVIDENCE_DIR ? path.resolve(process.env.CUBE_EVIDENCE_DIR, "pages") : path.join(root, ".scratch"));
@@ -29,7 +29,7 @@ async function executable() {
 
 async function artifact(directory) {
   const files = new Map();
-  for (const name of await readdir(directory)) {
+  for (const name of await exportedFiles(directory)) {
     assert.ok((await lstat(path.join(directory, name))).isFile(), `Pages contains only regular runtime files: ${name}`);
     files.set(name, await readFile(path.join(directory, name)));
   }
@@ -40,18 +40,18 @@ async function artifact(directory) {
 function checkPaths(files) {
   const references = new Set(["index.html", ".nojekyll"]);
   for (const [name, bytes] of files) {
-    if (name !== "library" && !/\.(html|css|js|svg)$/.test(name)) continue;
+    if (!/\.(html|css|js|svg)$/.test(name)) continue;
     const text = bytes.toString("utf8");
-    const paths = (name === "library" || name.endsWith("html")) ? [...text.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(match => match[1]) :
+    const paths = name.endsWith("html") ? [...text.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(match => match[1]) :
       [...text.matchAll(/^\s*import\s+(?:[^"'\n]+\s+from\s+)?["']([^"']+)["']/gm), ...text.matchAll(/\bnew URL\(\s*["']([^"']+)["']/g), ...text.matchAll(/url\(\s*["']?([^\s)'";]+)/g)].map(match => match[1]);
     for (const reference of paths) {
       if (reference === "#library" || reference === "https://gitlab.com/ehrlich-b/cube") continue;
-      assert.ok(reference.startsWith("./"), `${name}: relative asset/link ${reference}`);
-      if (reference === "./") continue;
-      const url = new URL(reference, site);
+      assert.ok(reference.startsWith("./") || reference.startsWith("../"), `${name}: relative asset/link ${reference}`);
+      const url = new URL(reference, new URL(name, site));
       assert.equal(url.origin, new URL(site).origin);
       assert.ok(url.pathname.startsWith("/cube/"), `${reference} stays in the project subpath`);
-      const asset = url.pathname.slice("/cube/".length);
+      let asset = url.pathname.slice("/cube/".length) || 'index.html';
+      if (asset === 'library' || asset === 'library/') asset = 'library/index.html';
       assert.ok(files.has(asset), `${name} references exported asset ${asset}`);
       references.add(asset);
     }
@@ -160,7 +160,7 @@ try {
   await context.route("**/*", async route => {
     const request = route.request(), url = new URL(request.url());
     const asset = url.pathname === "/cube/" ? "index.html" : url.pathname.slice("/cube/".length);
-    const permitted = url.origin === new URL(site).origin && url.pathname.startsWith("/cube/") && !asset.includes("/") && files.has(asset) && asset !== ".nojekyll";
+    const permitted = url.origin === new URL(site).origin && url.pathname.startsWith("/cube/") && files.has(asset) && asset !== ".nojekyll";
     requests.push({ url: url.href, asset, method: request.method() });
     if (!permitted || request.method() !== "GET") {
       failures.push(url.href);
@@ -455,7 +455,7 @@ try {
   // Change WASM alone, then JS alone: the entire graph must get new URLs.
   // Seed the old URL namespace with poisoned binaries to simulate a stale cache.
   assert.ok(files.has(".nojekyll"), "Jekyll processing is disabled in the export");
-  const stableFiles = ["index.html", "library", ".nojekyll", "version.json"];
+  const stableFiles = ["index.html", "library/index.html", ".nojekyll", "version.json"];
   for (const name of files.keys()) if (!stableFiles.includes(name)) assert.match(name, /\.[a-f0-9]{16}\./, `Fingerprint ${name}`);
   const source = await readRuntimeAssets(path.join(root, "web"));
   const baseline = path.join(temporary, "baseline");

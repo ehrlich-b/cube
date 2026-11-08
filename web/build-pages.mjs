@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
@@ -12,6 +12,18 @@ export async function readRuntimeAssets(directory) {
   const assets = new Map();
   for (const name of runtimeAssets) assets.set(name, await readFile(path.join(directory, name)));
   return assets;
+}
+
+// Return relative regular-file paths, including the library directory index.
+export async function exportedFiles(directory, prefix = "") {
+  const files = [];
+  for (const entry of await readdir(path.join(directory, prefix), { withFileTypes: true })) {
+    const name = path.posix.join(prefix, entry.name);
+    if (entry.isDirectory()) files.push(...await exportedFiles(directory, name));
+    else if (entry.isFile()) files.push(name);
+    else throw new Error(`Nonregular runtime file: ${name}`);
+  }
+  return files.sort();
 }
 
 // One fingerprint covers the whole module graph, including Go's matching runtime.
@@ -33,17 +45,20 @@ export async function exportPages(assets, destination) {
   const hash = createHash("sha256");
   for (const name of runtimeAssets) hash.update(name).update("\0").update(assets.get(name)).update("\0").update(prepared.get(name)).update("\0");
   const version = hash.digest("hex").slice(0, 16);
-  const names = new Map(runtimeAssets.map(name => [name, name === "library.html" ? "library" : name === "index.html" ? name : `${path.parse(name).name}.${version}${path.extname(name)}`]));
+  const names = new Map(runtimeAssets.map(name => [name, name === "library.html" ? "library/index.html" : name === "index.html" ? name : `${path.parse(name).name}.${version}${path.extname(name)}`]));
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
   for (const [name, bytes] of prepared) {
     let body = bytes;
     if (/\.(html|css|js|svg)$/.test(name)) {
+      const base = name === "library.html" ? "../" : "./";
       body = bytes.toString("utf8").replace(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g, (reference, asset) => {
         if (!names.has(asset)) throw new Error(`Unknown runtime asset ${asset} in ${name}`);
-        return `./${names.get(asset)}`;
+        return `${base}${names.get(asset)}`;
       });
+      if (name === "library.html") body = body.replaceAll('href="./"', 'href="../"').replaceAll('href="./library"', 'href="./"');
     }
+    await mkdir(path.dirname(path.join(destination, names.get(name))), { recursive: true });
     await writeFile(path.join(destination, names.get(name)), body);
   }
   await writeFile(path.join(destination, "version.json"), JSON.stringify({ version }) + "\n");

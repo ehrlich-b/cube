@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, readdir, readlink, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readlink, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import http from "node:http";
 import net from "node:net";
 import { gunzipSync } from "node:zlib";
 import { chromium } from "playwright";
-import { exportPages, readRuntimeAssets, runtimeAssets } from "../build-pages.mjs";
+import { exportPages, readRuntimeAssets, runtimeAssets, exportedFiles } from "../build-pages.mjs";
 import { sealRelease, sha256 } from "../build-release.mjs";
 import { checkReleaseBytes, measureReleaseBytes } from "./release-bytes.mjs";
 
@@ -38,15 +38,15 @@ async function artifact() {
   const expected = path.join(output, "expected-runtime");
   await exportPages(await readRuntimeAssets(path.join(root, "web")), expected);
   assert.equal(JSON.parse(await readFile(path.join(expected, "version.json"))).version, release.version);
-  for (const name of await readdir(expected)) assert.deepEqual(await readFile(path.join(candidate, name)), await readFile(path.join(expected, name)), name);
+  for (const name of await exportedFiles(expected)) assert.deepEqual(await readFile(path.join(candidate, name)), await readFile(path.join(expected, name)), name);
   assert.equal(Object.keys(release.files).length, runtimeAssets.length + 2);
   assert.equal(release.bytes.lazy, Object.values(release.files).filter(file => file.lazy).reduce((sum, file) => sum + file.bytes, 0));
   const measured = measureReleaseBytes(new Map(await Promise.all(Object.keys(release.files).map(async name => [name, await readFile(path.join(candidate, name))]))));
   assert.deepEqual(release.bytes, measured.bytes, "independent release asset byte totals");
   checkReleaseBytes(measured.bytes);
-  const listed = new Set((await readdir(candidate)));
+  const listed = new Set(await exportedFiles(candidate));
   for (const [name, receipt] of Object.entries(release.files)) {
-    if (name !== "library" && !/\.(html|css|js|svg)$/.test(name)) continue;
+    if (!/\.(html|css|js|svg)$/.test(name)) continue;
     const body = await readFile(path.join(candidate, name), "utf8");
     assert.doesNotMatch(body.replaceAll('https://gitlab.com/ehrlich-b/cube', ''), /(?:\b(?:fetch|importScripts)\s*\(|\bnew URL\s*\(|\bfrom\s+|\bimport\s+|\b(?:src|href)=)["'](?:https?:)?\/\//, `${name}: no runtime CDN/API`);
     for (const [, asset] of body.matchAll(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|json))\b/g)) assert.ok(listed.has(asset), `${name} -> ${asset}`);
@@ -119,7 +119,10 @@ async function fixture() {
 
 async function headers({ origin, a }) {
   const rows = [];
-  for (const name of ["", "index.html", "library", "version.json", "release.json"]) {
+  const redirect = await request(`${origin}/library`);
+  assert.equal(redirect.status, 308);
+  assert.equal(new URL(redirect.headers.location, origin).pathname, '/library/');
+  for (const name of ["", "index.html", "library/", "library/index.html", "version.json", "release.json"]) {
     for (const encoding of ["identity", "gzip"]) {
       const response = await request(`${origin}/${name}`, encoding);
       assert.equal(response.status, 200);
@@ -129,7 +132,7 @@ async function headers({ origin, a }) {
       assert.equal(response.headers["content-encoding"], encoding === "gzip" ? "gzip" : undefined);
       if (encoding === "gzip") assert.match(response.headers.vary, /Accept-Encoding/);
       const body = encoding === "gzip" ? gunzipSync(response.body) : response.body;
-      assert.deepEqual(body, await readFile(path.join(a.directory, name || "index.html")));
+      assert.deepEqual(body, await readFile(path.join(a.directory, name === 'library/' ? 'library/index.html' : name || "index.html")));
       rows.push({ name, encoding, status: response.status, headers: response.headers });
     }
   }
@@ -320,7 +323,7 @@ async function browserTests({ host, origin, a }) {
   });
   const polling = (async () => {
     for (let index = 0; index < 40; index++) {
-      const name = ["", "index.html", "library", "version.json", "release.json"][index % 5];
+      const name = ["", "index.html", "library/index.html", "version.json", "release.json"][index % 5];
       const response = await request(`${origin}/${name}`);
       assert.equal(response.status, 200, "document stays available throughout rollback");
       const allowed = await Promise.all([candidate, a.directory].map(directory => readFile(path.join(directory, name || "index.html"))));

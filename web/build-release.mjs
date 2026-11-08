@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFile, readdir, writeFile, lstat } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { runtimeAssets } from "./build-pages.mjs";
+import { runtimeAssets, exportedFiles } from "./build-pages.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const run = (tool, args) => execFileSync(tool, args, { cwd: root, encoding: "utf8" }).trim();
@@ -19,12 +19,11 @@ export async function sealRelease(directory, { fixture = false } = {}) {
   const inputs = {};
   for (const name of run("git", ["ls-files"]).split("\n")) inputs[name] = sha256(await readFile(path.join(root, name)));
   const files = {};
-  for (const name of (await readdir(directory)).sort()) {
+  for (const name of await exportedFiles(directory)) {
     const file = path.join(directory, name);
-    if (!(await lstat(file)).isFile()) throw new Error(`Nonregular runtime file: ${name}`);
     const bytes = await readFile(file);
     files[name] = { bytes: bytes.length, sha256: sha256(bytes), lazy: /\.bin\.[a-f0-9]{16}\.gz$/.test(name) };
-    if (name === "library" || /\.(html|css|js|svg|wasm|json|txt)$/.test(name)) {
+    if (/\.(html|css|js|svg|wasm|json|txt)$/.test(name)) {
       const zipped = gzipSync(bytes, { level: 9, mtime: 0 });
       await writeFile(`${file}.gz`, zipped);
       files[name].gzipBytes = zipped.length;
@@ -48,7 +47,7 @@ export async function sealRelease(directory, { fixture = false } = {}) {
   await writeFile(path.join(directory, "release.json"), metadata);
   await writeFile(path.join(directory, "release.json.gz"), gzipSync(metadata, { level: 9, mtime: 0 }));
   const rows = [];
-  for (const name of (await readdir(directory)).sort()) rows.push(`${sha256(await readFile(path.join(directory, name)))}  ${name}`);
+  for (const name of await exportedFiles(directory)) rows.push(`${sha256(await readFile(path.join(directory, name)))}  ${name}`);
   await writeFile(path.join(directory, "SHA256SUMS"), rows.join("\n") + "\n");
   console.log(`Sealed ${release.release}: ${release.bytes.runtime} runtime bytes; ${release.bytes.initialGzip} initial gzip bytes`);
   return release;

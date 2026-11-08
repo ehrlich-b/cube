@@ -11,12 +11,25 @@ import re
 import shutil
 
 RELEASE = re.compile(r"[0-9a-f]{12}-[0-9a-f]{16}")
-DOCUMENTS = {"library", "library.gz", "index.html", "version.json", "release.json", "SHA256SUMS", ".nojekyll",
+DOCUMENTS = {"library/index.html", "library/index.html.gz", "index.html", "version.json", "release.json", "SHA256SUMS", ".nojekyll",
              "index.html.gz", "version.json.gz", "release.json.gz"}
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def runtime_files(stage):
+    files = {}
+    for p in stage.rglob('*'):
+        name = p.relative_to(stage).as_posix()
+        assert not p.is_symlink(), 'Symlink: ' + name
+        if p.is_dir():
+            assert name == 'library', 'Unexpected directory: ' + name
+        else:
+            assert p.is_file(), 'Nonregular file: ' + name
+            files[name] = p
+    return files
 
 
 def verify(stage):
@@ -31,15 +44,15 @@ def verify(stage):
     for row in rows:
         checksum, name = row.split("  ")
         assert re.fullmatch(r"[0-9a-f]{64}", checksum) and name not in manifest
-        assert re.fullmatch(r"[A-Za-z0-9_.-]+", name) and name != "SHA256SUMS"
+        assert (re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name in DOCUMENTS) and name != "SHA256SUMS"
         manifest[name] = checksum
-    assert set(manifest) == {p.name for p in stage.iterdir()} - {"SHA256SUMS"}
+    files = runtime_files(stage)
+    assert set(manifest) == set(files) - {"SHA256SUMS"}
     asset = re.compile(r"[A-Za-z0-9_.-]+\." + version + r"\.(?:html|js|css|svg|wasm|gz|png|webp|json|txt)(?:\.gz)?")
-    for p in stage.iterdir():
-        assert p.is_file() and not p.is_symlink(), "Nonregular file: " + p.name
-        assert p.name in DOCUMENTS or asset.fullmatch(p.name), "Unexpected asset: " + p.name
-        if p.name != "SHA256SUMS":
-            assert digest(p.read_bytes()) == manifest[p.name], "Checksum: " + p.name
+    for name, p in files.items():
+        assert name in DOCUMENTS or asset.fullmatch(name), "Unexpected asset: " + name
+        if name != "SHA256SUMS":
+            assert digest(p.read_bytes()) == manifest[name], "Checksum: " + name
     for name, receipt in meta["files"].items():
         data = (stage / name).read_bytes()
         assert len(data) == receipt["bytes"] and digest(data) == receipt["sha256"]
@@ -102,7 +115,7 @@ def main():
                 assert meta["release"] == release
                 destination = root / "releases" / release
                 assert not destination.exists(), "Release already exists"
-                assets = [p for p in stage.iterdir() if p.name not in DOCUMENTS]
+                assets = [p for name, p in runtime_files(stage).items() if name not in DOCUMENTS]
                 # Check every collision before installing any assets.
                 for p in assets:
                     target = root / "assets" / p.name
@@ -115,8 +128,10 @@ def main():
                             output.write(p.read_bytes())
                         target.chmod(0o644)
                 stage.chmod(0o755)
-                for p in stage.iterdir():
+                for p in runtime_files(stage).values():
                     p.chmod(0o644)
+                if (stage / 'library').is_dir():
+                    (stage / 'library').chmod(0o755)
                 (stage / "PREVIOUS").write_text(old + "\n")
                 (stage / "PREVIOUS").chmod(0o644)
                 os.rename(stage, destination)

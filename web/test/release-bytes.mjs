@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 export function measureReleaseBytes(files) {
   const assets = Object.fromEntries([...files].map(([name, body]) => [name, {
     bytes: body.length,
-    gzipBytes: (name === "library" || /\.(html|css|js|svg|wasm|json|txt)$/.test(name)) ? gzipSync(body, {level:9}).length : body.length,
+    gzipBytes: /\.(html|css|js|svg|wasm|json|txt)$/.test(name) ? gzipSync(body, {level:9}).length : body.length,
     lazy: /\.bin\.[a-f0-9]{16}\.gz$/.test(name),
   }]));
   return {

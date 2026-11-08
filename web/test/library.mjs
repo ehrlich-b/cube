@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
-import {execFileSync} from 'node:child_process';
-import http from 'node:http';
+import {execFileSync,spawn} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
@@ -15,26 +14,44 @@ await mkdir(evidence,{recursive:true});
 const destination=path.join(root,'dist/web');
 // Always test an export of the current sources, including stable /library.
 await exportPages(await readRuntimeAssets(path.join(root,'web')),destination);
-const server=http.createServer(async(req,res)=>{
- try {
-  const url=new URL(req.url,'http://localhost');
-  const name=decodeURIComponent(url.pathname).replace(/^\/cube\//,'')||'index.html';
-  assert.ok(!name.includes('..')&&!name.startsWith('/'));
-  const data=await readFile(path.join(destination,name));
-  res.setHeader('Content-Type',name==='library'?'text/html':({'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.svg':'image/svg+xml'})[path.extname(name)]||'application/octet-stream');
-  res.end(data);
- }catch{res.writeHead(404);res.end();}
-});
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const origin=`http://127.0.0.1:${server.address().port}/cube/`;
+// Exercise the documented server, without supplying MIME types or route rules.
+async function serve(directory){
+ const child=spawn('python3',['-u','-m','http.server','0','--bind','127.0.0.1','--directory',directory],{stdio:['ignore','pipe','pipe']});
+ child.stderr.resume();
+ const close=async()=>{if(child.exitCode!==null||!child.pid)return;const done=new Promise(resolve=>child.once('exit',resolve));child.kill();await done;};
+ try{
+  const port=await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error('Static server startup timed out')),10000);
+   child.once('error',error=>{clearTimeout(timeout);reject(error);});
+   child.once('exit',code=>{clearTimeout(timeout);reject(Error(`Static server exited ${code}`));});
+   let output='';child.stdout.on('data',data=>{output+=data;const match=output.match(/port (\d+)/);if(match){clearTimeout(timeout);resolve(Number(match[1]));}});
+  });
+  return {origin:`http://127.0.0.1:${port}/`,close};
+ }catch(error){await close();throw error;}
+}
+const servers=[];
 const report={head:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),cases:cases.length,viewports:[],qualifiers:'Local cached Chromium; engine state playback, no physical-device or animation performance claim.'};
 let browser;
 try{
+ servers.push(await serve(destination));
+ servers.push(await serve(path.dirname(destination)));
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});
  for(const width of [390,1440]){
+  const origin=width===390?servers[0].origin:`${servers[1].origin}web/`;
+  const redirect=await fetch(`${origin}library`,{redirect:'manual'});
+  assert.equal(redirect.status,301,'extensionless library redirects to its directory');
+  assert.equal(redirect.headers.get('location'),'/'+(width===390?'':'web/')+'library/');
+  for(const route of ['library','library/','library/index.html']){
+   const response=await fetch(`${origin}${route}`);
+   assert.equal(response.status,200);
+   assert.match(response.headers.get('content-type'),/^text\/html\b/);
+   assert.equal(await response.text(),await readFile(path.join(destination,'library/index.html'),'utf8'));
+  }
   const page=await browser.newPage({viewport:{width,height:1000}});
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',async dialog=>{errors.push(`Unexpected dialog: ${dialog.message()}`);await dialog.dismiss();});
-  await page.goto(`${origin}library`);
+  await page.goto(origin);
+  await page.locator('header a[href="./library"]').click();
+  assert.equal(page.url(),`${origin}library/`,'landing link opens the library document');
   await page.waitForFunction(()=>document.querySelector('#player').getAttribute('aria-busy')==='false');
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width}: no sideways scrolling`);
   assert.equal(await page.locator('.case').count(),12);
@@ -98,10 +115,10 @@ try{
   await fits();
   await page.goto(`${origin}library#OLL-57`);await page.waitForFunction(()=>document.querySelector('#player').getAttribute('aria-busy')==='false');
   assert.equal(await page.locator('#selected-id').textContent(),'OLL-57');
-  await page.goto(origin);assert.equal(await page.locator('header a[href="./library"]').count(),1,'discoverable landing link');
+  await page.locator('.brand').click();assert.equal(page.url(),origin,'library home link');
   assert.deepEqual(errors,[]);
-  report.viewports.push({width,caseCount:78,wasm,filterStates:['all','OLL','Dot','name','1','0','limit'],playback:['one tap for all 78','step','back','speed','reset','selection cancellation','deep link'],overflow:false,dialogs:0});
+  report.viewports.push({width,staticServer:'python3 -m http.server',mount:width===390?'/':'/web/',libraryMime:'text/html',landingNavigation:true,caseCount:78,wasm,filterStates:['all','OLL','Dot','name','1','0','limit'],playback:['one tap for all 78','step','back','speed','reset','selection cancellation','deep link'],overflow:false,dialogs:0});
   await page.close();console.log(`PASS ${width}px: 78 engine inverses, all case buttons, filters, playback, no overflow or dialogs`);
  }
  await writeFile(path.join(evidence,'library-browser.json'),JSON.stringify(report,null,2)+'\n');
-}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+}finally{await browser?.close();for(const server of servers)await server.close();}

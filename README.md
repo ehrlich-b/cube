@@ -510,7 +510,8 @@ The static [cube playground](./web/) uses the real Go engine compiled to
 WebAssembly. The build bundles locked local renderer dependencies; the exported
 site runs entirely from its own static files.
 
-The `/library` page lists all 21 PLL and 57 OLL cases with top-view pictures,
+The `/library` page (served from `library/index.html`, with a redirect to
+`/library/` on ordinary static servers) lists all 21 PLL and 57 OLL cases with top-view pictures,
 name and pattern filters, and one-tap cube playback with step, back and speed
 controls. Recognition pictures and hints come from engine stickers. Algorithms
 are checked against independent named physical fixtures and exact inverse
@@ -602,7 +603,7 @@ worker's setup/search. Go tests, vet, all 133 CLI E2E cases and both 200-state
 independent Kociemba/CFOP oracles also passed under background QoS.
 
 `make web-pages` rebuilds `dist/web` from a fixed list of runtime files. It
-includes `index.html` and `.nojekyll`, fingerprints every other asset with a
+includes `index.html`, `library/index.html` and `.nojekyll`, fingerprints every other asset with a
 SHA-256 digest of the complete release, and rewrites the HTML, module imports,
 worker URLs, WASM URL and lazy solver data URLs to those relative filenames.
 Changing JS, WASM or a solver asset gives the entire dependency graph new URLs,
