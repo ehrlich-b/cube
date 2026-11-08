@@ -9,6 +9,7 @@ const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSess
 const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
 const { createShowcaseInspector } = await import(new URL("./showcase-inspector.js", import.meta.url));
+const { createShowcaseCompare } = await import(new URL("./showcase-compare.js", import.meta.url));
 const { validateReceipt } = await import(new URL("./solve-receipt.js", import.meta.url));
 const { solverAssets } = await import(new URL("./solver-assets.js", import.meta.url));
 
@@ -46,6 +47,20 @@ const inspector = createShowcaseInspector($("solve-inspector"), {
     $("state-label").textContent = inspecting ? `Inspecting ${inspecting}` : state.solved ? "● Solved" : "● Mixed";
   },
 });
+const comparison = createShowcaseCompare($("method-compare"), {
+  currentReceipt: () => inspector.snapshot().receipt,
+  available: () => !!engine && !busy && !job && !restoring && !running && size === 3 && dimension === 3,
+  canSelect: () => !!engine && !busy && !job && !restoring && !running && !view.drag && size === 3 && dimension === 3,
+  module: () => engine?.module,
+  select: async row => {
+    inspector.clear(); invalidateInput(); clearSequence();
+    freshState(row.frames[0]);
+    await prepareSequence(row.receipt.moves, "SOLUTION", `Your path to solved · ${row.method}`, row.receipt.resultingCFEN, [], row.frames);
+    inspector.show(row.receipt); updateControls();
+    $("solve-inspector").querySelector('[data-inspect-before]').focus();
+    notice(`${row.label} result ready. Play or inspect either end.`);
+  },
+});
 const primaryControls = ["scramble", "solve", "solve-method", "size", "turn-layer", "turn-width", "slice-rail", "reset", "run-algorithm", "start-lesson", "find", "import", "export", "save-session", "open-session"];
 
 function notice(message, error = false) {
@@ -66,6 +81,7 @@ function updateControls(persist = true) {
   $("redo").disabled = locked || historyIndex === history.length - 1;
   const inspecting = inspector.active();
   inspector.refresh();
+  comparison.refresh();
   $("back-step").disabled = inspecting || locked || !!job || !sequence || sequence.index === 0;
   $("step").disabled = inspecting || locked || !!job || !sequence || sequence.index === sequence.moves.length;
   $("play").disabled = inspecting || !engine || !!job || pendingTurns.length > 0 || !sequence || (busy && !running) || (!running && sequence.index === sequence.moves.length);
@@ -1109,7 +1125,7 @@ function renderLog() {
   }
   if(end<history.length) {const more=document.createElement("span");more.textContent=`+${history.length-end} more`;log.append(more);}
 }
-globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,inspection:inspector.snapshot(),receipt:inspector.snapshot().receipt,session:structuredClone(sessionData()),camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension===4?hyperView.export():null,rendered:dimension===4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
+globalThis.cubeExplorer = Object.freeze({snapshot:()=>({...adapter.snapshot(),historyIndex,historyLength:history.length,comparison:comparison.snapshot(),inspection:inspector.snapshot(),receipt:inspector.snapshot().receipt,session:structuredClone(sessionData()),camera:{pitch:view.pitch,yaw:view.yaw},seed:$("mix-seed").value,log:{states:history.map(frame=>frame.cfen),labels:[...historyLabels],index:historyIndex},dimension,hyperView:dimension===4?hyperView.export():null,rendered:dimension===4?state?.ids:view.size===3?view.committedFaces():state?.faces}), cancel:()=>job?.cancel()});
 
 globalThis.hyperExplorer = Object.freeze({pick:(x,y)=>hyperView?.pick(x,y),screenPoint:i=>hyperView?.screenPoint(i),referencePick:(x,y)=>hyperView?.referencePick(x,y),visiblePixelMatches:(x,y,id)=>hyperView?.visiblePixelMatches(x,y,id),settings:()=>hyperView?.export(),drawCalls:()=>hyperView?.renderer?.info.render.calls, diagnostics:()=>hyperView?{width:hyperView.renderer.domElement.width,height:hyperView.renderer.domElement.height,pixelRatio:hyperView.renderer.getPixelRatio(),aspect:hyperView.camera.aspect}:null});
 

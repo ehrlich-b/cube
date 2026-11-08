@@ -1,4 +1,5 @@
 import { createReceiptView, validateReceipt, sourceAssetID } from './solve-receipt.js';
+import { createShowcaseCompare } from './showcase-compare.js';
 import { createShowcaseInspector } from './showcase-inspector.js';
 import { createDemoOwnership } from './showcase-demo.js';
 import { PuzzleAdapter, practiceMix } from './puzzle-adapter.js';
@@ -24,7 +25,7 @@ const colors = { W:'#fffcef', Y:'#f3d45d', R:'#e7604c', O:'#f3a44d', B:'#6aa7db'
 const adapter = new PuzzleAdapter();
 const receiptView = createReceiptView($('run-receipt'), {moves:$('moves'),time:$('time')});
 let receipt = null;
-function clearReceipt(message) { receipt = null; inspector.clear(); receiptView.clear(message); }
+function clearReceipt(message) { receipt = null; inspector.clear(); receiptView.clear(message); comparison.refresh(); }
 let state, history = [], revision = 0, id = 0, worker, job;
 let manualActive = false;
 const manualQueue = [];
@@ -51,12 +52,26 @@ const inspector = createShowcaseInspector($('solve-inspector'), {
   },
 });
 const receiptStates = new Map();
+const comparison = createShowcaseCompare($('method-compare'), {
+  currentReceipt: () => receipt,
+  available: () => !!state && state.size === 3 && !manualActive && !job && !demo.snapshot().playing,
+  canSelect: () => !!state && state.size === 3 && !manualActive && !job && !demo.snapshot().playing,
+  select: async row => {
+    demo.take(); invalidateInput();
+    render(row.frames[0], null, true);
+    receipt = row.receipt; receiptView.show(receipt);
+    receiptStates.clear(); receiptStates.set(receipt.initialCFEN,row.frames[0]); receiptStates.set(receipt.resultingCFEN,row.frames.at(-1));
+    inspector.show(receipt);
+    $('status').textContent = `${row.label} result selected`;
+    $('solve-inspector').querySelector('[data-inspect-before]').focus();
+  },
+});
 function render(next, move = null, reset = false) {
   state = next; adapter.commit(next);
   if (reset) history = [{cfen:next.cfen, move:null}];
   else history.push({cfen:next.cfen, move});
   displayCube(next);
-  inspector.refresh();
+  inspector.refresh(); comparison.refresh();
 }
 function displayCube(next) {
   for (const face of document.querySelectorAll('#cube [data-face]')) {
@@ -122,7 +137,7 @@ async function startDemo(ticket = demo.ticket()) {
     if (!demo.accepts(ticket)) return;
     $('status').textContent = 'Playing solution…';
     if (!await playback(solution.frames, result.moves, ticket)) return;
-    $('status').textContent = 'Solved'; demo.complete(ticket); inspector.refresh();
+    $('status').textContent = 'Solved'; demo.complete(ticket); inspector.refresh(); comparison.refresh();
   } catch (error) {
     if (error.name === 'AbortError' || !demo.accepts(ticket)) return;
     $('status').textContent = error.message; demo.fail(ticket); clearReceipt('Solve unavailable');
@@ -144,7 +159,7 @@ async function userAction(action) {
         $('status').textContent = state.solved ? 'Solved' : 'Ready to solve';
       } catch (error) { if (error.name !== 'AbortError') {clearReceipt('Solve unavailable'); $('status').textContent = error.message;} }
     }
-  } finally { manualActive = false; lock(false); inspector.refresh(); }
+  } finally { manualActive = false; lock(false); inspector.refresh(); comparison.refresh(); }
 }
 async function mix() {
   const size = Number($('size').value);
@@ -210,7 +225,7 @@ function pauseDemo() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseDemo(); });
 motion.addEventListener('change', () => { if (motion.matches) pauseDemo(); });
 // Read-only diagnostics use the same committed state as the visible stickers.
-globalThis.cubeShowcase = Object.freeze({snapshot:() => ({...adapter.snapshot(), ownership:demo.snapshot(), history:structuredClone(history), receipt:structuredClone(receipt), inspection:inspector.snapshot(), pending:!!job, manualActive})});
+globalThis.cubeShowcase = Object.freeze({snapshot:() => ({...adapter.snapshot(), ownership:demo.snapshot(), history:structuredClone(history), receipt:structuredClone(receipt), inspection:inspector.snapshot(), comparison:comparison.snapshot(), pending:!!job, manualActive})});
 document.body.dataset.demoState = 'loading';
 $('demo-control').textContent = motion.matches || document.hidden ? 'Play demo' : 'Take control';
 // Two frames allow the stage to paint before starting the real worker.
