@@ -3,7 +3,7 @@ import { PuzzleAdapter, practiceMix } from './puzzle-adapter.js';
 import { examples, timings, machine } from './showcase-data.js';
 // Existing shared links belonged to the explorer; keep their complete fragment.
 function openSessionLink() {
-  if (!location.hash || location.hash === '#library') return;
+  if (!location.hash || ['#library', '#engine-showcase'].includes(location.hash)) return;
   const explorer = new URL(document.querySelector('.explore').href);
   explorer.hash = location.hash;
   location.replace(explorer.href);
@@ -41,7 +41,7 @@ function render(next, move = null, reset = false) {
   state = next; adapter.commit(next);
   if (reset) history = [{cfen:next.cfen, move:null}];
   else history.push({cfen:next.cfen, move});
-  for (const face of document.querySelectorAll('[data-face]')) {
+  for (const face of document.querySelectorAll('#cube [data-face]')) {
     face.style.gridTemplateColumns = `repeat(${next.size}, 1fr)`;
     face.replaceChildren(...next.faces[face.dataset.face].map(color => { const tile = document.createElement('span'); tile.style.background = colors[color]; return tile; }));
   }
@@ -157,7 +157,7 @@ $('demo-control').onclick = () => {
     void startDemo(ticket);
   }
 };
-for (const face of document.querySelectorAll('[data-face]')) {
+for (const face of document.querySelectorAll('#cube [data-face]')) {
   face.addEventListener('click', () => manualTurn(face.dataset.face));
   face.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); manualTurn(face.dataset.face); }

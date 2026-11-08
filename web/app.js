@@ -1,5 +1,5 @@
 if (document.body.classList.contains("landing")) {
-  await import(new URL("./showcase.js", import.meta.url));
+  await Promise.all([import(new URL("./showcase.js", import.meta.url)), import(new URL("./strategies.js", import.meta.url))]);
 } else {
 const { parseSize, capabilities } = await import(new URL("./cube-contract.js", import.meta.url));
 const { loadEngine } = await import(new URL("./engine.js", import.meta.url));

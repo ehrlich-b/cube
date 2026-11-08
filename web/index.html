@@ -2,14 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f4ef"><meta name="description" content="A cube you can play and a solver you can use.">
-  <title>Cube — play the solver</title><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./showcase.css"><link rel="stylesheet" href="./style.css">
+  <meta name="theme-color" content="#f5f4ef"><meta name="description" content="Learn beginner, CFOP and Roux solving strategies on a live cube.">
+  <title>Cube — learn your next move</title><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./showcase.css"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./strategies.css">
 </head>
 <body class="landing">
-  <header><a class="brand" href="./"><img src="./icon.svg" alt=""> cube<span>.</span></a><a href="#library">Library ↓</a></header>
+  <header><a class="brand" href="./"><img src="./icon.svg" alt=""> cube<span>.</span></a><nav><button id="notation-toggle" aria-expanded="false" aria-controls="notation-primer">Notation ↗</button><a href="#library">Use in code ↓</a></nav></header>
   <main>
-    <section class="hero" aria-label="Cube playground">
-      <div class="hero-copy"><p class="eyebrow">THE CUBE SOLVER</p><h1>Make a mess.<br>Watch the engine work.</h1><p>A cube solver you can play with. A Go engine you can build with.</p><div class="hero-actions"><a class="case-link" href="./case.html">Find routes for your case <span>↗</span></a><a class="code-link" href="#library">Use this cube in code <span>↓</span></a><a class="explore" href="./explorer.html">Open explorer <span>↗</span></a></div></div>
+    <section class="strategies" aria-labelledby="strategies-title">
+      <div class="strategy-heading"><div><p class="eyebrow">LESS GUESSING. MORE SOLVING.</p><h1 id="strategies-title">There’s a method to the moves.</h1><p>Learn the patterns. See the turns. Make your next move.</p></div><span class="strategy-edition">THE 3 × 3 FIELD GUIDE<br>01 / CHOOSE YOUR PATH</span></div>
+      <div class="method-cards" aria-label="Solving methods">
+        <button data-method="beginner" aria-pressed="true"><span class="method-number">01</span><span><strong>Beginner</strong><small>Layer by layer</small><span class="method-description">One piece. One checkpoint.</span></span><span class="method-arrow">↗</span></button>
+        <button data-method="cfop" aria-pressed="false"><span class="method-number">02</span><span><strong>CFOP</strong><small>Cross · F2L · OLL · PLL</small><span class="method-description">Pair up. Pick up speed.</span></span><span class="method-arrow">↗</span></button>
+        <button data-method="roux" aria-pressed="false"><span class="method-number">03</span><span><strong>Roux</strong><small>Two blocks · corners · six edges</small><span class="method-description">Build blocks. Think freely.</span></span><span class="method-arrow">↗</span></button>
+      </div>
+      <section id="notation-primer" hidden aria-labelledby="notation-title"><div class="primer-heading"><div><p class="eyebrow">READ THE MOVES</p><h2 id="notation-title">A letter. A layer. A turn.</h2></div><button id="notation-close">Close primer ↑</button></div><p>Clockwise means looking straight at the face you turn. A prime (′) reverses it; 2 means a half turn. Lowercase turns two layers. Keep your grip unless you see x, y or z.</p><div id="notation-groups"></div></section>
+      <div class="lesson-toolbar"><p><strong id="method-title">Beginner</strong><span id="method-summary">Layer by layer</span></p><button id="start-guided" disabled>Start from a scramble →</button></div>
+      <nav id="strategy-stages" aria-label="Method stages"></nav>
+      <div class="strategy-workspace" id="walkthrough">
+        <section class="cube-card strategy-view" aria-label="Walkthrough live cube"><div class="strategy-cube-top"><span class="live-dot">LIVE PRACTICE</span><output id="lesson-state">Loading…</output><button id="lesson-net" aria-pressed="false">Show net</button></div><div id="stage" class="stage" tabindex="0" aria-label="Live lesson cube; drag background or use arrow keys to orbit"><div class="cube-shadow"></div><div id="lesson-camera" class="camera"><div id="lesson-cube" class="cube"></div></div></div><div id="lesson-flat" class="net" hidden aria-label="Lesson cube net"></div><div class="lesson-caption"><span id="case-name">White cross · aligned edge</span><button id="lesson-center">Center view ↺</button></div><div class="lesson-transport"><button id="lesson-back" aria-label="Back one move" disabled>←</button><button id="lesson-play" disabled>Play turns</button><button id="lesson-step" aria-label="Step one move" disabled>→</button><output id="lesson-progress">0 / 0</output><label>Speed <select id="lesson-speed"><option value="500">Slow</option><option value="260" selected>Normal</option><option value="60">Fast</option></select></label></div><div id="lesson-moves" aria-label="Algorithm moves"></div><p id="lesson-notice" role="status">Preparing your first case…</p></section>
+        <section class="strategy-instructions" aria-labelledby="stage-title"><p class="eyebrow" id="stage-number">01 / 07</p><h2 id="stage-title">White cross</h2><dl><dt>THE GOAL</dt><dd id="stage-goal"></dd><dt>LOOK FOR</dt><dd id="stage-look"></dd></dl><p id="stage-tip"></p><div id="guided-actions"></div><div class="case-heading"><h3 id="cases-title">Try a case</h3><span id="cases-count"></span></div><div id="strategy-cases"></div><button id="more-cases" hidden></button><div class="stage-bottom"><button id="lesson-reset" disabled>Reset case ↺</button><button id="next-stage" disabled>Next stage →</button></div></section>
+      </div>
+      <p class="practice-note" id="practice-note">Practice cases start independently. Choose “Start from a scramble” to follow a complete beginner solve.</p>
+    </section>
+    <section id="engine-showcase" class="hero" aria-label="Cube playground">
+      <div class="hero-copy"><p class="eyebrow">THE ENGINE AT WORK</p><h1>Now, let the<br>engine take a turn.</h1><p>A cube solver you can play with. A Go engine you can build with.</p><div class="hero-actions"><a class="case-link" href="./case.html">Find routes for your case <span>↗</span></a><a class="code-link" href="#library">Use this cube in code <span>↓</span></a><a class="explore" href="./explorer.html">Open explorer <span>↗</span></a></div></div>
       <div class="playground">
         <div class="play-top"><span class="live"><i></i> LIVE CUBE</span><span id="status" role="status">Starting…</span></div>
         <div class="cube-stage" aria-label="Cube state"><button id="demo-control" type="button">Take control</button><div class="cube" id="cube"><div class="face face-u" data-face="U" role="button" tabindex="0" aria-label="Turn U"></div><div class="face face-f" data-face="F" role="button" tabindex="0" aria-label="Turn F"></div><div class="face face-r" data-face="R" role="button" tabindex="0" aria-label="Turn R"></div></div><div class="shadow"></div></div>
@@ -17,7 +33,7 @@
         <div class="controls"><label>SIZE <select id="size"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select></label><button id="scramble">Scramble ↝</button><button id="solve" class="primary">Solve →</button></div>
       </div>
     </section>
-    <section class="library" id="library"><div class="library-heading"><div><p class="eyebrow">BUILD WITH CUBE</p><h2>The engine is yours.</h2></div><a href="https://gitlab.com/ehrlich-b/cube">View repository ↗</a></div>
+    <section class="library" id="library"><div class="library-heading"><div><p class="eyebrow">BUILD WITH CUBE</p><h2>Use this cube in code.</h2></div><a href="https://gitlab.com/ehrlich-b/cube">View repository ↗</a></div>
       <div class="library-grid"><div><h3>Install</h3><pre><code>git clone https://gitlab.com/ehrlich-b/cube
 cd cube &amp;&amp; make build</code></pre><h3>Try the CLI</h3><pre><code id="examples"></code></pre></div><div><h3>One scramble, six sizes</h3><p class="caption">CLI solve · R U F2 L · cold process · <span id="timing-machine"></span></p><table><thead><tr><th>SIZE</th><th>MOVES</th><th>TIME</th></tr></thead><tbody id="timings"></tbody></table></div></div>
     </section>
