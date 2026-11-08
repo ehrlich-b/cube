@@ -6,7 +6,12 @@ import { methods, notation, engineMoves } from '../strategies-data.js';
 const check = process.argv[2] || 'all';
 const evidence = new URL('../../../evidence/',import.meta.url).pathname;
 await mkdir(evidence,{recursive:true});
-const server = spawn('python3',['-m','http.server','18767','--bind','127.0.0.1','--directory','dist/web'],{stdio:'ignore'});
+const server = spawn('python3',['-u','-m','http.server','0','--bind','127.0.0.1','--directory','dist/web'],{stdio:['ignore','pipe','pipe']});
+const port = await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{server.kill();reject(new Error('Local browser server did not start'));},10000);
+  server.stdout.on('data',data=>{const match=/port (\d+)/.exec(String(data));if(match){clearTimeout(timer);resolve(Number(match[1]));}});
+  server.once('exit',code=>{clearTimeout(timer);reject(new Error(`Local browser server exited: ${code}`));});
+});
 const executablePath = process.env.CHROMIUM_PATH || '/work/cache/ms-playwright/chromium-1248/chrome-linux64/chrome';
 const browser = await chromium.launch({executablePath,args:['--no-sandbox']});
 const receipts=[];
@@ -70,7 +75,7 @@ try {
     const page=await context.newPage(); const errors=[];
     const stopRecording=check==='A4'&&width===390 ? await recordViewport(context,page,`${evidence}/strategies-390-walkthrough.webm`) : null;
     page.on('pageerror',e=>errors.push(e.message)); page.on('dialog',d=>{errors.push(`dialog: ${d.message()}`);void d.dismiss();});
-    await page.goto('http://127.0.0.1:18767/'); await idle(page);
+    await page.goto(`http://127.0.0.1:${port}/`); await idle(page);
     await page.locator('#lesson-speed').selectOption('60');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal page overflow');
     if(check==='A1'||check==='all') {
@@ -142,10 +147,30 @@ try {
             assert.equal(end.solved,true,`${id}/${stage.name}/${algorithm.name} solves prepared case`);
             await actualStickers(page);
           }
+          if(id==='cfop'&&stage.name==='F2L'){await page.locator('#walkthrough').scrollIntoViewIfNeeded();await shot(page,`strategies-${width}-f2l`);}
           if(id==='cfop'&&stage.name==='OLL'){await page.locator('#walkthrough').scrollIntoViewIfNeeded();await shot(page,`strategies-${width}-nine-cases`);}
         }
       }
-      const end=await run(page);assert.equal(end.state.solved,true);
+      await page.locator('[data-method="roux"]').click();await idle(page);
+      await page.locator('#strategy-stages button').nth(3).click();await idle(page);
+      await page.evaluate(()=>{let seed=1;Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};});
+      await page.locator('#practice-lse').click();await idle(page);
+      const complete=(await snap(page)).completeCases;
+      assert.equal(complete.length,3,'full LSE has three checkpoints');
+      assert.ok(complete.every(c=>c.moves.length),'fixture exercises every LSE phase');
+      const lseCheckpoints=[];
+      for(let i=0;i<3;i++) {
+        await page.locator('.strategy-case').nth(i).click();await idle(page);
+        const before=await snap(page);assert.equal(before.state.cfen,complete[i].start);
+        if(before.moves.length)await run(page);
+        const after=await snap(page);
+        if(i<2)assert.equal(after.state.cfen,complete[i+1].start,'LSE checkpoints form one continuous solve');
+        else assert.equal(after.state.solved,true,'full LSE solves all faces and centers');
+        lseCheckpoints.push({name:complete[i].name,start:before.state.cfen,end:after.state.cfen,moves:after.moves});
+      }
+      await page.locator('#walkthrough').scrollIntoViewIfNeeded();await shot(page,`strategies-${width}-six-edges`);
+      receipts.push({width,fullLSE:lseCheckpoints});
+
       await page.locator('#engine-showcase').scrollIntoViewIfNeeded();await page.locator('#status').filter({hasText:'Solved'}).waitFor({timeout:60000});await shot(page,`strategies-${width}-engine`);
       assert.ok(await page.locator('#engine-showcase #scramble').isVisible());
       await page.locator('#library').scrollIntoViewIfNeeded();assert.match(await page.locator('#library h2').textContent(),/Use this cube in code/);await shot(page,`strategies-${width}-code`);

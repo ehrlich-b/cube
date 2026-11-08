@@ -9,7 +9,7 @@ def git(*args):
 
 
 assert os.geteuid() != 0, 'Run as an ordinary user'
-assert git('branch', '--show-current') == 'codex/cube-strategies-home-1108-20261108'
+assert git('branch', '--show-current') == 'codex/cube-strategies-home-1108-r11081211-20261108'
 identity = 'Bryan Ehrlich|ehrlich.bryan@gmail.com|Bryan Ehrlich|ehrlich.bryan@gmail.com'
 commits = git('log', '--format=%an|%ae|%cn|%ce', 'a9cf738..HEAD').splitlines()
 assert commits and all(line == identity for line in commits), commits
