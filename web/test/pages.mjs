@@ -13,7 +13,7 @@ const scratch = process.env.CUBE_WEB_EVIDENCE || (process.env.CUBE_EVIDENCE_DIR 
 await mkdir(scratch, { recursive: true });
 const temporary = await mkdtemp(path.join(os.tmpdir(), "cube-pages-"));
 const site = "https://ehrlich-b.github.io/cube/";
-const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".gz": "application/octet-stream" };
+const mime = { "": "text/html", ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".gz": "application/octet-stream" };
 
 async function executable() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
@@ -40,9 +40,9 @@ async function artifact(directory) {
 function checkPaths(files) {
   const references = new Set(["index.html", ".nojekyll"]);
   for (const [name, bytes] of files) {
-    if (!/\.(html|css|js|svg)$/.test(name)) continue;
+    if (name !== "library" && !/\.(html|css|js|svg)$/.test(name)) continue;
     const text = bytes.toString("utf8");
-    const paths = name.endsWith("html") ? [...text.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(match => match[1]) :
+    const paths = (name === "library" || name.endsWith("html")) ? [...text.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(match => match[1]) :
       [...text.matchAll(/^\s*import\s+(?:[^"'\n]+\s+from\s+)?["']([^"']+)["']/gm), ...text.matchAll(/\bnew URL\(\s*["']([^"']+)["']/g), ...text.matchAll(/url\(\s*["']?([^\s)'";]+)/g)].map(match => match[1]);
     for (const reference of paths) {
       if (reference === "#library" || reference === "https://gitlab.com/ehrlich-b/cube") continue;
@@ -455,7 +455,7 @@ try {
   // Change WASM alone, then JS alone: the entire graph must get new URLs.
   // Seed the old URL namespace with poisoned binaries to simulate a stale cache.
   assert.ok(files.has(".nojekyll"), "Jekyll processing is disabled in the export");
-  const stableFiles = ["index.html", ".nojekyll", "version.json"];
+  const stableFiles = ["index.html", "library", ".nojekyll", "version.json"];
   for (const name of files.keys()) if (!stableFiles.includes(name)) assert.match(name, /\.[a-f0-9]{16}\./, `Fingerprint ${name}`);
   const source = await readRuntimeAssets(path.join(root, "web"));
   const baseline = path.join(temporary, "baseline");

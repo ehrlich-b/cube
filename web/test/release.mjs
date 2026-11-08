@@ -46,7 +46,7 @@ async function artifact() {
   checkReleaseBytes(measured.bytes);
   const listed = new Set((await readdir(candidate)));
   for (const [name, receipt] of Object.entries(release.files)) {
-    if (!/\.(html|css|js|svg)$/.test(name)) continue;
+    if (name !== "library" && !/\.(html|css|js|svg)$/.test(name)) continue;
     const body = await readFile(path.join(candidate, name), "utf8");
     assert.doesNotMatch(body.replaceAll('https://gitlab.com/ehrlich-b/cube', ''), /(?:\b(?:fetch|importScripts)\s*\(|\bnew URL\s*\(|\bfrom\s+|\bimport\s+|\b(?:src|href)=)["'](?:https?:)?\/\//, `${name}: no runtime CDN/API`);
     for (const [, asset] of body.matchAll(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|json))\b/g)) assert.ok(listed.has(asset), `${name} -> ${asset}`);
@@ -119,7 +119,7 @@ async function fixture() {
 
 async function headers({ origin, a }) {
   const rows = [];
-  for (const name of ["", "index.html", "version.json", "release.json"]) {
+  for (const name of ["", "index.html", "library", "version.json", "release.json"]) {
     for (const encoding of ["identity", "gzip"]) {
       const response = await request(`${origin}/${name}`, encoding);
       assert.equal(response.status, 200);
@@ -320,7 +320,7 @@ async function browserTests({ host, origin, a }) {
   });
   const polling = (async () => {
     for (let index = 0; index < 40; index++) {
-      const name = ["", "index.html", "version.json", "release.json"][index % 4];
+      const name = ["", "index.html", "library", "version.json", "release.json"][index % 5];
       const response = await request(`${origin}/${name}`);
       assert.equal(response.status, 200, "document stays available throughout rollback");
       const allowed = await Promise.all([candidate, a.directory].map(directory => readFile(path.join(directory, name || "index.html"))));

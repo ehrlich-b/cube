@@ -247,3 +247,10 @@ test-web-smoke-css: web
 
 test-explorer-gpu: web-pages
 	node web/test/explorer-gpu.mjs
+
+# Engine-verified last-layer catalog and its bounded browser fragment.
+.PHONY: test-library
+test-library: web-pages
+	go test -p 2 ./internal/cube -run '^TestLibrary' -count=1 -v
+	go run -p 2 ./tools/export-library --check
+	PLAYWRIGHT_BROWSERS_PATH=/work/cache/ms-playwright node web/test/library.mjs

@@ -11,7 +11,7 @@ import re
 import shutil
 
 RELEASE = re.compile(r"[0-9a-f]{12}-[0-9a-f]{16}")
-DOCUMENTS = {"index.html", "version.json", "release.json", "SHA256SUMS", ".nojekyll",
+DOCUMENTS = {"library", "library.gz", "index.html", "version.json", "release.json", "SHA256SUMS", ".nojekyll",
              "index.html.gz", "version.json.gz", "release.json.gz"}
 
 

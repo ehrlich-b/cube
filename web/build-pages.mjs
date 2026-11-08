@@ -6,7 +6,7 @@ import { transform } from "esbuild";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "library.html", "library.js", "library.css", "library-data.js", "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();
@@ -21,7 +21,7 @@ export async function exportPages(assets, destination) {
   // Keep static import declarations readable for graph auditing. The module
   // body sees these bindings as external names, so their spelling is retained.
   // Runtime source files remain readable; only the immutable export is minified.
-  for (const name of ["strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-data.js", "app.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
+  for (const name of ["library.js", "library-data.js", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-data.js", "app.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
     const imports = [];
     const body = assets.get(name).toString("utf8").replace(/^import [^\n]+;[ \t]*$/gm, declaration => {
       imports.push(declaration);
@@ -33,7 +33,7 @@ export async function exportPages(assets, destination) {
   const hash = createHash("sha256");
   for (const name of runtimeAssets) hash.update(name).update("\0").update(assets.get(name)).update("\0").update(prepared.get(name)).update("\0");
   const version = hash.digest("hex").slice(0, 16);
-  const names = new Map(runtimeAssets.map(name => [name, name === "index.html" ? name : `${path.parse(name).name}.${version}${path.extname(name)}`]));
+  const names = new Map(runtimeAssets.map(name => [name, name === "library.html" ? "library" : name === "index.html" ? name : `${path.parse(name).name}.${version}${path.extname(name)}`]));
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
   for (const [name, bytes] of prepared) {

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101d1a"><meta name="description" content="Recognize and play every PLL and OLL case. 78 algorithms, one cube.">
+<title>PLL + OLL library · Cube</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./library.css">
+</head>
+<body>
+<header><a class="brand" href="./"><img src="./icon.svg" alt="">cube<span>.</span></a><nav aria-label="Main"><a href="./library" aria-current="page">Algorithm library</a><a href="./explorer.html">Explorer ↗</a></nav></header>
+<main>
+<section class="intro"><p class="eyebrow">THE LAST LAYER</p><h1>See the case.<br><em>Learn the moves.</em></h1><p>21 PLL + 57 OLL algorithms. Find your pattern, then play it.</p></section>
+<div class="workspace">
+<section class="catalog" aria-label="Algorithm library">
+<div class="filters"><label class="search">Find a case<input id="search" type="search" placeholder="Name, number, or pattern…" autocomplete="off"></label><label>Stage<select id="kind"><option value="">PLL + OLL</option><option>PLL</option><option>OLL</option></select></label><label>Recognition<select id="pattern"><option value="">All patterns</option><optgroup label="OLL yellow edges"><option>Dot</option><option>Line</option><option>L shape</option><option>Cross</option></optgroup><optgroup label="PLL matching corners"><option>0 headlights</option><option>1 headlights</option><option>2 headlights</option><option>4 headlights</option></optgroup></select></label></div>
+<div class="catalog-heading"><h2>Choose your case</h2><p id="count" role="status">Loading 78 cases…</p></div>
+<p class="legend">Top view · front below the arrow. OLL shows yellow; PLL shows side colors.</p>
+<div id="cases"></div><p id="empty" hidden>No matching cases. Try another name or pattern.</p><button id="more" hidden></button>
+<details class="notation"><summary>How to read the moves</summary><p>R U F L D B turn a face clockwise as you look at it. A prime (′) turns back; 2 means twice. Rw (also written r) turns two layers. M E S turn a middle slice. x y z rotate the whole cube. Keep the pictured grip: yellow up, blue front.</p><p>OLL turns the last layer yellow. PLL puts its pieces in place. These practice cases finish the whole cube.</p></details>
+</section>
+<aside id="player" aria-label="Live cube playback" aria-busy="true">
+<p class="eyebrow">LIVE CUBE</p><div class="player-heading"><h2 id="selected-name">T-Perm</h2><span id="selected-id">PLL-T</span></div>
+<div class="stage" id="stage"><div class="cube" id="cube" aria-label="Live cube"><div class="face face-u" data-face="U"></div><div class="face face-f" data-face="F"></div><div class="face face-r" data-face="R"></div><div class="face face-b" data-face="B"></div><div class="face face-l" data-face="L"></div><div class="face face-d" data-face="D"></div></div><div class="shadow"></div></div>
+<p id="status" role="status">Starting cube…</p><p id="recognition"></p><p class="grip">Yellow up · blue front</p><p id="algorithm" aria-label="Algorithm"></p>
+<div class="transport"><button id="back" disabled aria-label="Back one move">← Back</button><button id="play" disabled>Play</button><button id="step" disabled>Step →</button></div>
+<label class="scrub">Move <span id="position">0 / 0</span><input id="position-slider" type="range" min="0" max="0" value="0" disabled aria-label="Playback position"></label>
+<div class="player-bottom"><button id="restart" disabled>Reset case</button><label>Speed<select id="speed"><option value="800">Slow</option><option value="350" selected>Normal</option><option value="80">Fast</option></select></label></div>
+</aside>
+</div>
+</main><footer>78 cases. Every move is yours to explore.</footer><script type="module" src="./library.js"></script>
+</body></html>

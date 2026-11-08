@@ -510,6 +510,14 @@ The static [cube playground](./web/) uses the real Go engine compiled to
 WebAssembly. The build bundles locked local renderer dependencies; the exported
 site runs entirely from its own static files.
 
+The `/library` page lists all 21 PLL and 57 OLL cases with top-view pictures,
+name and pattern filters, and one-tap cube playback with step, back and speed
+controls. Recognition pictures and hints come from engine stickers. Algorithms
+are checked against independent named physical fixtures and exact inverse
+states. `make test-library` checks the catalog and exported page at 390 and 1440
+pixels using cached Chromium (`CHROMIUM_PATH` can select the executable).
+Regenerate its data with `go run ./tools/export-library`.
+
 ```bash
 make web
 python3 -m http.server --bind 127.0.0.1 8080

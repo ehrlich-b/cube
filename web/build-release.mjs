@@ -24,7 +24,7 @@ export async function sealRelease(directory, { fixture = false } = {}) {
     if (!(await lstat(file)).isFile()) throw new Error(`Nonregular runtime file: ${name}`);
     const bytes = await readFile(file);
     files[name] = { bytes: bytes.length, sha256: sha256(bytes), lazy: /\.bin\.[a-f0-9]{16}\.gz$/.test(name) };
-    if (/\.(html|css|js|svg|wasm|json|txt)$/.test(name)) {
+    if (name === "library" || /\.(html|css|js|svg|wasm|json|txt)$/.test(name)) {
       const zipped = gzipSync(bytes, { level: 9, mtime: 0 });
       await writeFile(`${file}.gz`, zipped);
       files[name].gzipBytes = zipped.length;
