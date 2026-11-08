@@ -110,7 +110,15 @@ try {
           await page.locator('#strategy-stages button').nth(index).click();await idle(page);
           assert.equal(await page.locator('#stage-title').textContent(),stage.name);
           for(const field of ['goal','look','tip'])assert.ok((await page.locator(`#stage-${field}`).textContent()).length>20);
-          if(stage.algorithms.length>3){assert.match(await page.locator('#more-cases').textContent(),/^\+\d+ more/);await page.locator('#more-cases').click();await idle(page);}
+          if(stage.algorithms.length>3){
+            assert.match(await page.locator('#more-cases').textContent(),/^\+\d+ more/);
+            if(id==='cfop'&&stage.name==='OLL') {
+              assert.equal(await page.locator('.strategy-case:visible').count(),3);
+              await page.locator('#strategy-cases').scrollIntoViewIfNeeded();
+              await shot(page,`strategies-${width}-three-case-limit`);
+            }
+            await page.locator('#more-cases').click();await idle(page);
+          }
           assert.equal(await page.locator('.strategy-case:visible').count(),stage.algorithms.length);
           for(const [caseIndex,algorithm] of stage.algorithms.entries()) {
             await page.locator('.strategy-case').nth(caseIndex).click();await idle(page);
@@ -150,7 +158,7 @@ try {
       let current=await snap(page);assert.equal(current.guided,true);assert.equal(current.state.solved,false);
       assert.equal(await page.locator('.strategy-case:visible').count(),0);
       const start=current.state.cfen, checkpoints=[];
-      await page.locator('#walkthrough').scrollIntoViewIfNeeded(); await shot(page,`strategies-${width}-beginner-scramble`);
+      await page.locator('.strategy-workspace').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'})); await shot(page,`strategies-${width}-beginner-scramble`);
       for(let i=0;i<current.checkpoints.length;i++) {
         current=await snap(page);assert.equal(current.stage,i);
         const before=current.base.cfen;
@@ -163,7 +171,7 @@ try {
       }
       current=await snap(page);assert.equal(current.state.solved,true);
       for(const face of Object.values(current.state.faces))assert.ok(face.every(color=>color===face[4]),'all six visible faces uniform');
-      await page.locator('#walkthrough').scrollIntoViewIfNeeded();await shot(page,`strategies-${width}-beginner-solved`);
+      await page.locator('.strategy-workspace').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}));await shot(page,`strategies-${width}-beginner-solved`);
       // Back and step use the inverse move and return to the same solved frame.
       const solved=current.state.cfen;await page.locator('#lesson-back').click();await idle(page);assert.notEqual((await snap(page)).state.cfen,solved);
       await page.locator('#lesson-step').click();await idle(page);assert.equal((await snap(page)).state.cfen,solved);
@@ -174,7 +182,7 @@ try {
         const before=await snap(page);const after=await run(page);assert.equal(after.state.solved,true);
         plls.push({name:methods.cfop.stages[3].algorithms[i].name,before:before.state.cfen,after:after.state.cfen,moves:after.moves});
       }
-      await page.locator('#walkthrough').scrollIntoViewIfNeeded();await shot(page,`strategies-${width}-pll`);
+      await page.locator('.strategy-workspace').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}));await shot(page,`strategies-${width}-pll`);
       receipts.push({width,check,start,scramble:current.scramble,checkpoints,solved,plls});
     }
     assert.deepEqual(errors,[]);
