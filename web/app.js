@@ -5,7 +5,7 @@ const { parseSize, capabilities } = await import(new URL("./cube-contract.js", i
 const { loadEngine } = await import(new URL("./engine.js", import.meta.url));
 const { ExplorerView } = await import(new URL("./explorer-view.js", import.meta.url));
 const { PuzzleAdapter, practiceMix, hyperMix } = await import(new URL("./puzzle-adapter.js", import.meta.url));
-const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, stageDetails } = await import(new URL("./session.js", import.meta.url));
+const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, rememberShowcase, latestShowcase, handoffHash, readHandoff, stageDetails } = await import(new URL("./session.js", import.meta.url));
 const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
 const { createShowcaseInspector } = await import(new URL("./showcase-inspector.js", import.meta.url));
@@ -22,6 +22,19 @@ let historyMoves = [null], revision = 0, requestID = 0;
 const LOCAL_SESSION = "cube-session-v1";
 let scramble = "", baseCFEN = "", currentMode = "practice";
 let restoring = true;
+let showcase;
+const returnDemo = document.createElement("a");
+returnDemo.textContent = "Return to demo"; returnDemo.hidden = true;
+document.querySelector(".site-header, header").append(returnDemo);
+returnDemo.addEventListener("click", event => {
+  event.preventDefault();
+  if (!engine || busy || restoring) return;
+  running = false; invalidateInput(); view.cancelDrag();
+  try {
+    const data = sessionData(), home = new URL("./", location.href).href;
+    location.assign(home + handoffHash(data, "demo", home));
+  } catch (error) { notice(error.message, true); }
+});
 let dimension = 3, hyperView;
 let size = 3, saved3x3Method = "kociemba";
 let computeWorker;
@@ -261,7 +274,9 @@ function freshState(next, newScramble = "", newBase = "") {
 
 async function turn(token, duration = Number($("speed").value), settle = null, next = null) {
   next ??= engine({ op: "twist", cfen: state.cfen, moves: token }).state;
+  const inputRevision = revision;
   await (settle ? settle() : view.animate(token, duration));
+  if (inputRevision !== revision) throw new Error("The cube changed. Start again from this position.");
   record(next, token);
   showState(next);
 }
@@ -751,10 +766,14 @@ async function restoreHash(text, allowLarge = false) {
   if (text === "local") {
     const source = sessionStorage.getItem(LOCAL_SESSION);
     if (!source) throw new Error("Open your saved session file to restore this cube.");
-    return restoreSession(source);
+    return restoreSession(source, true);
   }
   const portable = new URLSearchParams(text);
-  if (portable.has("session")) return restoreSession(portable.get("session"));
+  if (portable.has("handoff")) {
+    const prepared = readHandoff(text, engine);
+    return restoreSession(encodeSession(prepared.portable || prepared.data));
+  }
+  if (portable.has("session")) return restoreSession(portable.get("session"), true);
   const params = new URLSearchParams(text);
   let newBase = params.get("state") || "";
   if(newBase.startsWith("H4|"))throw new Error("Open a 4D session link instead.");
@@ -838,9 +857,9 @@ async function restoreHash(text, allowLarge = false) {
 }
 
 function sessionData() {
-  if(dimension===4)return {version:2,dimension:4,size,base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble};
+  if(dimension===4)return {version:2,dimension:4,size,...(showcase ? {showcase} : {}),base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble};
   const receipt = inspector.snapshot().receipt;
-  return { version: 1, size, history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
+  return { version: 1, size, ...(showcase ? {showcase} : {}), history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
     explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw] },
     cursor: historyIndex, draft: $("algorithm").value, scramble, base: baseCFEN,
     ...(receipt ? {receipt:portableReceipt(receipt)} : {}),
@@ -850,7 +869,11 @@ function sessionData() {
 }
 
 function persistHash() {
-  const source = encodeSession(sessionData());
+  const data = sessionData();
+  rememberShowcase(data);
+  returnDemo.hidden = !showcase;
+  if (showcase) returnDemo.href = new URL("./", location.href).href + "#demo-local=" + showcase.id;
+  const source = encodeSession(data);
   const hash = sessionHash(source);
   const fits = byteLength(new URL("./", location.href).href + hash) <= LINK_BYTES;
   // A full local copy allows reload even when the share link cannot hold it.
@@ -859,17 +882,19 @@ function persistHash() {
     if (!fits) { historyReplace("#file-required"); notice("Save a session file before reloading; this cube is too large for a link.", true); return false; }
   }
   $("session-file-note").hidden = fits;
-  if (location.hash !== (fits ? hash : "#local")) historyReplace(fits ? hash : "#local");
+  const nextHash = fits ? hash : showcase ? `#handoff=${showcase.id}` : "#local";
+  if (location.hash !== nextHash) historyReplace(nextHash);
 }
 
-async function restoreSession(source) {
+async function restoreSession(source, useLatest = false) {
   if (byteLength(source) > FILE_BYTES) throw new Error("Session files must be 16 MiB or smaller.");
   const legacy = JSON.parse(source);
   if (legacy?.version === 1 && typeof legacy.hash === "string" && Object.keys(legacy).every(key => ["version", "hash"].includes(key))) {
     if (!legacy.hash.startsWith("#") || !new URLSearchParams(legacy.hash.slice(1)).has("explorer")) throw new Error("Invalid session file.");
     return restoreHash(legacy.hash.slice(1), true);
   }
-  const prepared = parseSession(source, engine);
+  let prepared = parseSession(source, engine);
+  if (useLatest) prepared = latestShowcase(prepared, engine);
   const { data, sequence: saved } = prepared;
   job?.cancel("The cube changed. Start again from this position.");
   const wasBusy = busy;
@@ -886,6 +911,9 @@ async function restoreSession(source) {
         throw new Error("The saved moves do not match this beginner checkpoint.");
       }
     }
+    running = false;
+    view.cancelDrag();
+    showcase = data.showcase;
     freshState(prepared.history[data.cursor], data.scramble, data.base);
     if(data.dimension===4)hyperView.restore(data.view);
     $("algorithm").value = data.draft;
@@ -1077,7 +1105,15 @@ $("reload").addEventListener("click", () => safe(() => {
   if (engine && state && persistHash() === false) return;
   location.replace(new URL("./", location.href).href + location.hash);
 }));
-window.addEventListener("hashchange", () => { if (engine && !busy && !pendingTurns.length) safe(() => restoreHash(location.hash.slice(1))); });
+window.addEventListener("hashchange", () => {
+  if (!engine) return;
+  running = false; invalidateInput();
+  safe(() => restoreHash(location.hash.slice(1)));
+});
+window.addEventListener("pagehide", () => { running = false; invalidateInput(); });
+window.addEventListener("pageshow", event => {
+  if (event.persisted && engine && showcase) safe(() => restoreSession(encodeSession(sessionData()), true));
+});
 // Clear queued work before a descendant handles Escape and settles its drag.
 window.addEventListener("keydown", event => {
   if (event.key === "Escape" && pendingTurns.length) { clearPendingTurns(); event.preventDefault(); }

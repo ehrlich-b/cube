@@ -33,9 +33,10 @@ export function parseSession(source, engine) {
   if (byteLength(source) > FILE_BYTES) throw new Error("Session files must be 16 MiB or smaller.");
   const data = JSON.parse(source);
   if(data?.version===2)return parseHyperSession(data,engine);
-  if (!keys(data, ["version", "size", "history", "cursor", "draft", "scramble", "base", "sequence", "explorer", "receipt"]) || data.version !== 1 ||
+  if (!keys(data, ["version", "size", "history", "cursor", "draft", "scramble", "base", "sequence", "explorer", "receipt", "showcase"]) || data.version !== 1 ||
       !integer(data.size, 2, 20) || !text(data.draft, 65536) || !text(data.scramble, 65536) || !text(data.base, 4808) ||
       !Array.isArray(data.history) || !integer(data.history.length, 1, HISTORY_LIMIT) || !integer(data.cursor, 0, data.history.length - 1)) fail();
+  validateShowcase(data.showcase);
   if (data.explorer !== undefined) {
     const e = data.explorer;
     if (!keys(e, ["seed", "labels", "camera"]) || !text(e.seed, 100) || !Array.isArray(e.labels) ||
@@ -105,9 +106,10 @@ export function sessionSize(text) {
 
 // Version 2 stores exact twist provenance once; v1 readers above are retained.
 function parseHyperSession(d,engine) {
- if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble'])||d.dimension!==4||![2,3].includes(d.size)||
+ if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','showcase'])||d.dimension!==4||![2,3].includes(d.size)||
   !text(d.base,4808)||!d.base.startsWith('H4|')||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HISTORY_LIMIT||
   d.moves.some(m=>typeof m!=='string'||!/^[XYZW][+-]:[XYZW]{2}(?:2|')?$/.test(m))||!integer(d.cursor,0,d.moves.length))fail();
+ validateShowcase(d.showcase);
  const v=d.view;
  if(!keys(v,['angles','cell','piece','faceShrink','stickerShrink','clip'])||!Array.isArray(v.angles)||v.angles.length!==6||
   v.angles.some(a=>!Number.isFinite(a)||Math.abs(a)>Math.PI)||!integer(v.cell,0,7)||
@@ -119,5 +121,50 @@ function parseHyperSession(d,engine) {
  if(d.scramble)engine({op:'twist',dimension:4,size:d.size,moves:d.scramble});
  const data={...d,history:history.map((frame,i)=>({cfen:frame.cfen,move:i?d.moves[i-1]:null,position:-1})),draft:'',sequence:null,
   explorer:{seed:d.seed,labels:['Start',...d.moves],camera:[-25,-33]}};
- return {data,history,sequence:null};
+ return {data,history,sequence:null,portable:d};
+}
+
+// The session remains the single portable format. A bounded identity connects
+// history entries in this tab; each surface publishes only committed edits.
+function validateShowcase(value) {
+  if (value !== undefined && (!keys(value, ['version', 'id']) || value.version !== 1 ||
+      typeof value.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(value.id))) fail();
+}
+const showcaseKey = id => `cube-showcase-${id}`;
+export function rememberShowcase(data, storage = sessionStorage) {
+  if (!data.showcase) return false;
+  try { storage.setItem(showcaseKey(data.showcase.id), encodeSession(data)); return true; }
+  catch { return false; }
+}
+export function latestShowcase(prepared, engine, storage = sessionStorage) {
+  if (!prepared.data.showcase) return prepared;
+  let source;
+  try { source = storage.getItem(showcaseKey(prepared.data.showcase.id)); } catch { return prepared; }
+  if (!source) return prepared;
+  const latest = parseSession(source, engine);
+  if (latest.data.showcase?.id !== prepared.data.showcase.id) fail();
+  return latest;
+}
+export function handoffHash(data, surface, base, storage = sessionStorage) {
+  const source = encodeSession(data);
+  const stored = rememberShowcase(data, storage);
+  const hash = `#${new URLSearchParams({[surface === 'demo' ? 'demo' : 'session']:source})}`;
+  if (byteLength(base + hash) <= LINK_BYTES) return hash;
+  if (!stored) throw new Error('Save a session file before continuing. This cube is too large for a link.');
+  return `#${new URLSearchParams({[surface === 'demo' ? 'demo-local' : 'handoff']:data.showcase.id})}`;
+}
+export function readHandoff(hash, engine, storage = sessionStorage) {
+  if (byteLength(hash) > LINK_BYTES) throw new Error('This link is too large. Open a session file instead.');
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  let source = params.get('demo') ?? params.get('session');
+  if (source === null) {
+    const id = params.get('demo-local') ?? params.get('handoff');
+    validateShowcase({version:1, id});
+    try { source = storage.getItem(showcaseKey(id)); } catch {}
+    if (!source) throw new Error('Open your saved session file to continue.');
+    const prepared = parseSession(source, engine);
+    if (prepared.data.showcase?.id !== id) fail();
+    return latestShowcase(prepared, engine, storage);
+  }
+  return latestShowcase(parseSession(source, engine), engine, storage);
 }
