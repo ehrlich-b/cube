@@ -24,7 +24,7 @@ case "${1:-plan}" in
     trap 'rm -rf "$tmp"' EXIT
     mkdir -m 755 "$tmp/payload"
     cp -R dist/web/. "$tmp/payload/"
-    (cd "$tmp/payload"; LC_ALL=C; export LC_ALL; for f in * .nojekyll; do [ -f "$f" ] || continue; hash_file "$f"; done | sort -k2 > "$tmp/MANIFEST")
+    (cd "$tmp/payload"; LC_ALL=C; export LC_ALL; find . -type f -printf '%P\n' | sort | while IFS= read -r f; do hash_file "$f"; done > "$tmp/MANIFEST")
     id=$(hash_file "$tmp/MANIFEST" | cut -d ' ' -f 1)
     mv "$tmp/MANIFEST" "$tmp/payload/MANIFEST"
     tar -C "$tmp/payload" -czf "$output/cube-$id.tar.gz" .
