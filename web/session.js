@@ -127,8 +127,9 @@ function parseHyperSession(d,engine) {
 // The session remains the single portable format. A bounded identity connects
 // history entries in this tab; each surface publishes only committed edits.
 function validateShowcase(value) {
-  if (value !== undefined && (!keys(value, ['version', 'id']) || value.version !== 1 ||
-      typeof value.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(value.id))) fail();
+  if (value !== undefined && (!keys(value, ['version', 'id', 'returnID']) || value.version !== 1 ||
+      typeof value.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(value.id) ||
+      (value.returnID !== undefined && (typeof value.returnID !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(value.returnID))))) fail();
 }
 const showcaseKey = id => `cube-showcase-${id}`;
 // A failed storage write must also survive navigation to another document in

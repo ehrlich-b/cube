@@ -3,6 +3,7 @@ import { loadEngine } from './engine.js';
 import { createReceiptView, validateReceipt, sourceAssetID, portableReceipt } from './solve-receipt.js';
 import { createShowcaseCompare } from './showcase-compare.js';
 import { createShowcaseInspector } from './showcase-inspector.js';
+import { createExperimentShelf, experimentSession } from './showcase-experiments.js';
 import { createDemoOwnership } from './showcase-demo.js';
 import { PuzzleAdapter, practiceMix } from './puzzle-adapter.js';
 import { examples, timings, machine } from './showcase-data.js';
@@ -351,3 +352,21 @@ addEventListener('hashchange', () => {
 });
 addEventListener('pagehide', () => { demo.take(); cancelWork(); manualQueue.length = 0; });
 addEventListener('pageshow', event => { if (event.persisted && state) void restoreDemo(); });
+
+createExperimentShelf($('experiments'), {
+  capabilities: preset => adapter.capabilitiesFor(preset),
+  open: async preset => {
+    if (!state || manualActive) { note('Wait for your turn to finish.'); return; }
+    try {
+      const original = sessionData();
+      // Verify the original has been saved before preparing a different puzzle.
+      handoffHash(original, 'demo', new URL('./', location.href).href);
+      demo.take(); cancelWork();
+      sessionEngine ??= adapter.connect(await loadEngine());
+      const data = experimentSession(preset, sessionEngine, {version:1, id:crypto.randomUUID(), returnID:original.showcase.id});
+      const target = new URL(document.querySelector('.explore').href); target.hash = '';
+      target.hash = handoffHash(data, 'explorer', target.href);
+      location.assign(target.href);
+    } catch (error) { note(error.message); $('demo-save').hidden = false; }
+  },
+});

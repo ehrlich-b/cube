@@ -1,8 +1,16 @@
+import { capabilities as cubeCapabilities } from './cube-contract.js';
 // Revision changes only when committed puzzle identity or stickers change.
 export class PuzzleAdapter {
   revision = 0;
   state = null;
-  get capabilities() { return Object.freeze({ explorer: this.state?.dimension === 4 || this.state?.size === 3, knownStateSolve: this.state?.dimension !== 4 && this.state?.size <= 7, minSize: 2, maxSize: this.state?.dimension === 4 ? 3 : 20 }); }
+  // Describe the composed runtime without constructing a puzzle or loading tables.
+  capabilitiesFor({dimension = 3, size = 3} = {}) {
+    const available = dimension === 4 ? [2, 3].includes(size) : dimension === 3 && Number.isInteger(size) && size >= 2 && size <= 20;
+    const mode = dimension === 3 && available ? cubeCapabilities(size) : {state:available, twist:available, solve:false};
+    return Object.freeze({...mode, explorer:available, knownStateSolve:mode.solve,
+      minSize:2, maxSize:dimension === 4 ? 3 : 20});
+  }
+  get capabilities() { return this.capabilitiesFor(this.state || {}); }
   connect(bridge) {
     const call=request=>{
       if((request.dimension===4||request.cfen?.startsWith('H4|'))&&!['state','twist'].includes(request.op))throw new Error('Choose an explicit 4D twist.');

@@ -31,7 +31,9 @@ returnDemo.addEventListener("click", event => {
   if (!engine || busy || restoring) return;
   running = false; invalidateInput(); view.cancelDrag();
   try {
-    const data = sessionData(), home = new URL("./", location.href).href;
+    const home = new URL("./", location.href).href;
+    const original = showcase.returnID ? readHandoff(`#demo-local=${showcase.returnID}`, engine) : null;
+    const data = original ? original.portable || original.data : sessionData();
     location.assign(home + handoffHash(data, "demo", home));
   } catch (error) { notice(error.message, true); }
 });
@@ -872,7 +874,7 @@ function persistHash() {
   const data = sessionData();
   rememberShowcase(data);
   returnDemo.hidden = !showcase;
-  if (showcase) returnDemo.href = new URL("./", location.href).href + "#demo-local=" + showcase.id;
+  if (showcase) returnDemo.href = new URL("./", location.href).href + "#demo-local=" + (showcase.returnID || showcase.id);
   const source = encodeSession(data);
   const hash = sessionHash(source);
   const fits = byteLength(new URL("./", location.href).href + hash) <= LINK_BYTES;
