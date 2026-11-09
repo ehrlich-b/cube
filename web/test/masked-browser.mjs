@@ -80,10 +80,10 @@ try{
   // Exactly one real library route, then zero real library routes.
   await setCase(page,apply(solved(),"U R U' R' U"));assert.equal(await page.locator('#route-count').textContent(),'1 route');await shot('single');
   await setCase(page,apply(solved(),'R U F L D B'));assert.equal(await page.locator('#route-count').textContent(),'0 routes');await shot('empty');
-  await page.locator('#clear').click();await waitRoutes(page);assert.equal(await page.locator('#route-count').textContent(),'36,096 routes');assert.equal(await page.locator('#route-list .route-row').count(),8);await shot('all-grey');
+  await page.locator('#clear').click();await waitRoutes(page);assert.equal(await page.locator('#route-count').textContent(),'44,160 routes');assert.equal(await page.locator('#route-list .route-row').count(),8);await shot('all-grey');
   await page.locator('#route-filter').fill('Corner & Edge');assert.equal(await page.locator('#route-list .route-row').count(),8);assert.match(await page.locator('#route-list').textContent(),/Corner & Edge in Top/);await shot('long-names');await page.locator('#route-filter').fill('');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No horizontal overflow');
-  results.push({width,editor:'tap, pick, orientation, immediate validity',library:'4 cycle, 1 route, 0 routes, 36,096 unmasked completions; limit 8 and +N more',playback:'one tap solves full representative',live:'2 shortest nine-move routes; both R/L commuting orders at depth 2; four move choices; cancel; edit cancels stale results',dialogs:0});
+  results.push({width,editor:'tap, pick, orientation, immediate validity',library:'4 cycle, 1 route, 0 routes, 44,160 unmasked completions; limit 8 and +N more',playback:'one tap solves full representative',live:'2 shortest nine-move routes; both R/L commuting orders at depth 2; four move choices; cancel; edit cancels stale results',dialogs:0});
   if(finishRecording)await finishRecording();await context.close();
  }
  assert.deepEqual(errors,[]);await writeFile(path.join(evidence,recording?'browser-recording.json':'browser-editor.json'),JSON.stringify({browser:browser.version(),exported,version,results,errors},null,2)+'\n');console.log('PASS browser:',JSON.stringify(results));
