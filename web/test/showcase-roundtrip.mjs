@@ -8,7 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {exportPages, readRuntimeAssets} from '../build-pages.mjs';
-import {handoffHash, readHandoff} from '../session.js';
+import {handoffHash, readHandoff, rememberShowcase, latestShowcase, parseSession} from '../session.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const evidence = path.resolve(root, '../evidence');
@@ -34,12 +34,22 @@ if (mode === '--storage') {
     saved = JSON.stringify(old);
     const quota = {getItem:storage.getItem,setItem:() => {throw Error('quota');}};
     for (const draft of ['', 'R '.repeat(4500)]) {
+      saved = JSON.stringify(old);
       assert.throws(() => handoffHash({...current,draft},surface,'http://localhost/',quota),/Save a session file.*return position could not be saved/);
       assert.deepEqual(JSON.parse(saved),old,'failed handoff cannot navigate to the stale readable snapshot');
+      const newest = {...current,draft};
+      newest.history = [{cfen:'deliberate edit',move:null,position:-1}];
+      assert.equal(rememberShowcase(newest,quota),false);
+      assert.deepEqual(latestShowcase(parseSession(JSON.stringify(old),engine),engine,quota).data,newest,'Back reads latest failed publication rather than obsolete origin');
+      assert.deepEqual(readHandoff('#demo-local=quota',engine,quota).data,newest,'long local links read failed publication');
+      quota.setItem = storage.setItem;
+      assert.equal(rememberShowcase(current,quota),true);
+      assert.deepEqual(latestShowcase(parseSession(JSON.stringify(old),engine),engine,quota).data,current,'successful recovery supersedes failed publication');
+      quota.setItem = () => {throw Error('quota');};
     }
   }
   await writeFile(path.join(evidence,'roundtrip-storage.json'),JSON.stringify({head:report.head,surfaces:['demo','explorer'],shortAndLong:true,staleSnapshotReadable:true,failedHandoffs:4},null,2)+'\n');
-  console.log('PASS storage failure: short and long handoffs stop before stale snapshots can replace the current cube');
+  console.log('PASS storage failure: short and long handoffs stop, failed edits survive history, and recovery supersedes fallback');
   process.exit(0);
 }
 if (['--host','--ancestry','--policy','--identity','--headless'].includes(mode)) {
@@ -47,7 +57,10 @@ if (['--host','--ancestry','--policy','--identity','--headless'].includes(mode))
   report.isForge = os.hostname() === 'forge';
   assert.notEqual(process.getuid(), 0, 'ordinary unprivileged tests');
   for (const base of [parent,share]) assert.equal(git('merge-base',base,'HEAD'),base);
-  assert.equal(git('branch','--show-current'),'codex/cube-explorer-roundtrip-1105-20261108');
+  assert.equal(git('branch','--show-current'),'codex/cube-explorer-roundtrip-1105-r11082142-20261109');
+  assert.equal(git('merge-base','1ec25fd2730883db0c6091e12725f4c0335f1e06','HEAD'),'1ec25fd2730883db0c6091e12725f4c0335f1e06');
+  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(root,'../sources/previous'),encoding:'utf8'}).trim(),'1ec25fd2730883db0c6091e12725f4c0335f1e06');
+  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(root,'../sources/share'),encoding:'utf8'}).trim(),parent);
   for (const name of ['showcase-compare.js','showcase-inspector.js','showcase-demo.js','solve-receipt.js','worker.js','build-pages.mjs']) {
     assert.equal(git('rev-parse',`${share}:web/${name}`),git('rev-parse',`HEAD:web/${name}`),`preserve dependency ${name}`);
   }
@@ -110,7 +123,7 @@ async function failSnapshotWrites(page, stale) {
   },stale);
 }
 async function resumeSnapshotWrites(page) {
-  await page.evaluate(() => {Storage.prototype.setItem = roundtripSetItem;});
+  await page.evaluate(() => {if (window.roundtripSetItem) Storage.prototype.setItem = roundtripSetItem;});
 }
 let browser;
 try {
@@ -143,6 +156,7 @@ try {
     page.on('pageerror',error => {errors.push(error.message); console.log('PAGE ERROR',error.message);});
     page.on('dialog',async dialog => {errors.push('Unexpected dialog'); await dialog.dismiss();});
     await page.goto(origin); await idleDemo(page);
+    await page.evaluate(() => {window.name = 'roundtrip-window';});
     assert.equal((await demoSnap(page)).session.sequence,null);
     await page.screenshot({path:path.join(evidence,`roundtrip-empty-${viewport.width}.png`)});
     for (const key of ['r','u']) {
@@ -173,11 +187,13 @@ try {
     await page.screenshot({path:path.join(evidence,`roundtrip-save-failure-demo-${viewport.width}.png`)});
     await resumeSnapshotWrites(page);
     await page.locator('.explore').click(); await idleExplorer(page);
+    assert.equal(await page.evaluate(() => window.name),'roundtrip-window','successful recovery preserves existing window name');
     equalState(await explorerSnap(page),data,'open explorer retains demo');
     // Give the camera a deliberate edit, then turn away from the chosen solution.
     await page.locator('#stage').focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowUp');
     const camera = (await explorerSnap(page)).session.explorer.camera;
     assert.notDeepEqual(camera,data.explorer.camera);
+    await failSnapshotWrites(page,data);
     await page.keyboard.press('f');
     await page.waitForFunction(cfen => cubeExplorer.snapshot().state.cfen !== cfen,data.history[data.cursor].cfen); await idleExplorer(page);
     const edited = (await explorerSnap(page)).session;
@@ -185,7 +201,8 @@ try {
     assert.equal(edited.sequence,null); assert.equal(edited.receipt,undefined);
     assert.ok(edited.history.every(entry => entry.position === -1));
     assert.deepEqual(edited.explorer.camera,camera);
-    await failSnapshotWrites(page,data);
+    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem(`cube-showcase-${cubeExplorer.snapshot().session.showcase.id}`))).then(snapshot => snapshot.history[snapshot.cursor].cfen),data.history[data.cursor].cfen,'obsolete storage remains readable during failed edit');
+    assert.match(await page.evaluate(() => window.name),/^cube-showcase-fallback:/,'failed edit has tab-scoped navigation fallback');
     const explorerURL = page.url();
     await page.getByText('Return to demo',{exact:true}).click();
     assert.equal(page.url(),explorerURL,'failed save blocks Return to demo');
@@ -194,6 +211,11 @@ try {
     const editedSaveEvent = page.waitForEvent('download'); await page.locator('#save-session').click();
     assert.deepEqual(JSON.parse(await readFile(await (await editedSaveEvent).path(),'utf8')),edited,'explorer file fallback exports latest edit');
     await page.locator('#notice').screenshot({path:path.join(evidence,`roundtrip-save-failure-explorer-${viewport.width}.png`)});
+    await page.goBack(); await idleDemo(page);
+    equalState(await demoSnap(page),edited,'browser Back bypasses failed Return but retains failed explorer edit');
+    assert.equal((await demoSnap(page)).ownership.playing,false);
+    await page.goForward(); await idleExplorer(page);
+    equalState(await explorerSnap(page),edited,'Forward retains failed edit without duplicated undo');
     await resumeSnapshotWrites(page);
     await page.getByText('Return to demo',{exact:true}).click(); await idleDemo(page);
     equalState(await demoSnap(page),edited,'return keeps deliberate edit');
@@ -215,7 +237,7 @@ try {
     await page.goBack(); await idleDemo(page); equalState(await demoSnap(page),edited,'Back to original demo uses latest edit');
     await page.goForward(); await idleExplorer(page); equalState(await explorerSnap(page),edited,'Forward to original explorer keeps latest edit');
     // The existing file fallback carries a long session without truncation.
-    const long = structuredClone(edited); long.draft = 'R '.repeat(4500);
+    let long = structuredClone(edited); long.draft = 'R '.repeat(4500);
     await openFile(page,long); equalState(await explorerSnap(page),long,'long file opened atomically');
     assert.ok(page.url().includes('#handoff='));
     const downloadEvent = page.waitForEvent('download'); await page.locator('#save-session').click();
@@ -229,6 +251,27 @@ try {
       assert.match(await page.locator('#notice').textContent(),/Invalid|JSON|Unexpected|Expected/);
       equalState(await explorerSnap(page),long,'malformed import retains active cube');
     }
+    await failSnapshotWrites(page,long);
+    await page.locator('#stage').focus(); await page.keyboard.press('f');
+    await page.waitForFunction(cfen => cubeExplorer.snapshot().state.cfen !== cfen,long.history[long.cursor].cfen); await idleExplorer(page);
+    long = (await explorerSnap(page)).session;
+    assert.match(new URL(page.url()).hash,/^#handoff=/,'failed long publication retains recoverable identity');
+    await page.reload(); await idleExplorer(page);
+    equalState(await explorerSnap(page),long,'long failed edit survives fresh document reload');
+    // The showcase has the same publication failure risk as the explorer.
+    await page.getByText('Return to demo',{exact:true}).click(); await idleDemo(page);
+    await failSnapshotWrites(page,long);
+    await page.keyboard.press('l');
+    await page.waitForFunction(cfen => cubeShowcase.snapshot().state.cfen !== cfen,long.history[long.cursor].cfen); await idleDemo(page);
+    const failedDemoEdit = (await demoSnap(page)).session;
+    await page.goBack(); await idleExplorer(page);
+    equalState(await explorerSnap(page),failedDemoEdit,'Back retains failed showcase publication');
+    await page.goForward(); await idleDemo(page);
+    equalState(await demoSnap(page),failedDemoEdit,'Forward retains failed showcase publication');
+    assert.equal((await demoSnap(page)).ownership.playing,false);
+    await resumeSnapshotWrites(page);
+    await page.locator('.explore').click(); await idleExplorer(page);
+    equalState(await explorerSnap(page),failedDemoEdit,'recovered save retains failed showcase edit');
     // Realistic bounded log: long labels, 0/1 entries and the visible nine-entry limit.
     for (const count of [1,8,9,12]) {
       const fixture = structuredClone(edited);
@@ -292,7 +335,7 @@ try {
     assert.equal((await demoSnap(page)).inspection.receipt,null);
     assert.equal((await demoSnap(page)).exploreOnly,true);
     assert.equal(solves,2,'two real shallow solves per viewport'); assert.ok(terminated>0,'stale workers terminated'); assert.deepEqual(errors,[]);
-    report.cases.push({viewport,before:data,after:edited,longFileBytes:Buffer.byteLength(JSON.stringify(downloaded)),unsupported,realSolves:solves,terminated,assertions:['CFEN','solution cursor and receipt','camera','entire session history equality on Back/Forward','no duplicated undo entries','canceled held worker response','long session/file fallback','atomic malformed input','Explore-only and 4D snapshots','canceled playback animation','readable stale snapshot with failed writes blocks both handoffs and preserves active cube','failed handoff exports latest session file','retry after storage recovery retains latest edit']});
+    report.cases.push({viewport,before:data,after:edited,failedDemoEdit,longFileBytes:Buffer.byteLength(JSON.stringify(downloaded)),unsupported,realSolves:solves,terminated,assertions:['CFEN','solution cursor and receipt','camera','entire session history equality on Back/Forward','no duplicated undo entries','canceled held worker response','long session/file fallback','atomic malformed input','Explore-only and 4D snapshots','canceled playback animation','readable stale snapshot with failed writes blocks both handoffs and preserves active cube','failed handoff exports latest session file','retry after storage recovery retains latest edit','browser Back/Forward retains failed publications from both surfaces']});
     await context.close(); console.log(`PASS ${viewport.width}x${viewport.height}: lossless return, history, stale job, file fallback, malformed input and Explore-only`);
   }
   await writeFile(path.join(evidence,'roundtrip-browser.json'),JSON.stringify(report,null,2)+'\n');

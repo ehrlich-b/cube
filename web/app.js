@@ -879,7 +879,10 @@ function persistHash() {
   // A full local copy allows reload even when the share link cannot hold it.
   try { sessionStorage.setItem(LOCAL_SESSION, source); }
   catch {
-    if (!fits) { historyReplace("#file-required"); notice("Save a session file before reloading; this cube is too large for a link.", true); return false; }
+    if (!fits) {
+      historyReplace(showcase ? `#handoff=${showcase.id}` : "#file-required");
+      notice("Save a session file before reloading; this cube is too large for a link.", true); return false;
+    }
   }
   $("session-file-note").hidden = fits;
   const nextHash = fits ? hash : showcase ? `#handoff=${showcase.id}` : "#local";

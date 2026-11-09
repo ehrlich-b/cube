@@ -131,15 +131,48 @@ function validateShowcase(value) {
       typeof value.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(value.id))) fail();
 }
 const showcaseKey = id => `cube-showcase-${id}`;
+// A failed storage write must also survive navigation to another document in
+// this tab. window.name follows same-origin Back/Forward (including BFCache),
+// unlike module memory. Keep other window names intact and validate every
+// snapshot through parseSession before adopting it. Injected stores use memory
+// so non-browser clients have the same failure semantics without global state.
+const failedSnapshots = new WeakMap();
+const fallbackPrefix = 'cube-showcase-fallback:';
+function fallbackJournal() {
+  if (!window.name.startsWith(fallbackPrefix)) return {name:window.name, snapshots:{}};
+  const journal = JSON.parse(window.name.slice(fallbackPrefix.length));
+  if (!keys(journal, ['name', 'snapshots']) || typeof journal.name !== 'string' ||
+      !journal.snapshots || typeof journal.snapshots !== 'object' || Array.isArray(journal.snapshots)) fail();
+  return journal;
+}
+function failedSnapshot(storage, key, source) {
+  if (typeof window !== 'undefined' && storage === window.sessionStorage) {
+    const journal = fallbackJournal();
+    if (source === undefined) return journal.snapshots[key];
+    if (source === null) delete journal.snapshots[key];
+    else journal.snapshots[key] = source;
+    window.name = Object.keys(journal.snapshots).length ? fallbackPrefix + JSON.stringify(journal) : journal.name;
+  } else {
+    let journal = failedSnapshots.get(storage);
+    if (!journal) { journal = new Map(); failedSnapshots.set(storage, journal); }
+    if (source === undefined) return journal.get(key);
+    if (source === null) journal.delete(key);
+    else journal.set(key, source);
+  }
+}
 export function rememberShowcase(data, storage = sessionStorage) {
   if (!data.showcase) return false;
-  try { storage.setItem(showcaseKey(data.showcase.id), encodeSession(data)); return true; }
-  catch { return false; }
+  const key = showcaseKey(data.showcase.id), source = encodeSession(data);
+  try { storage.setItem(key, source); }
+  catch { failedSnapshot(storage, key, source); return false; }
+  failedSnapshot(storage, key, null);
+  return true;
 }
 export function latestShowcase(prepared, engine, storage = sessionStorage) {
   if (!prepared.data.showcase) return prepared;
-  let source;
-  try { source = storage.getItem(showcaseKey(prepared.data.showcase.id)); } catch { return prepared; }
+  const key = showcaseKey(prepared.data.showcase.id);
+  let source = failedSnapshot(storage, key);
+  if (!source) try { source = storage.getItem(key); } catch { return prepared; }
   if (!source) return prepared;
   const latest = parseSession(source, engine);
   if (latest.data.showcase?.id !== prepared.data.showcase.id) fail();
@@ -162,7 +195,8 @@ export function readHandoff(hash, engine, storage = sessionStorage) {
   if (source === null) {
     const id = params.get('demo-local') ?? params.get('handoff');
     validateShowcase({version:1, id});
-    try { source = storage.getItem(showcaseKey(id)); } catch {}
+    source = failedSnapshot(storage, showcaseKey(id));
+    if (!source) try { source = storage.getItem(showcaseKey(id)); } catch {}
     if (!source) throw new Error('Open your saved session file to continue.');
     const prepared = parseSession(source, engine);
     if (prepared.data.showcase?.id !== id) fail();
