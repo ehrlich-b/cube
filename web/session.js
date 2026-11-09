@@ -148,9 +148,11 @@ export function latestShowcase(prepared, engine, storage = sessionStorage) {
 export function handoffHash(data, surface, base, storage = sessionStorage) {
   const source = encodeSession(data);
   const stored = rememberShowcase(data, storage);
+  // Readers prefer this tab's latest snapshot, including on Back/Forward.
+  // Never navigate while an older snapshot could override the outgoing cube.
+  if (!stored) throw new Error('Save a session file before continuing. Your return position could not be saved.');
   const hash = `#${new URLSearchParams({[surface === 'demo' ? 'demo' : 'session']:source})}`;
   if (byteLength(base + hash) <= LINK_BYTES) return hash;
-  if (!stored) throw new Error('Save a session file before continuing. This cube is too large for a link.');
   return `#${new URLSearchParams({[surface === 'demo' ? 'demo-local' : 'handoff']:data.showcase.id})}`;
 }
 export function readHandoff(hash, engine, storage = sessionStorage) {

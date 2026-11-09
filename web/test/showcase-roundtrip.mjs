@@ -8,6 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {exportPages, readRuntimeAssets} from '../build-pages.mjs';
+import {handoffHash, readHandoff} from '../session.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const evidence = path.resolve(root, '../evidence');
@@ -17,6 +18,30 @@ const parent = '9d6d2f79ddb5421ac99fee9afe41fa8c6681c148';
 const share = '6b01c89a2bf85c0ab4beb5ac10d66019cb95a90c';
 const mode = process.argv[2] || '--browser';
 const report = {head:git('rev-parse','HEAD'), parent, share, hostname:os.hostname(), uid:process.getuid(), workers:1, cases:[]};
+if (mode === '--storage') {
+  const old = {version:1,size:3,history:[{cfen:'old',move:null,position:-1}],cursor:0,draft:'',scramble:'',base:'',sequence:null,showcase:{version:1,id:'quota'}};
+  const current = structuredClone(old); current.history[0].cfen = 'new';
+  const engine = ({cfen}) => ({state:{cfen,solved:false}});
+  let saved = JSON.stringify(old);
+  const storage = {getItem:() => saved, setItem:(_key,value) => {saved=value;}};
+  for (const surface of ['demo','explorer']) {
+    const hash = handoffHash(current,surface,'http://localhost/',storage);
+    assert.deepEqual(readHandoff(hash,engine,storage).data,current);
+    const long = {...current,draft:'R '.repeat(4500)};
+    const localHash = handoffHash(long,surface,'http://localhost/',storage);
+    assert.match(localHash,surface === 'demo' ? /^#demo-local=/ : /^#handoff=/);
+    assert.deepEqual(readHandoff(localHash,engine,storage).data,long);
+    saved = JSON.stringify(old);
+    const quota = {getItem:storage.getItem,setItem:() => {throw Error('quota');}};
+    for (const draft of ['', 'R '.repeat(4500)]) {
+      assert.throws(() => handoffHash({...current,draft},surface,'http://localhost/',quota),/Save a session file.*return position could not be saved/);
+      assert.deepEqual(JSON.parse(saved),old,'failed handoff cannot navigate to the stale readable snapshot');
+    }
+  }
+  await writeFile(path.join(evidence,'roundtrip-storage.json'),JSON.stringify({head:report.head,surfaces:['demo','explorer'],shortAndLong:true,staleSnapshotReadable:true,failedHandoffs:4},null,2)+'\n');
+  console.log('PASS storage failure: short and long handoffs stop before stale snapshots can replace the current cube');
+  process.exit(0);
+}
 if (['--host','--ancestry','--policy','--identity','--headless'].includes(mode)) {
   assert.equal(process.env.GOMAXPROCS, '2');
   report.isForge = os.hostname() === 'forge';
@@ -77,6 +102,16 @@ function equalState(actual, expected, message) {
   assert.equal(actual.state.cfen,expected.history[expected.cursor].cfen,message);
   assert.deepEqual(actual.session,expected,`${message}: entire session, camera, receipt, cursor, no duplicated history`);
 }
+async function failSnapshotWrites(page, stale) {
+  await page.evaluate(data => {
+    sessionStorage.setItem(`cube-showcase-${data.showcase.id}`,JSON.stringify(data));
+    window.roundtripSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => {throw new DOMException('Fixture quota exceeded','QuotaExceededError');};
+  },stale);
+}
+async function resumeSnapshotWrites(page) {
+  await page.evaluate(() => {Storage.prototype.setItem = roundtripSetItem;});
+}
 let browser;
 try {
   browser = await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
@@ -122,6 +157,21 @@ try {
     assert.equal(before.ownership.playing,false); assert.equal(data.receipt.moves.length,2);
     await noOverflow(page);
     await page.screenshot({path:path.join(evidence,`roundtrip-before-${viewport.width}.png`)});
+    // A readable older snapshot must never override a failed outgoing save.
+    const stale = structuredClone(data); stale.sequence=null; delete stale.receipt; stale.cursor=0;
+    for (const entry of stale.history) entry.position=-1;
+    assert.notEqual(stale.history[0].cfen,before.state.cfen);
+    await failSnapshotWrites(page,stale);
+    const demoURL = page.url();
+    await page.locator('.explore').click();
+    assert.equal(page.url(),demoURL,'failed save blocks Open explorer');
+    equalState(await demoSnap(page),data,'failed Open explorer preserves active cube');
+    assert.match(await page.locator('#handoff-note').textContent(),/Save a session file.*return position could not be saved/);
+    assert.equal(await page.locator('#demo-save').isVisible(),true);
+    const saveEvent = page.waitForEvent('download'); await page.locator('#demo-save').click();
+    assert.deepEqual(JSON.parse(await readFile(await (await saveEvent).path(),'utf8')),data,'file fallback exports current cube');
+    await page.screenshot({path:path.join(evidence,`roundtrip-save-failure-demo-${viewport.width}.png`)});
+    await resumeSnapshotWrites(page);
     await page.locator('.explore').click(); await idleExplorer(page);
     equalState(await explorerSnap(page),data,'open explorer retains demo');
     // Give the camera a deliberate edit, then turn away from the chosen solution.
@@ -135,6 +185,16 @@ try {
     assert.equal(edited.sequence,null); assert.equal(edited.receipt,undefined);
     assert.ok(edited.history.every(entry => entry.position === -1));
     assert.deepEqual(edited.explorer.camera,camera);
+    await failSnapshotWrites(page,data);
+    const explorerURL = page.url();
+    await page.getByText('Return to demo',{exact:true}).click();
+    assert.equal(page.url(),explorerURL,'failed save blocks Return to demo');
+    equalState(await explorerSnap(page),edited,'failed Return to demo preserves edit, camera and history');
+    assert.match(await page.locator('#notice').textContent(),/Save a session file.*return position could not be saved/);
+    const editedSaveEvent = page.waitForEvent('download'); await page.locator('#save-session').click();
+    assert.deepEqual(JSON.parse(await readFile(await (await editedSaveEvent).path(),'utf8')),edited,'explorer file fallback exports latest edit');
+    await page.locator('#notice').screenshot({path:path.join(evidence,`roundtrip-save-failure-explorer-${viewport.width}.png`)});
+    await resumeSnapshotWrites(page);
     await page.getByText('Return to demo',{exact:true}).click(); await idleDemo(page);
     equalState(await demoSnap(page),edited,'return keeps deliberate edit');
     assert.equal((await demoSnap(page)).ownership.playing,false);
@@ -232,7 +292,7 @@ try {
     assert.equal((await demoSnap(page)).inspection.receipt,null);
     assert.equal((await demoSnap(page)).exploreOnly,true);
     assert.equal(solves,2,'two real shallow solves per viewport'); assert.ok(terminated>0,'stale workers terminated'); assert.deepEqual(errors,[]);
-    report.cases.push({viewport,before:data,after:edited,longFileBytes:Buffer.byteLength(JSON.stringify(downloaded)),unsupported,realSolves:solves,terminated,assertions:['CFEN','solution cursor and receipt','camera','entire session history equality on Back/Forward','no duplicated undo entries','canceled held worker response','long session/file fallback','atomic malformed input','Explore-only and 4D snapshots','canceled playback animation']});
+    report.cases.push({viewport,before:data,after:edited,longFileBytes:Buffer.byteLength(JSON.stringify(downloaded)),unsupported,realSolves:solves,terminated,assertions:['CFEN','solution cursor and receipt','camera','entire session history equality on Back/Forward','no duplicated undo entries','canceled held worker response','long session/file fallback','atomic malformed input','Explore-only and 4D snapshots','canceled playback animation','readable stale snapshot with failed writes blocks both handoffs and preserves active cube','failed handoff exports latest session file','retry after storage recovery retains latest edit']});
     await context.close(); console.log(`PASS ${viewport.width}x${viewport.height}: lossless return, history, stale job, file fallback, malformed input and Explore-only`);
   }
   await writeFile(path.join(evidence,'roundtrip-browser.json'),JSON.stringify(report,null,2)+'\n');
