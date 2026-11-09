@@ -10,7 +10,7 @@ const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
 const { createShowcaseInspector } = await import(new URL("./showcase-inspector.js", import.meta.url));
 const { createShowcaseCompare } = await import(new URL("./showcase-compare.js", import.meta.url));
-const { validateReceipt } = await import(new URL("./solve-receipt.js", import.meta.url));
+const { validateReceipt, portableReceipt, createReceiptView } = await import(new URL("./solve-receipt.js", import.meta.url));
 const { solverAssets } = await import(new URL("./solver-assets.js", import.meta.url));
 
 const $ = id => document.getElementById(id);
@@ -47,16 +47,28 @@ const inspector = createShowcaseInspector($("solve-inspector"), {
     $("state-label").textContent = inspecting ? `Inspecting ${inspecting}` : state.solved ? "● Solved" : "● Mixed";
   },
 });
+const receiptView = createReceiptView($("result-receipt"), {moves:$("result-moves"), time:$("result-time")});
+function clearReceipt() {
+  inspector.clear(); receiptView.clear(); $("result-receipt").hidden = true;
+  for (const key of ['solveMs', 'solveWallMs', 'solveRuntime']) delete $("cube").dataset[key];
+}
+function showReceipt(receipt) {
+  inspector.show(receipt); receiptView.show(receipt); $("result-receipt").hidden = false;
+  if (receipt.recorded) {
+    $("sequence-kind").textContent = 'VERIFIED REPLAY';
+    $("sequence-title").textContent = `Recorded solution · ${receipt.method}`;
+  }
+}
 const comparison = createShowcaseCompare($("method-compare"), {
   currentReceipt: () => inspector.snapshot().receipt,
   available: () => !!engine && !busy && !job && !restoring && !running && size === 3 && dimension === 3,
   canSelect: () => !!engine && !busy && !job && !restoring && !running && !view.drag && size === 3 && dimension === 3,
   module: () => engine?.module,
   select: async row => {
-    inspector.clear(); invalidateInput(); clearSequence();
+    clearReceipt(); invalidateInput(); clearSequence();
     freshState(row.frames[0]);
     await prepareSequence(row.receipt.moves, "SOLUTION", `Your path to solved · ${row.method}`, row.receipt.resultingCFEN, [], row.frames);
-    inspector.show(row.receipt); updateControls();
+    showReceipt(row.receipt); updateControls();
     $("solve-inspector").querySelector('[data-inspect-before]').focus();
     notice(`${row.label} result ready. Play or inspect either end.`);
   },
@@ -81,6 +93,7 @@ function updateControls(persist = true) {
   $("redo").disabled = locked || historyIndex === history.length - 1;
   const inspecting = inspector.active();
   inspector.refresh();
+  $("share").textContent = inspector.snapshot().receipt ? 'Share result ↗' : 'Share ↗';
   comparison.refresh();
   $("back-step").disabled = inspecting || locked || !!job || !sequence || sequence.index === 0;
   $("step").disabled = inspecting || locked || !!job || !sequence || sequence.index === sequence.moves.length;
@@ -223,7 +236,7 @@ function record(next, move = null, label = null) {
 }
 
 function clearSequence() {
-  inspector.clear();
+  clearReceipt();
   running = false;
   sequence = null;
   historyPositions = history.map(() => -1);
@@ -380,7 +393,7 @@ async function sequenceFrames(moves, stages, expected, preparedFrames, start = s
 }
 
 async function prepareSequence(moves, kind, title, expected, stages = [], preparedFrames) {
-  inspector.clear();
+  clearReceipt();
   if (moves.length > MOVE_LIMIT) throw new Error("Sequences allow at most 4096 moves.");
   const inputRevision = revision;
   const wasBusy = busy;
@@ -629,7 +642,7 @@ function setMode(mode) {
 }
 
 async function computeSequence(request, label, onIncumbent) {
-  inspector.clear();
+  clearReceipt();
   const inputRevision = revision;
   const result = await compute(request, label, onIncumbent);
   if (revision !== inputRevision) throw new Error("The cube changed. Start again from this position.");
@@ -652,7 +665,7 @@ async function solve() {
   $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
   if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
   await present(result);
-  inspector.clear();
+  clearReceipt();
   notice(result.moves.length ? "Solution ready. Play, step through, or drag the slider to explore." : "Your cube is already solved.");
 }
 
@@ -826,9 +839,11 @@ async function restoreHash(text, allowLarge = false) {
 
 function sessionData() {
   if(dimension===4)return {version:2,dimension:4,size,base:history[0].cfen,moves:historyMoves.slice(1),cursor:historyIndex,seed:$("mix-seed").value,view:hyperView.export(),scramble};
+  const receipt = inspector.snapshot().receipt;
   return { version: 1, size, history: history.map((frame, index) => ({ cfen: frame.cfen, move: historyMoves[index] ?? null, position: sequence ? historyPositions[index] : -1 })),
     explorer: { seed: $("mix-seed").value, labels: [...historyLabels], camera: [view.pitch, view.yaw] },
     cursor: historyIndex, draft: $("algorithm").value, scramble, base: baseCFEN,
+    ...(receipt ? {receipt:portableReceipt(receipt)} : {}),
     sequence: sequence ? { base: sequence.frames[0].cfen, moves: sequence.moves, index: sequence.index, kind: sequence.kind,
       title: sequence.title, selectedStage: sequence.selectedStage,
       stages: sequence.stages.map(stage => ({ ...stage, actions: stage.actions?.map(({ name, moves }) => ({ name, moves })), after: stage.after ? { cfen: stage.after.cfen } : undefined })) } : null };
@@ -888,9 +903,10 @@ async function restoreSession(source) {
     view.orient();
     historyPositions = data.history.map(entry => entry.position);
     historyIndex = data.cursor;
+    if (prepared.receipt) showReceipt(prepared.receipt);
     showState(history[historyIndex]);
     if (sequence) refreshPlayback();
-    notice("Session opened. Every move is ready.");
+    notice(prepared.receipt ? 'Recorded result opened. Moves verified to solved.' : "Session opened. Every move is ready.");
   } finally { restoring = false; busy = wasBusy; updateControls(); }
 }
 

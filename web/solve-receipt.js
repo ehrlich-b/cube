@@ -2,6 +2,27 @@
 export const sourceAssetID = new URL('./cube.wasm', import.meta.url).pathname.split('/').at(-1);
 export const RECEIPT_VERSION = 1;
 export const MOVE_PREVIEW_LIMIT = 12;
+const receiptFields = ['version', 'sourceAssetID', 'revision', 'size', 'method', 'initialCFEN', 'moves',
+  'resultingCFEN', 'computeMs', 'setupMs', 'counts', 'replayStatus'];
+
+// Transport only recorded fields. Import provenance is derived by the reader,
+// never accepted as a claim from the sender or written over the source identity.
+export function portableReceipt(receipt) {
+  return Object.fromEntries(receiptFields.map(key => [key, receipt[key]]));
+}
+
+export function validateRecordedReceipt(receipt, {size, sequence}) {
+  const fail = () => { throw new Error('Invalid solve receipt. The open cube was kept.'); };
+  if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) ||
+      Object.keys(receipt).some(key => !receiptFields.includes(key)) ||
+      typeof receipt.sourceAssetID !== 'string' || !receipt.sourceAssetID || receipt.sourceAssetID.length > 256 ||
+      !Number.isSafeInteger(receipt.revision) || receipt.revision < 0 ||
+      typeof receipt.method !== 'string' || !receipt.method || receipt.method.length > 64 ||
+      size > 7 || !sequence || sequence.kind !== 'SOLUTION') fail();
+  validateReceipt(receipt, {initialCFEN:sequence.base, size, method:receipt.method, revision:receipt.revision,
+    moves:sequence.moves, replay:sequence.frames.at(-1), assetID:receipt.sourceAssetID});
+  return {...receipt, recorded:true, sourceMatches:receipt.sourceAssetID === sourceAssetID};
+}
 
 export function countMoves(moves, size) {
   if (size !== 3) return {moves: moves.length}; // Preserve reduction's token count.
@@ -64,7 +85,7 @@ export function createReceiptView(root, {moves, time}) {
     const counts = receipt.counts;
     moves.textContent = receipt.size === 3 ? `${counts.faceTurns} turns · ${counts.gripRotations} grips` : `${counts.moves} moves`;
     time.textContent = `${Math.round(receipt.computeMs)} ms`;
-    status.textContent = 'This run · Replayed to solved';
+    status.textContent = receipt.recorded ? `Recorded on another run · Verified replay${receipt.sourceMatches ? '' : ' · Different source version'}` : 'This run · Replayed to solved';
     const row = (name, value) => {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = name; dd.textContent = value; fields.append(dt,dd); return dd;
@@ -81,9 +102,9 @@ export function createReceiptView(root, {moves, time}) {
     row('Result CFEN',receipt.resultingCFEN);
     if (receipt.size === 3) {row('Face turns',counts.faceTurns); row('Grip rotations',counts.gripRotations);}
     else row('Moves',counts.moves);
-    row('Compute',`${receipt.computeMs.toFixed(2)} ms`);
+    row(receipt.recorded ? 'Recorded compute' : 'Compute',`${receipt.computeMs.toFixed(2)} ms`);
     row('Setup', receipt.setupMs === null ? 'Unavailable' : `${receipt.setupMs.toFixed(2)} ms`);
-    row('Replay','Replayed to solved');
+    row('Replay',receipt.recorded ? (receipt.sourceMatches ? 'Verified replay' : 'Verified replay · Different source version') : 'Replayed to solved');
     details.hidden = false;
   };
   clear(); return {clear,show};

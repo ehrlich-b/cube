@@ -1,3 +1,4 @@
+import { validateRecordedReceipt } from './solve-receipt.js';
 // Portable experiment format. Validation never mutates the open experiment.
 export const LINK_BYTES = 8192;
 export const FILE_BYTES = 16 * 1024 * 1024;
@@ -32,7 +33,7 @@ export function parseSession(source, engine) {
   if (byteLength(source) > FILE_BYTES) throw new Error("Session files must be 16 MiB or smaller.");
   const data = JSON.parse(source);
   if(data?.version===2)return parseHyperSession(data,engine);
-  if (!keys(data, ["version", "size", "history", "cursor", "draft", "scramble", "base", "sequence", "explorer"]) || data.version !== 1 ||
+  if (!keys(data, ["version", "size", "history", "cursor", "draft", "scramble", "base", "sequence", "explorer", "receipt"]) || data.version !== 1 ||
       !integer(data.size, 2, 20) || !text(data.draft, 65536) || !text(data.scramble, 65536) || !text(data.base, 4808) ||
       !Array.isArray(data.history) || !integer(data.history.length, 1, HISTORY_LIMIT) || !integer(data.cursor, 0, data.history.length - 1)) fail();
   if (data.explorer !== undefined) {
@@ -82,7 +83,8 @@ export function parseSession(source, engine) {
     return next;
   });
   if (sequence && (data.history[data.cursor].position !== sequence.index || history[data.cursor].cfen !== sequence.frames[sequence.index].cfen)) fail();
-  return { data, history, sequence };
+  const receipt = data.receipt === undefined ? null : validateRecordedReceipt(data.receipt, {size:data.size, sequence});
+  return { data, history, sequence, receipt };
 }
 
 export function encodeSession(data) {
