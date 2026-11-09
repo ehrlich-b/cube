@@ -137,22 +137,28 @@ const showcaseKey = id => `cube-showcase-${id}`;
 // snapshot through parseSession before adopting it. Injected stores use memory
 // so non-browser clients have the same failure semantics without global state.
 const failedSnapshots = new WeakMap();
+const defaultStorage = {};
 const fallbackPrefix = 'cube-showcase-fallback:';
 function fallbackJournal() {
-  if (!window.name.startsWith(fallbackPrefix)) return {name:window.name, snapshots:{}};
-  const journal = JSON.parse(window.name.slice(fallbackPrefix.length));
-  if (!keys(journal, ['name', 'snapshots']) || typeof journal.name !== 'string' ||
-      !journal.snapshots || typeof journal.snapshots !== 'object' || Array.isArray(journal.snapshots)) fail();
-  return journal;
+  const name = window.name;
+  if (name.startsWith(fallbackPrefix)) try {
+    const journal = JSON.parse(name.slice(fallbackPrefix.length));
+    if (keys(journal, ['name', 'snapshots']) && typeof journal.name === 'string' &&
+        journal.snapshots && typeof journal.snapshots === 'object' && !Array.isArray(journal.snapshots)) return journal;
+  } catch { /* An unrelated window name is opaque, even with our prefix. */ }
+  return {name, snapshots:{}};
 }
 function failedSnapshot(storage, key, source) {
-  if (typeof window !== 'undefined' && storage === window.sessionStorage) {
+  // An omitted store selects the browser journal without reading the possibly
+  // denied sessionStorage property. Explicit stores keep isolated test journals.
+  if (typeof window !== 'undefined' && storage === undefined) {
     const journal = fallbackJournal();
     if (source === undefined) return journal.snapshots[key];
     if (source === null) delete journal.snapshots[key];
     else journal.snapshots[key] = source;
     window.name = Object.keys(journal.snapshots).length ? fallbackPrefix + JSON.stringify(journal) : journal.name;
   } else {
+    storage ??= defaultStorage;
     let journal = failedSnapshots.get(storage);
     if (!journal) { journal = new Map(); failedSnapshots.set(storage, journal); }
     if (source === undefined) return journal.get(key);
@@ -160,25 +166,25 @@ function failedSnapshot(storage, key, source) {
     else journal.set(key, source);
   }
 }
-export function rememberShowcase(data, storage = sessionStorage) {
+export function rememberShowcase(data, storage) {
   if (!data.showcase) return false;
   const key = showcaseKey(data.showcase.id), source = encodeSession(data);
-  try { storage.setItem(key, source); }
+  try { (storage ?? globalThis.sessionStorage).setItem(key, source); }
   catch { failedSnapshot(storage, key, source); return false; }
   failedSnapshot(storage, key, null);
   return true;
 }
-export function latestShowcase(prepared, engine, storage = sessionStorage) {
+export function latestShowcase(prepared, engine, storage) {
   if (!prepared.data.showcase) return prepared;
   const key = showcaseKey(prepared.data.showcase.id);
   let source = failedSnapshot(storage, key);
-  if (!source) try { source = storage.getItem(key); } catch { return prepared; }
+  if (!source) try { source = (storage ?? globalThis.sessionStorage).getItem(key); } catch { return prepared; }
   if (!source) return prepared;
   const latest = parseSession(source, engine);
   if (latest.data.showcase?.id !== prepared.data.showcase.id) fail();
   return latest;
 }
-export function handoffHash(data, surface, base, storage = sessionStorage) {
+export function handoffHash(data, surface, base, storage) {
   const source = encodeSession(data);
   const stored = rememberShowcase(data, storage);
   // Readers prefer this tab's latest snapshot, including on Back/Forward.
@@ -188,7 +194,7 @@ export function handoffHash(data, surface, base, storage = sessionStorage) {
   if (byteLength(base + hash) <= LINK_BYTES) return hash;
   return `#${new URLSearchParams({[surface === 'demo' ? 'demo-local' : 'handoff']:data.showcase.id})}`;
 }
-export function readHandoff(hash, engine, storage = sessionStorage) {
+export function readHandoff(hash, engine, storage) {
   if (byteLength(hash) > LINK_BYTES) throw new Error('This link is too large. Open a session file instead.');
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   let source = params.get('demo') ?? params.get('session');
@@ -196,7 +202,7 @@ export function readHandoff(hash, engine, storage = sessionStorage) {
     const id = params.get('demo-local') ?? params.get('handoff');
     validateShowcase({version:1, id});
     source = failedSnapshot(storage, showcaseKey(id));
-    if (!source) try { source = storage.getItem(showcaseKey(id)); } catch {}
+    if (!source) try { source = (storage ?? globalThis.sessionStorage).getItem(showcaseKey(id)); } catch {}
     if (!source) throw new Error('Open your saved session file to continue.');
     const prepared = parseSession(source, engine);
     if (prepared.data.showcase?.id !== id) fail();

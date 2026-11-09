@@ -48,8 +48,31 @@ if (mode === '--storage') {
       quota.setItem = () => {throw Error('quota');};
     }
   }
-  await writeFile(path.join(evidence,'roundtrip-storage.json'),JSON.stringify({head:report.head,surfaces:['demo','explorer'],shortAndLong:true,staleSnapshotReadable:true,failedHandoffs:4},null,2)+'\n');
-  console.log('PASS storage failure: short and long handoffs stop, failed edits survive history, and recovery supersedes fallback');
+  // Access to the storage property itself may be denied, before any method call.
+  const denied = {configurable:true,get() {throw new DOMException('Storage denied','SecurityError');}};
+  Object.defineProperty(globalThis,'sessionStorage',denied);
+  assert.equal(rememberShowcase(current),false,'non-browser clients recover from a denied getter too');
+  assert.deepEqual(latestShowcase(parseSession(JSON.stringify(old),engine),engine).data,current);
+  globalThis.window = {name:'cube-showcase-fallback:other-app'};
+  Object.defineProperty(window,'sessionStorage',denied);
+  assert.equal(rememberShowcase(current),false);
+  assert.deepEqual(latestShowcase(parseSession(JSON.stringify(old),engine),engine).data,current);
+  assert.deepEqual(readHandoff('#demo-local=quota',engine).data,current);
+  assert.throws(() => handoffHash(current,'demo','http://localhost/'),/Save a session file/);
+  const restoredWindowName = window.name;
+  delete globalThis.window; globalThis.window = {name:restoredWindowName};
+  assert.deepEqual(readHandoff('#handoff=quota',engine).data,current,'denied getter fallback survives a fresh document');
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:storage});
+  assert.equal(rememberShowcase(current),true);
+  assert.equal(window.name,'cube-showcase-fallback:other-app','recovery restores opaque prefixed window name');
+  for (const name of ['cube-showcase-fallback:other-app','cube-showcase-fallback:null','cube-showcase-fallback:{"name":0,"snapshots":{}}']) {
+    window.name=name;
+    assert.equal(rememberShowcase(current),true,'unrelated malformed name cannot interrupt a successful save');
+    assert.equal(window.name,name);
+  }
+  delete globalThis.window; delete globalThis.sessionStorage;
+  await writeFile(path.join(evidence,'roundtrip-storage.json'),JSON.stringify({head:report.head,surfaces:['demo','explorer'],shortAndLong:true,staleSnapshotReadable:true,failedHandoffs:4,deniedStorageGetter:true,opaquePrefixedNames:true,freshDocumentRecovery:true},null,2)+'\n');
+  console.log('PASS storage failure: denied getters, opaque window names, short and long handoffs, history fallback and recovery');
   process.exit(0);
 }
 if (['--host','--ancestry','--policy','--identity','--headless'].includes(mode)) {
@@ -124,6 +147,17 @@ async function failSnapshotWrites(page, stale) {
 }
 async function resumeSnapshotWrites(page) {
   await page.evaluate(() => {if (window.roundtripSetItem) Storage.prototype.setItem = roundtripSetItem;});
+}
+async function denySnapshotAccess(page) {
+  await page.evaluate(() => {
+    window.roundtripStorageDescriptor = Object.getOwnPropertyDescriptor(window,'sessionStorage');
+    Object.defineProperty(window,'sessionStorage',{configurable:true,get() {throw new DOMException('Storage denied','SecurityError');}});
+  });
+}
+async function resumeSnapshotAccess(page) {
+  await page.evaluate(() => {
+    if (window.roundtripStorageDescriptor) Object.defineProperty(window,'sessionStorage',roundtripStorageDescriptor);
+  });
 }
 let browser;
 try {
@@ -251,13 +285,13 @@ try {
       assert.match(await page.locator('#notice').textContent(),/Invalid|JSON|Unexpected|Expected/);
       equalState(await explorerSnap(page),long,'malformed import retains active cube');
     }
-    await failSnapshotWrites(page,long);
+    await denySnapshotAccess(page);
     await page.locator('#stage').focus(); await page.keyboard.press('f');
     await page.waitForFunction(cfen => cubeExplorer.snapshot().state.cfen !== cfen,long.history[long.cursor].cfen); await idleExplorer(page);
     long = (await explorerSnap(page)).session;
     assert.match(new URL(page.url()).hash,/^#handoff=/,'failed long publication retains recoverable identity');
     await page.reload(); await idleExplorer(page);
-    equalState(await explorerSnap(page),long,'long failed edit survives fresh document reload');
+    equalState(await explorerSnap(page),long,'long denied-storage edit survives fresh document reload');
     // The showcase has the same publication failure risk as the explorer.
     await page.getByText('Return to demo',{exact:true}).click(); await idleDemo(page);
     await failSnapshotWrites(page,long);
@@ -272,6 +306,42 @@ try {
     await resumeSnapshotWrites(page);
     await page.locator('.explore').click(); await idleExplorer(page);
     equalState(await explorerSnap(page),failedDemoEdit,'recovered save retains failed showcase edit');
+    // A prefixed name from another app cannot interrupt either publisher.
+    const opaqueName = 'cube-showcase-fallback:other-app';
+    await page.evaluate(name => {window.name=name;},opaqueName);
+    await page.locator('#stage').focus(); await page.keyboard.press('r');
+    await page.waitForFunction(cfen => cubeExplorer.snapshot().state.cfen !== cfen,failedDemoEdit.history[failedDemoEdit.cursor].cfen); await idleExplorer(page);
+    const namedEdit = (await explorerSnap(page)).session;
+    assert.equal(await page.evaluate(() => window.name),opaqueName);
+    await page.getByText('Return to demo',{exact:true}).click(); await idleDemo(page);
+    equalState(await demoSnap(page),namedEdit,'opaque prefixed name allows successful publication');
+    assert.equal(await page.evaluate(() => window.name),opaqueName);
+    // Denying the getter exercises the real callers outside their own catches.
+    await denySnapshotAccess(page);
+    await page.keyboard.press('l');
+    await page.waitForFunction(cfen => cubeShowcase.snapshot().state.cfen !== cfen,namedEdit.history[namedEdit.cursor].cfen); await idleDemo(page);
+    const deniedDemoEdit = (await demoSnap(page)).session, deniedDemoURL = page.url();
+    await page.locator('.explore').click();
+    assert.equal(page.url(),deniedDemoURL,'denied getter blocks explicit handoff with file recovery');
+    assert.match(await page.locator('#handoff-note').textContent(),/Save a session file/);
+    await page.goBack(); await idleExplorer(page);
+    equalState(await explorerSnap(page),deniedDemoEdit,'Back retains denied showcase publication');
+    await denySnapshotAccess(page);
+    await page.locator('#stage').focus(); await page.keyboard.press('f');
+    await page.waitForFunction(cfen => cubeExplorer.snapshot().state.cfen !== cfen,deniedDemoEdit.history[deniedDemoEdit.cursor].cfen); await idleExplorer(page);
+    const deniedExplorerEdit = (await explorerSnap(page)).session, deniedExplorerURL = page.url();
+    await page.getByText('Return to demo',{exact:true}).click();
+    assert.equal(page.url(),deniedExplorerURL);
+    assert.match(await page.locator('#notice').textContent(),/Save a session file/);
+    await page.goForward(); await idleDemo(page);
+    equalState(await demoSnap(page),deniedExplorerEdit,'Forward retains denied explorer publication');
+    await page.goBack(); await idleExplorer(page);
+    equalState(await explorerSnap(page),deniedExplorerEdit,'Back keeps denied edits without duplicated history');
+    await resumeSnapshotAccess(page);
+    await page.getByText('Return to demo',{exact:true}).click(); await idleDemo(page);
+    equalState(await demoSnap(page),deniedExplorerEdit,'recovered property access retains newest cube');
+    assert.equal(await page.evaluate(() => window.name),opaqueName,'recovery restores opaque prefixed name');
+    await page.locator('.explore').click(); await idleExplorer(page);
     // Realistic bounded log: long labels, 0/1 entries and the visible nine-entry limit.
     for (const count of [1,8,9,12]) {
       const fixture = structuredClone(edited);
@@ -335,7 +405,7 @@ try {
     assert.equal((await demoSnap(page)).inspection.receipt,null);
     assert.equal((await demoSnap(page)).exploreOnly,true);
     assert.equal(solves,2,'two real shallow solves per viewport'); assert.ok(terminated>0,'stale workers terminated'); assert.deepEqual(errors,[]);
-    report.cases.push({viewport,before:data,after:edited,failedDemoEdit,longFileBytes:Buffer.byteLength(JSON.stringify(downloaded)),unsupported,realSolves:solves,terminated,assertions:['CFEN','solution cursor and receipt','camera','entire session history equality on Back/Forward','no duplicated undo entries','canceled held worker response','long session/file fallback','atomic malformed input','Explore-only and 4D snapshots','canceled playback animation','readable stale snapshot with failed writes blocks both handoffs and preserves active cube','failed handoff exports latest session file','retry after storage recovery retains latest edit','browser Back/Forward retains failed publications from both surfaces']});
+    report.cases.push({viewport,before:data,after:edited,failedDemoEdit,deniedDemoEdit,deniedExplorerEdit,opaqueName,longFileBytes:Buffer.byteLength(JSON.stringify(downloaded)),unsupported,realSolves:solves,terminated,assertions:['CFEN','solution cursor and receipt','camera','entire session history equality on Back/Forward','no duplicated undo entries','canceled held worker response','long session/file fallback','atomic malformed input','Explore-only and 4D snapshots','canceled playback animation','readable stale snapshot with failed writes blocks both handoffs and preserves active cube','failed handoff exports latest session file','retry after storage recovery retains latest edit','browser Back/Forward retains failed publications from both surfaces','denied storage getters preserve both surfaces and long-session reload','malformed prefixed window names survive publication and recovery']});
     await context.close(); console.log(`PASS ${viewport.width}x${viewport.height}: lossless return, history, stale job, file fallback, malformed input and Explore-only`);
   }
   await writeFile(path.join(evidence,'roundtrip-browser.json'),JSON.stringify(report,null,2)+'\n');
