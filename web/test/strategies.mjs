@@ -178,6 +178,7 @@ try {
     }
     if(check==='A4'||check==='all') {
       // Reproducible practice scramble while exercising the actual public button.
+      await page.locator('[data-method="beginner"]').click();await idle(page);
       await page.evaluate(()=>{Date.now=()=>1794146400000;});
       await page.locator('#start-guided').click();await idle(page);
       let current=await snap(page);assert.equal(current.guided,true);assert.equal(current.state.solved,false);
