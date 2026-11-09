@@ -5,7 +5,7 @@ const { parseSize, capabilities } = await import(new URL("./cube-contract.js", i
 const { loadEngine } = await import(new URL("./engine.js", import.meta.url));
 const { ExplorerView } = await import(new URL("./explorer-view.js", import.meta.url));
 const { PuzzleAdapter, practiceMix, hyperMix } = await import(new URL("./puzzle-adapter.js", import.meta.url));
-const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, rememberShowcase, latestShowcase, handoffHash, readHandoff, stageDetails } = await import(new URL("./session.js", import.meta.url));
+const { LINK_BYTES, FILE_BYTES, HISTORY_LIMIT, MOVE_LIMIT, byteLength, parseSession, encodeSession, sessionHash, rememberShowcase, latestShowcase, handoffHash, readHandoff, stageDetails, showcaseReturn } = await import(new URL("./session.js", import.meta.url));
 const { colors } = await import(new URL("./cube-view.js", import.meta.url));
 const { sessionSize } = await import(new URL("./session.js", import.meta.url));
 const { createShowcaseInspector } = await import(new URL("./showcase-inspector.js", import.meta.url));
@@ -32,8 +32,7 @@ returnDemo.addEventListener("click", event => {
   running = false; invalidateInput(); view.cancelDrag();
   try {
     const home = new URL("./", location.href).href;
-    const original = showcase.returnID ? readHandoff(`#demo-local=${showcase.returnID}`, engine) : null;
-    const data = original ? original.portable || original.data : sessionData();
+    const data = showcaseReturn(sessionData(), engine);
     location.assign(home + handoffHash(data, "demo", home));
   } catch (error) { notice(error.message, true); }
 });

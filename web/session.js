@@ -36,7 +36,7 @@ export function parseSession(source, engine) {
   if (!keys(data, ["version", "size", "history", "cursor", "draft", "scramble", "base", "sequence", "explorer", "receipt", "showcase"]) || data.version !== 1 ||
       !integer(data.size, 2, 20) || !text(data.draft, 65536) || !text(data.scramble, 65536) || !text(data.base, 4808) ||
       !Array.isArray(data.history) || !integer(data.history.length, 1, HISTORY_LIMIT) || !integer(data.cursor, 0, data.history.length - 1)) fail();
-  validateShowcase(data.showcase);
+  validateShowcase(data.showcase, engine);
   if (data.explorer !== undefined) {
     const e = data.explorer;
     if (!keys(e, ["seed", "labels", "camera"]) || !text(e.seed, 100) || !Array.isArray(e.labels) ||
@@ -109,7 +109,7 @@ function parseHyperSession(d,engine) {
  if(!keys(d,['version','dimension','size','base','moves','cursor','seed','view','scramble','showcase'])||d.dimension!==4||![2,3].includes(d.size)||
   !text(d.base,4808)||!d.base.startsWith('H4|')||!text(d.seed,100)||!text(d.scramble,65536)||!Array.isArray(d.moves)||d.moves.length>=HISTORY_LIMIT||
   d.moves.some(m=>typeof m!=='string'||!/^[XYZW][+-]:[XYZW]{2}(?:2|')?$/.test(m))||!integer(d.cursor,0,d.moves.length))fail();
- validateShowcase(d.showcase);
+ validateShowcase(d.showcase,engine);
  const v=d.view;
  if(!keys(v,['angles','cell','piece','faceShrink','stickerShrink','clip'])||!Array.isArray(v.angles)||v.angles.length!==6||
   v.angles.some(a=>!Number.isFinite(a)||Math.abs(a)>Math.PI)||!integer(v.cell,0,7)||
@@ -126,10 +126,17 @@ function parseHyperSession(d,engine) {
 
 // The session remains the single portable format. A bounded identity connects
 // history entries in this tab; each surface publishes only committed edits.
-function validateShowcase(value) {
-  if (value !== undefined && (!keys(value, ['version', 'id', 'returnID']) || value.version !== 1 ||
+function validateShowcase(value, engine) {
+  if (value !== undefined && (!keys(value, ['version', 'id', 'returnID', 'returnSession']) || value.version !== 1 ||
       typeof value.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(value.id) ||
       (value.returnID !== undefined && (typeof value.returnID !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(value.returnID))))) fail();
+  if (value?.returnSession !== undefined) {
+    const original = value.returnSession;
+    // A return snapshot is a complete session, never another chain of returns.
+    if (!original || original.showcase?.returnSession !== undefined || original.showcase?.returnID !== undefined ||
+        !value.returnID || original.showcase?.id !== value.returnID) fail();
+    parseSession(encodeSession(original), engine);
+  }
 }
 const showcaseKey = id => `cube-showcase-${id}`;
 // A failed storage write must also survive navigation to another document in
@@ -210,4 +217,16 @@ export function readHandoff(hash, engine, storage) {
     return latestShowcase(prepared, engine, storage);
   }
   return latestShowcase(parseSession(source, engine), engine, storage);
+}
+
+export function showcaseReturn(data, engine, storage) {
+  const {returnID, returnSession} = data.showcase || {};
+  if (!returnID) return data;
+  let source = failedSnapshot(storage, showcaseKey(returnID));
+  if (!source) try { source = (storage ?? globalThis.sessionStorage).getItem(showcaseKey(returnID)); } catch {}
+  // Old experiment files without a snapshot can still return their own puzzle.
+  if (!source && !returnSession) return data;
+  const original = parseSession(source || encodeSession(returnSession), engine);
+  if (original.data.showcase?.id !== returnID) fail();
+  return original.portable || original.data;
 }

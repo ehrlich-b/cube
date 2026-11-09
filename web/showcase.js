@@ -363,7 +363,8 @@ createExperimentShelf($('experiments'), {
       handoffHash(original, 'demo', new URL('./', location.href).href);
       demo.take(); cancelWork();
       sessionEngine ??= adapter.connect(await loadEngine());
-      const data = experimentSession(preset, sessionEngine, {version:1, id:crypto.randomUUID(), returnID:original.showcase.id});
+      const returnSession = {...original, showcase:{version:1, id:original.showcase.id}};
+      const data = experimentSession(preset, sessionEngine, {version:1, id:crypto.randomUUID(), returnID:original.showcase.id, returnSession});
       const target = new URL(document.querySelector('.explore').href); target.hash = '';
       target.hash = handoffHash(data, 'explorer', target.href);
       location.assign(target.href);

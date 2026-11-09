@@ -10,6 +10,7 @@ import {chromium} from 'playwright';
 import {exportPages,readRuntimeAssets,runtimeAssets} from '../build-pages.mjs';
 import {experimentPresets,experimentDoor} from '../showcase-experiments.js';
 import {PuzzleAdapter} from '../puzzle-adapter.js';
+import {parseSession,showcaseReturn,rememberShowcase} from '../session.js';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const evidence=path.resolve(root,'../evidence');
 await mkdir(evidence,{recursive:true});
@@ -18,6 +19,34 @@ const parent='8ff9d09e2f99468a767bb400e44fe61a7f527df3';
 const mode=process.argv[2]||'--browser';
 const report={head:git('rev-parse','HEAD'),parent,hostname:os.hostname(),uid:process.getuid(),workers:1,cases:[]};
 assert.equal(process.env.GOMAXPROCS,'2');
+if(mode==='--portable') {
+ const engine=({cfen})=>({state:{cfen,solved:false}});
+ const original={version:1,size:3,history:[{cfen:'original',move:null,position:-1}],cursor:0,draft:'',scramble:'',base:'',sequence:null,showcase:{version:1,id:'original-demo'}};
+ const experiment={...original,history:[{cfen:'experiment',move:null,position:-1}],showcase:{version:1,id:'experiment',returnID:'original-demo',returnSession:original}};
+ const empty={getItem:()=>null};
+ assert.deepEqual(parseSession(JSON.stringify(experiment),engine).data,experiment);
+ assert.deepEqual(showcaseReturn(experiment,engine,empty),original,'fresh storage uses the portable original');
+ assert.deepEqual(showcaseReturn(experiment,engine,{getItem:()=>{throw Error('denied');}}),original);
+ const latest={...original,draft:'latest edit'};
+ assert.deepEqual(showcaseReturn(experiment,engine,{getItem:()=>JSON.stringify(latest)}),latest,'same-tab edits take precedence');
+ const quota={getItem:()=>JSON.stringify(original),setItem:()=>{throw Error('quota');}};
+ rememberShowcase(latest,quota);
+ assert.deepEqual(showcaseReturn(experiment,engine,quota),latest,'failed publications take precedence');
+ const legacy=structuredClone(experiment);delete legacy.showcase.returnSession;
+ assert.deepEqual(showcaseReturn(legacy,engine,empty),legacy,'older files can return their own puzzle without missing storage');
+ for(const mutate of [
+  d=>{d.showcase.returnSession.showcase.id='wrong';},
+  d=>{d.showcase.returnSession.showcase.returnSession=original;},
+  d=>{d.showcase.returnSession.history=[];},
+  d=>{delete d.showcase.returnID;},
+ ]) {
+  const invalid=structuredClone(experiment);mutate(invalid);
+  assert.throws(()=>parseSession(JSON.stringify(invalid),engine),/Invalid session file/);
+ }
+ await writeFile(path.join(evidence,'experiments-portable.json'),JSON.stringify({head:report.head,emptyStorage:true,deniedStorage:true,latestSnapshot:true,failedPublication:true,legacy:true,invalidSnapshotsRejected:4},null,2)+'\n');
+ console.log('PASS portable return: empty/denied storage, latest and failed publications, legacy files, bounded validated snapshots');
+ process.exit(0);
+}
 if(mode!=='--browser') {
  assert.ok(['--host','--ancestry','--policy','--identity','--headless'].includes(mode));
  assert.notEqual(report.uid,0); report.isForge=os.hostname()==='forge';
@@ -115,6 +144,7 @@ try {
    assert.equal(opened.state.size,p.size);assert.equal(opened.dimension,p.dimension);
    assert.notEqual(opened.session.showcase.id,original.showcase.id);
    assert.equal(opened.session.showcase.returnID,original.showcase.id);
+   assert.deepEqual(opened.session.showcase.returnSession,original);
    const parsed=await page.evaluate(async v=>{
     const {parseSession}=await import(`./session.${v}.js`);
     return parseSession(JSON.stringify(cubeExplorer.snapshot().session),q=>JSON.parse(cubeAPI(JSON.stringify(q))).data).history.at(-1).cfen;
@@ -127,11 +157,41 @@ try {
    const turned=await snap(page);assert.equal(turned.state.cfen,oracle(p,p.moves+' '+turn));
    await page.locator('#undo').press('Enter');await idle(page);
    assert.equal((await snap(page)).state.cfen,expected);
+   const downloadPromise=page.waitForEvent('download');
+   await page.locator('#save-session').press('Enter');
+   const saved=await readFile(await (await downloadPromise).path());
+   assert.deepEqual(JSON.parse(saved).showcase.returnSession,original,'saved experiment carries the original');
+   const portableCases=[];
+   for(const transport of ['link','file',...(p.id==='solve-3'?['long-file']:[])]) {
+    const fresh=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce',serviceWorkers:'block'});
+    try {
+     await fresh.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+     const visitor=await fresh.newPage();
+     visitor.on('pageerror',e=>errors.push(e.message));
+     visitor.on('dialog',async d=>{errors.push('Unexpected dialog');await d.dismiss();});
+     let expectedOriginal=original;
+     await visitor.goto(transport==='link'?page.url():`${origin}/explorer.${version}.html`);await idle(visitor);
+     assert.equal(await visitor.evaluate(id=>sessionStorage.getItem(`cube-showcase-${id}`),original.showcase.id),null,'original is absent from fresh browser storage');
+     if(transport!=='link') {
+      const file=JSON.parse(saved);
+      if(transport==='long-file') {
+       expectedOriginal=structuredClone(original);expectedOriginal.draft='R '.repeat(4500);
+       file.showcase.returnSession=expectedOriginal;
+      }
+      await visitor.locator('#session-file').setInputFiles({name:'cube-session.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(file))});
+      await idle(visitor);
+     }
+     assert.equal((await snap(visitor)).state.cfen,expected);
+     await keyboard(visitor,'header a[href*="demo-local"]');await idleDemo(visitor);
+     assert.deepEqual((await demoSnap(visitor)).session,expectedOriginal,`${transport} returns the entire original without its tab storage`);
+     portableCases.push({transport,originalAbsent:true,returnSessionEqual:true});
+    } finally {await fresh.close();}
+   }
    await keyboard(page,'header a[href*="demo-local"]');await idleDemo(page);
    assert.deepEqual((await demoSnap(page)).session,original,'return preserves original entire demo');
    await page.goBack();await idle(page);assert.equal((await snap(page)).state.cfen,expected);
    await page.goForward();await idleDemo(page);assert.deepEqual((await demoSnap(page)).session,original);
-   cases.push({id:p.id,presetCFEN:expected,turn,turnedCFEN:turned.state.cfen,undo:true,keyboard:true,returnSessionEqual:true,history:true});
+   cases.push({id:p.id,presetCFEN:expected,turn,turnedCFEN:turned.state.cfen,undo:true,keyboard:true,returnSessionEqual:true,history:true,portableCases});
   }
   // Exercise the same exported component with capability stubs and bounded long labels.
   const components=await page.evaluate(async v=>{
