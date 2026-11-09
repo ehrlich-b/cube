@@ -26,6 +26,111 @@ export const library = [
     "notation": "R U R' U'"
   },
   {
+    "name": "OLL 5 combination",
+    "caseID": "OLL-5",
+    "notation": "B L U L' U' B' R B U B' U' R'"
+  },
+  {
+    "name": "OLL 6 combination",
+    "caseID": "OLL-6",
+    "notation": "R B U B' U' R' Bw L U L' U' Bw'"
+  },
+  {
+    "name": "OLL 7 combination",
+    "caseID": "OLL-7",
+    "notation": "L F U F' U' L' Bw L U L' U' Bw'"
+  },
+  {
+    "name": "OLL 8 combination",
+    "caseID": "OLL-8",
+    "notation": "Bw' R' U' R U Bw Lw' B' U' B U Lw"
+  },
+  {
+    "name": "OLL 9 combination",
+    "caseID": "OLL-9",
+    "notation": "Lw' B' U' B U Lw B U2 B' U' B U' B'"
+  },
+  {
+    "name": "OLL 10 combination",
+    "caseID": "OLL-10",
+    "notation": "Bw L U L' U' Bw' F U F' U F U2 F'"
+  },
+  {
+    "name": "OLL 11 combination",
+    "caseID": "OLL-11",
+    "notation": "F U2 F2 U' F2 U' F2 U2 F F R U R' U' F'"
+  },
+  {
+    "name": "OLL 17 combination",
+    "caseID": "OLL-17",
+    "notation": "Lw' B' U' B U Lw R U R' U' R' F R F'"
+  },
+  {
+    "name": "OLL 18 combination",
+    "caseID": "OLL-18",
+    "notation": "Rw U R' U' M U R U' R' R B U B' U' R'"
+  },
+  {
+    "name": "OLL 20 combination",
+    "caseID": "OLL-20",
+    "notation": "L U L' U' M U L U' Lw' Rw U R' U' M U R U' R'"
+  },
+  {
+    "name": "OLL 35 combination",
+    "caseID": "OLL-35",
+    "notation": "B U2 B' U' B U' B' L F U F' U' L'"
+  },
+  {
+    "name": "OLL 37 combination",
+    "caseID": "OLL-37",
+    "notation": "B U B' U B U2 B' Fw' L' U' L U Fw"
+  },
+  {
+    "name": "OLL 38 combination",
+    "caseID": "OLL-38",
+    "notation": "L U L' U L U2 L' L F U F' U' L'"
+  },
+  {
+    "name": "OLL 39 combination",
+    "caseID": "OLL-39",
+    "notation": "F U F' U F U2 F' Fw R U R' U' Fw'"
+  },
+  {
+    "name": "OLL 40 combination",
+    "caseID": "OLL-40",
+    "notation": "L F U F' U' L' F U F' U F U2 F'"
+  },
+  {
+    "name": "OLL 46 combination",
+    "caseID": "OLL-46",
+    "notation": "R U2 R' U' R U' R' Rw' F' U' F U Rw"
+  },
+  {
+    "name": "OLL 47 combination",
+    "caseID": "OLL-47",
+    "notation": "Bw L U L' U' Bw' R U R' U R U2 R'"
+  },
+  {
+    "name": "OLL 48 combination",
+    "caseID": "OLL-48",
+    "notation": "F R U R' U' F' F R U R' U' F'"
+  },
+  {
+    "name": "PLL E combination",
+    "caseID": "PLL-E",
+    "notation": "B L' B R2 B' L B R2 B2 R B' R F2 R' B R F2 R2"
+  },
+  {
+    "name": "PLL Nb combination",
+    "caseID": "PLL-Nb",
+    "notation": "F2 D F D' F L2 Fw' L Fw L2 B2 D B D' B R2 Bw' R Bw R2 U"
+  },
+  {
+    "name": "PLL Ra combination",
+    "caseID": "PLL-Ra",
+    "notation": "R2 D R D' R F2 Rw' F Rw F2 R B' R F2 R' B R F2 R2"
+  },
+  {
     "name": "Basic Case 1",
     "caseID": "F2L-1",
     "notation": "U R U' R'"
