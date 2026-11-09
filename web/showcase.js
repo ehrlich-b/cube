@@ -292,6 +292,7 @@ async function restoreDemo() {
     if (!data.showcase) throw new Error('This session has no demo to return to.');
     demo.take(); cancelWork(); manualQueue.length = 0;
     restoring = true;
+    inspector.clear(); receiptView.clear();
     showcase = data.showcase;
     // Lessons and search retain their full snapshot for the explorer too.
     exploreOnly = data.dimension === 4 || data.size > 7 || (prepared.sequence && prepared.sequence.kind !== 'SOLUTION') ? (prepared.portable || data) : null;
@@ -304,7 +305,6 @@ async function restoreDemo() {
     state = prepared.history[data.cursor]; adapter.commit(state);
     receiptStates.clear();
     if (chosen) { receiptStates.set(chosen.base, chosen.frames[0]); receiptStates.set(chosen.frames.at(-1).cfen, chosen.frames.at(-1)); }
-    inspector.clear(); receiptView.clear();
     if (exploreOnly) {
       note('Explore-only · Continue this puzzle in the explorer. Your return position is kept.');
       $('state').textContent = 'Explore-only';

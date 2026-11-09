@@ -217,6 +217,20 @@ try {
     // Wait for the browser's old animation, not for any additional solver work.
     await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'));
     equalState(await explorerSnap(page),cancelTarget,'stale playback frame cannot commit');
+    // Switching puzzle capabilities while an endpoint is displayed must clear
+    // that view against its old puzzle before adopting the new one.
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await openFile(page,data);
+    await page.getByText('Return to demo',{exact:true}).click(); await idleDemo(page);
+    await page.locator('[data-inspect-before]').click();
+    assert.equal((await demoSnap(page)).inspection.inspecting,'start');
+    const inspectTarget = structuredClone(hyper); inspectTarget.showcase.id += '-inspect';
+    await page.evaluate(source => {location.hash = '#demo=' + encodeURIComponent(JSON.stringify(source));},inspectTarget);
+    await page.waitForFunction(id => cubeShowcase.snapshot().session.showcase.id === id,inspectTarget.showcase.id);
+    assert.deepEqual((await demoSnap(page)).session,inspectTarget,'capability change retains portable 4D file');
+    assert.equal((await demoSnap(page)).inspection.inspecting,null);
+    assert.equal((await demoSnap(page)).inspection.receipt,null);
+    assert.equal((await demoSnap(page)).exploreOnly,true);
     assert.equal(solves,2,'two real shallow solves per viewport'); assert.ok(terminated>0,'stale workers terminated'); assert.deepEqual(errors,[]);
     report.cases.push({viewport,before:data,after:edited,longFileBytes:Buffer.byteLength(JSON.stringify(downloaded)),unsupported,realSolves:solves,terminated,assertions:['CFEN','solution cursor and receipt','camera','entire session history equality on Back/Forward','no duplicated undo entries','canceled held worker response','long session/file fallback','atomic malformed input','Explore-only and 4D snapshots','canceled playback animation']});
     await context.close(); console.log(`PASS ${viewport.width}x${viewport.height}: lossless return, history, stale job, file fallback, malformed input and Explore-only`);
