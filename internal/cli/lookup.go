@@ -30,6 +30,19 @@ Examples:
 		pattern, _ := cmd.Flags().GetString("pattern")
 		category, _ := cmd.Flags().GetString("category")
 		listAll, _ := cmd.Flags().GetBool("all")
+		selectors := 0
+		if len(args) > 0 {
+			selectors++
+		}
+		if cmd.Flags().Changed("pattern") {
+			selectors++
+		}
+		if cmd.Flags().Changed("all") {
+			selectors++
+		}
+		if selectors > 1 {
+			return fmt.Errorf("use only one of query, --pattern, or --all; --category may filter any selector")
+		}
 
 		var results []cube.Algorithm
 
