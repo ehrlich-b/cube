@@ -1,6 +1,7 @@
 package cube
 
 import (
+	"strconv"
 	"strings"
 )
 
@@ -16,7 +17,11 @@ const (
 	Down
 )
 
+// String returns the face letter, or Face(n) for an invalid value n.
 func (f Face) String() string {
+	if f < Front || f > Down {
+		return "Face(" + strconv.Itoa(int(f)) + ")"
+	}
 	return []string{"F", "B", "L", "R", "U", "D"}[f]
 }
 
@@ -33,12 +38,20 @@ const (
 	Grey // Wildcard for pattern matching
 )
 
+// String returns the color letter, or Color(n) for an invalid value n.
 func (c Color) String() string {
+	if c < White || c > Grey {
+		return "Color(" + strconv.Itoa(int(c)) + ")"
+	}
 	return []string{"W", "Y", "R", "O", "B", "G", "."}[c]
 }
 
-// ColoredString returns a muted colored string representation
+// ColoredString returns a muted colored string representation, or Color(n)
+// for an invalid value n.
 func (c Color) ColoredString() string {
+	if c < White || c > Grey {
+		return c.String()
+	}
 	// Much more muted colors that won't burn eyes
 	colors := []string{
 		"\033[37mW\033[0m", // Light gray for white
@@ -52,8 +65,12 @@ func (c Color) ColoredString() string {
 	return colors[c]
 }
 
-// UnicodeString returns a colored Unicode square representation
+// UnicodeString returns a colored Unicode square representation, or Color(n)
+// for an invalid value n.
 func (c Color) UnicodeString() string {
+	if c < White || c > Grey {
+		return c.String()
+	}
 	squares := []string{"⬜", "🟨", "🟥", "🟧", "🟦", "🟩", "⬛"}
 	return squares[c]
 }
@@ -190,8 +207,12 @@ func (c *Cube) FormatSticker(color Color, useColor bool, useUnicode bool) string
 	}
 }
 
-// MonoString returns a single-width colored block for perfect monospace alignment
+// MonoString returns a single-width colored block for perfect monospace alignment,
+// or Color(n) for an invalid value n.
 func (c Color) MonoString() string {
+	if c < White || c > Grey {
+		return c.String()
+	}
 	// Use colored █ (full block) which is guaranteed single-width
 	colors := []string{
 		"\033[47m█\033[0m",  // White background
