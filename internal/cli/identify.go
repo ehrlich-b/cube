@@ -70,10 +70,8 @@ var identifyCmd = &cobra.Command{
 			return nil
 		}
 
-		// Sort matches by confidence
-		sort.Slice(matches, func(i, j int) bool {
-			return matches[i].Confidence > matches[j].Confidence
-		})
+		// Sort matches by confidence and deterministic algorithm identity.
+		sortAlgorithmMatches(matches)
 
 		// Display results
 		fmt.Printf("✅ FOUND %d MATCHING ALGORITHMS:\n\n", len(matches))
@@ -113,6 +111,22 @@ var identifyCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+func sortAlgorithmMatches(matches []AlgorithmMatch) {
+	sort.Slice(matches, func(i, j int) bool {
+		a, b := matches[i], matches[j]
+		if a.Confidence != b.Confidence {
+			return a.Confidence > b.Confidence
+		}
+		if a.Algorithm.CaseID != b.Algorithm.CaseID {
+			return a.Algorithm.CaseID < b.Algorithm.CaseID
+		}
+		if a.Algorithm.Name != b.Algorithm.Name {
+			return a.Algorithm.Name < b.Algorithm.Name
+		}
+		return a.Algorithm.Moves < b.Algorithm.Moves
+	})
 }
 
 func findMatchingAlgorithms(inputCube *cube.Cube, pattern, categoryFilter string) []AlgorithmMatch {
