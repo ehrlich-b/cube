@@ -77,6 +77,13 @@ func TestAtomicJSONFailures(t *testing.T) {
 			if err := os.WriteFile(other, []byte("untouched"), 0640); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.Chmod(other, 0640); err != nil {
+				t.Fatal(err)
+			}
+			initial, err := os.Stat(other)
+			if err != nil || initial.Mode().Perm() != 0640 {
+				t.Fatalf("initial other mode: %v %v", initial, err)
+			}
 			if failure == "symlink" {
 				if err := os.Remove(dest); err != nil {
 					t.Fatal(err)
