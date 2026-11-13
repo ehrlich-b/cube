@@ -3,7 +3,6 @@ package cube
 import (
 	"encoding/binary"
 	"fmt"
-	"math/bits"
 )
 
 type wingAction struct {
@@ -74,14 +73,17 @@ func (a *wingAction) fixedScore(p [3]uint64) int {
 }
 
 func nxnWingByteMatches(p, want [3]uint64) int {
-	matched := 0
-	for i, target := range want {
-		x := p[i] ^ target
-		// Exact zero-byte count, without the cross-byte borrow of x-0x0101...
-		zeros := ^(((x & 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) | x | 0x7f7f7f7f7f7f7f7f)
-		matched += bits.OnesCount64(zeros)
-	}
-	return matched
+	// Wing labels are 0..23, so XOR leaves at most five bits per byte.
+	// Adding 31 sets bit 5 exactly for unequal labels, without byte carries.
+	const low = uint64(0x1f1f1f1f1f1f1f1f)
+	const high = uint64(0x2020202020202020)
+	a := ((p[0] ^ want[0]) + low) & high
+	b := ((p[1] ^ want[1]) + low) & high
+	c := ((p[2] ^ want[2]) + low) & high
+	// Each byte holds at most three flags. Sum all 24 flags in the high byte;
+	// their total fits in a byte, so multiplication cannot mix the counts.
+	unequal := (((a + b + c) >> 5) * 0x0101010101010101) >> 56
+	return 24 - int(unequal)
 }
 
 func (a *wingAction) pairedScore(p, mates [24]uint8) int {
