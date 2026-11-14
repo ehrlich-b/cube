@@ -382,6 +382,12 @@ try {
     await page.locator("#view-net").click();
     for (const size of ["4", "h2", "3"]) {
       await page.locator("#size").selectOption(size); await idle();
+      // The first 4D selection awaits a lazy module while Reset remains enabled.
+      await page.waitForFunction(value => {
+        const snapshot = cubeExplorer.snapshot();
+        return snapshot.dimension === (value.startsWith("h") ? 4 : 3) &&
+          snapshot.state.size === Number(value.replace("h", ""));
+      }, size);
       assert.equal(await page.locator("#view-net").getAttribute("aria-pressed"), "true");
       assert.equal(await page.locator("#net").isVisible(), size !== "h2");
       assert.equal(await page.locator("#stage").isVisible(), false);
