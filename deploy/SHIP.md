@@ -35,7 +35,11 @@ tar -xOf "$archive" ./release.json
 ```
 
 Retain the archive and independently supplied digests with the qualification
-results. A sealed package is prepared, not installed, landed or live. Packaging
+results. Compute the archive digest after the final packaging run, copy that
+receipt into the owner handoff, and run the handoff's checksum command against
+the retained archive before sharing it. Repackaging can change archive bytes
+without changing the MANIFEST ID; replace the archive digest and handoff together
+if you repackage. A sealed package is prepared, not installed, landed or live. Packaging
 and `plan` do not contact the host. `bash scripts/test-deploy.sh` rehearses upload,
 interruption, retry, corrupt-input rejection and rollback against fake SSH;
 `test@localhost` is only that fixture's stand-in, never a production target.
