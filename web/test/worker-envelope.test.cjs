@@ -10,33 +10,44 @@ function deferred() {
   const promise = new Promise(done => { resolve = done; });
   return { promise, resolve };
 }
-function harness({ loading, prepare, invoke, failLoad, onMessage } = {}) {
+async function harness({ loading, prepare, invoke, failLoad, onMessage } = {}) {
   const messages = [], calls = [], preparations = [], loads = [];
   const call = request => {
     calls.push(request);
-    return invoke ? invoke(request) : { state: { cfen: 'solved' }, moves: [] };
+    if (request.op === 'state') return { state: { cfen: request.cfen || 'solved', size: 3, solved: true } };
+    return invoke ? invoke(request) : { state: { cfen: request.cfen || 'solved', solved: true }, moves: [], method: 'test' };
   };
   call.prepare = async request => {
     preparations.push(request);
     await prepare?.(request);
   };
   const self = { postMessage: message => { messages.push(message); onMessage?.(message); } };
-  vm.runInNewContext(source.replace(/^import \{ loadEngine \} from "\.\/engine.js";\n/, ''), {
-    self, WebAssembly, Uint8Array, performance, setTimeout,
-    loadEngine: async options => {
-      loads.push(options);
-      if (failLoad?.(loads.length)) throw Object.assign(new Error('load failed'), { code: 'asset-load' });
-      await loading;
-      return call;
-    },
-  }, { filename: 'worker.js' });
+  const context = vm.createContext({ self, WebAssembly, Uint8Array, performance, setTimeout });
+  const receipt = require('../solve-receipt.js');
+  const module = new vm.SourceTextModule(source, { context, identifier: 'worker.js' });
+  await module.link(specifier => {
+    if (specifier === './engine.js') return new vm.SyntheticModule(['loadEngine'], function () {
+      this.setExport('loadEngine', async options => {
+        loads.push(options);
+        if (failLoad?.(loads.length)) throw Object.assign(new Error('load failed'), { code: 'asset-load' });
+        await loading;
+        return call;
+      });
+    }, { context });
+    if (specifier === './solve-receipt.js') return new vm.SyntheticModule(['executeSolve', 'sourceAssetID'], function () {
+      this.setExport('executeSolve', receipt.executeSolve);
+      this.setExport('sourceAssetID', receipt.sourceAssetID);
+    }, { context });
+    throw new Error(`Unexpected worker import: ${specifier}`);
+  });
+  await module.evaluate();
   return { messages, calls, preparations, loads, send: data => self.onmessage({ data }) };
 }
 const envelope = (id = 1, request = { op: 'solve' }, extra = {}) => ({ id, request, ...extra });
 const terminals = worker => worker.messages.filter(message => Object.hasOwn(message, 'ok'));
 
 test('malformed envelopes produce one terminal error before loading or bridge invocation', async () => {
-  const worker = harness();
+  const worker = await harness();
   const malformed = [
     undefined, null, true, 7, 'request', [], {}, { request: { op: 'solve' } },
     ...[undefined, null, false, '', '1', 0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, {}, []]
@@ -80,14 +91,14 @@ test('malformed envelopes produce one terminal error before loading or bridge in
   assert.equal(worker.preparations.length, 0);
   assert.equal(worker.calls.length, 0);
   await worker.send(envelope(2));
-  assert.equal(worker.calls.length, 1);
+  assert.equal(worker.calls.filter(r => r.op === 'solve').length, 1);
   assert.equal(terminals(worker).at(-1).ok, true);
   assert.equal(terminals(worker).at(-1).id, 2);
 });
 
 test('duplicate active IDs during loading and preparation leave the original and unrelated jobs intact', async () => {
   const loading = deferred(), preparing = deferred(), entered = deferred();
-  const worker = harness({ loading: loading.promise, prepare: async request => {
+  const worker = await harness({ loading: loading.promise, prepare: async request => {
     if (request.cfen === 'original') { entered.resolve(); await preparing.promise; }
   } });
   const first = worker.send(envelope(10, { op: 'solve', cfen: 'original' }));
@@ -98,9 +109,9 @@ test('duplicate active IDs during loading and preparation leave the original and
   await entered.promise;
   await worker.send(envelope(10));
   assert.equal(worker.preparations.length, 1);
-  assert.equal(worker.calls.length, 0);
+  assert.equal(worker.calls.filter(r => r.op === 'solve').length, 0);
   await worker.send(envelope(11));
-  assert.equal(worker.calls.length, 1);
+  assert.equal(worker.calls.filter(r => r.op === 'solve').length, 1);
   preparing.resolve();
   await first;
   const terminal = terminals(worker);
@@ -108,13 +119,13 @@ test('duplicate active IDs during loading and preparation leave the original and
   assert.equal(terminal.filter(message => message.ok && message.id === 10).length, 1);
   assert.equal(terminal.filter(message => message.ok && message.id === 11).length, 1);
   await worker.send(envelope(10));
-  assert.equal(worker.calls.length, 3, 'completed IDs may be reused');
+  assert.equal(worker.calls.filter(r => r.op === 'solve').length, 3, 'completed IDs may be reused');
 });
 
 test('active IDs remain reserved while playback yields between batches', async () => {
   const replay = deferred();
   let count = 0;
-  const worker = harness({
+  const worker = await harness({
     onMessage: message => { if (message.type === 'frames') replay.resolve(); },
     invoke: request => request.op === 'sequence' ? {
       frames: request.moves.split(' ').map(() => ({ cfen: `frame-${++count}` })),
@@ -131,6 +142,7 @@ test('active IDs remain reserved while playback yields between batches', async (
   const prepared = worker.preparations.length;
   await worker.send(envelope(31, { op: 'unknown' }));
   assert.equal(worker.preparations.length, prepared);
+  count = 0;
   await worker.send(envelope(32));
   assert.equal(terminals(worker).at(-1).ok, true);
 });
@@ -138,7 +150,7 @@ test('active IDs remain reserved while playback yields between batches', async (
 test('valid operations, module, cached assets and playback batches retain the protocol', async () => {
   let frame = 0;
   const moves = Array(65).fill('R');
-  const worker = harness({ invoke: request => request.op === 'sequence' ? {
+  const worker = await harness({ invoke: request => request.op === 'sequence' ? {
     frames: request.moves.split(' ').map(() => ({ cfen: `frame-${++frame}` })),
   } : { moves, state: { cfen: 'frame-65' }, method: 'reduction' } });
   const module = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
@@ -147,8 +159,8 @@ test('valid operations, module, cached assets and playback batches retain the pr
   assert.equal(worker.loads[0].module, module);
   assert.equal(worker.loads[0].cachedAssets, assets);
   assert.equal(worker.loads[0].worker, true);
-  assert.deepEqual(worker.calls.slice(1).map(request => request.moves.split(' ').length), [32, 32, 1]);
-  assert.deepEqual(worker.calls.slice(1).map(request => request.cfen), ['start', 'frame-32', 'frame-64']);
+  assert.deepEqual(worker.calls.filter(request => request.op === 'sequence').map(request => request.moves.split(' ').length), [32, 32, 1]);
+  assert.deepEqual(worker.calls.filter(request => request.op === 'sequence').map(request => request.cfen), ['start', 'frame-32', 'frame-64']);
   const frames = worker.messages.filter(message => message.type === 'frames');
   assert.deepEqual(frames.map(message => message.completed), [32, 64, 65]);
   assert.equal(frames.flatMap(message => message.frames).length, 65);
@@ -163,7 +175,7 @@ test('valid operations, module, cached assets and playback batches retain the pr
 });
 
 test('retained engine assets are tagged for current jobs and never a completed ID', async () => {
-  const worker = harness({ prepare: () => worker.loads[0].onAsset('coordinates', new Uint8Array([1])) });
+  const worker = await harness({ prepare: () => worker.loads[0].onAsset('coordinates', new Uint8Array([1])) });
   await worker.send(envelope(40));
   await worker.send(envelope(41));
   const assets = worker.messages.filter(message => message.type === 'asset');
@@ -175,7 +187,7 @@ test('retained engine assets are tagged for current jobs and never a completed I
 });
 
 test('load, preparation, bridge and playback errors each terminate once and release the ID', async () => {
-  const worker = harness({ failLoad: attempt => attempt === 1 });
+  const worker = await harness({ failLoad: attempt => attempt === 1 });
   await worker.send(envelope());
   assert.equal(terminals(worker).length, 1);
   assert.equal(terminals(worker)[0].code, 'asset-load');
@@ -184,7 +196,7 @@ test('load, preparation, bridge and playback errors each terminate once and rele
   assert.equal(terminals(worker).at(-1).ok, true);
   for (const phase of ['prepare', 'invoke', 'playback']) {
     let fail = true;
-    const broken = harness({
+    const broken = await harness({
       prepare: () => { if (fail && phase === 'prepare') throw 'preparation failed'; },
       invoke: () => {
         if (fail && phase === 'invoke') throw new Error('bridge failed');
@@ -206,7 +218,7 @@ test('Pages 7x7 worker warmup reaches the bridge and permits the next request', 
   const pages = fs.readFileSync(process.env.PAGES_SOURCE || path.join(__dirname, 'pages.mjs'), 'utf8');
   const warmup = pages.match(/worker\.postMessage\([\s\S]*?\);/);
   assert.ok(warmup, 'exercise the Pages worker warmup message');
-  const worker = harness();
+  const worker = await harness();
   let pending;
   vm.runInNewContext(warmup[0], { worker: { postMessage: data => { pending = worker.send(data); } } });
   await pending;
@@ -217,14 +229,14 @@ test('Pages 7x7 worker warmup reaches the bridge and permits the next request', 
   assert.equal(terminals(worker)[0].ok, true);
   assert.equal(terminals(worker)[0].id, 1);
   await worker.send(envelope(2));
-  assert.equal(worker.calls.length, 2);
+  assert.equal(worker.calls.filter(r => r.op === 'solve').length, 1);
   assert.equal(terminals(worker).at(-1).ok, true);
   assert.equal(terminals(worker).at(-1).id, 2);
 });
 
 test('browser caller attaches IDs and ignores replies for another request', async () => {
   const app = fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8');
-  const compute = app.slice(app.indexOf('function compute(request, label) {'), app.indexOf('\nfunction setMode('));
+  const compute = app.slice(app.indexOf('function compute(request, label, onIncumbent) {'), app.indexOf('\nfunction setMode('));
   const workers = [];
   const context = vm.createContext({
     Worker: class {
@@ -236,16 +248,16 @@ test('browser caller attaches IDs and ignores replies for another request', asyn
     $: () => ({}), notice() {}, updateControls() {},
     adapter: { revision: 1, accepts: () => true }, solverAssets: {},
   });
-  vm.runInContext(`let job, running, computeWorker, nextRequestID = 0;
+  vm.runInContext(`let job, running, computeWorker, requestID = 0, revision = 1;
     const size = 3, state = {}, engine = { module: undefined }, solverAssetBytes = new Map();
     ${compute.replaceAll('import.meta.url', '"https://example.invalid/app.js"')}`, context);
   for (const id of [1, 2]) {
     const pending = vm.runInContext('compute({ op: "solve" }, "Solving")', context);
     const worker = workers.at(-1);
     assert.equal(worker.sent.id, id);
-    worker.onmessage({ data: { id: id + 100, ok: false, error: 'stale' } });
+    worker.onmessage({ data: { id: id + 100, revision: 1, ok: false, error: 'stale' } });
     assert.equal(worker.terminated, undefined);
-    worker.onmessage({ data: { id, ok: true, data: { moves: [] } } });
+    worker.onmessage({ data: { id, revision: 1, ok: true, data: { moves: [] } } });
     assert.equal((await pending).moves.length, 0);
     assert.equal(worker.terminated, true);
   }

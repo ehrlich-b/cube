@@ -677,15 +677,15 @@ async function solve() {
     await present(result);
     notice(`${result.moves.length} moves · not proven shortest · Searching for fewer…`);
   });
-  $("cube").dataset.solveMs = result.solveMs;
-  $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
-  if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
   await present(result);
   if (result.method === "cfop") {
     const compact = await computeSequence({ op: "solve", cfen: startCFEN, method: "kociemba" }, "Comparing with Kociemba…");
     const turns = moves => moves.filter(move => !/^[xyz]/.test(move)).length;
     $("sequence-title").textContent = `CFOP ${turns(result.moves)} turns · Kociemba ${turns(compact.moves)} turns`;
   }
+  $("cube").dataset.solveMs = result.computedMs;
+  $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
+  if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
   const receipt = validateReceipt(result.receipt, {initialCFEN:startCFEN, size, method:result.method,
     revision:inputRevision, moves:result.moves, replay:sequence.frames.at(-1)});
   showReceipt(receipt);

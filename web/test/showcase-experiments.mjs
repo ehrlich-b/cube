@@ -139,11 +139,11 @@ try {
   await page.goto(origin);await idleDemo(page);
   const beforeRequests=[...requests];
   assert.equal(beforeRequests.filter(n=>n.endsWith('.gz')).length,0,'no tables before interaction');
-  assert.equal(beforeRequests.filter(n=>/cube\.[a-f0-9]+\.wasm$/.test(n)).length,1,'only demo engine');
+  assert.equal(beforeRequests.filter(n=>/cube\.[a-f0-9]+\.wasm$/.test(n)).length,2,'demo and lesson engines');
   assert.equal(await page.locator('canvas').count(),0,'no shelf canvas');
   assert.equal(await page.locator('#experiments button').count(),3);
   // Edit the original so returning to a fresh solved cube cannot pass.
-  await page.locator('[data-face="R"]').press('Enter');await idleDemo(page);
+  await page.locator('#cube [data-face="R"]').press('Enter');await idleDemo(page);
   const original=(await demoSnap(page)).session;
   await page.locator('#experiments').screenshot({path:path.join(evidence,`experiments-${width}.png`)});
   const cases=[];

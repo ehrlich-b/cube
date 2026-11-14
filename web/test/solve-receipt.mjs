@@ -180,22 +180,22 @@ try {
     assert.equal(await page.locator('#time').textContent(),`${Math.round(receipt.computeMs)} ms`);
     // Real keyboard traversal to the inline details, then dismiss with Escape.
     await page.locator('#demo-control').focus();
-    for(let n=0;n<5 && !await page.locator('summary').evaluate(node=>node===document.activeElement);n++) await page.keyboard.press('Tab');
-    assert.equal(await page.locator('summary').evaluate(node=>node===document.activeElement),true);
-    await page.keyboard.press('Enter');assert.equal(await page.locator('details').getAttribute('open'),'');
-    assert.ok(await page.locator('dl dt').count()>=12);
-    assert.match(await page.locator('dl').textContent(),/Start CFEN.*Returned moves.*Result CFEN/s);
-    assert.match(await page.locator('dl').textContent(),/SetupUnavailable/);
+    for(let n=0;n<12 && !await page.locator('#run-receipt summary').evaluate(node=>node===document.activeElement);n++) await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#run-receipt summary').evaluate(node=>node===document.activeElement),true);
+    await page.keyboard.press('Enter');assert.equal(await page.locator('#run-receipt details').getAttribute('open'),'');
+    assert.ok(await page.locator('#run-receipt dl dt').count()>=12);
+    assert.match(await page.locator('#run-receipt dl').textContent(),/Start CFEN.*Returned moves.*Result CFEN/s);
+    assert.match(await page.locator('#run-receipt dl').textContent(),/SetupUnavailable/);
     assert.match(await page.locator('.receipt-note').textContent(),/cannot be timed separately from downloads/);
     await page.screenshot({path:path.join(evidence,`receipt-details-${width}.png`),fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    await page.keyboard.press('Escape');assert.equal(await page.locator('details').getAttribute('open'),null);
-    assert.equal(await page.locator('summary').evaluate(node=>node===document.activeElement),true);
+    await page.keyboard.press('Escape');assert.equal(await page.locator('#run-receipt details').getAttribute('open'),null);
+    assert.equal(await page.locator('#run-receipt summary').evaluate(node=>node===document.activeElement),true);
     await page.screenshot({path:path.join(evidence,`receipt-${width}.png`)});
     // Native close button also works with keyboard. Long CFEN/source values and
     // the 12 fixed fields exercise realistic density; move preview limit is 12.
     await page.keyboard.press('Enter');await page.locator('[data-receipt-close]').focus();await page.keyboard.press('Enter');
-    assert.equal(await page.locator('details').getAttribute('open'),null);
+    assert.equal(await page.locator('#run-receipt details').getAttribute('open'),null);
     for(const n of [0,1,MOVE_PREVIEW_LIMIT,MOVE_PREVIEW_LIMIT+1]) {
       await page.evaluate(async ({version,receipt,n})=>{
         const {createReceiptView,countMoves}=await import(`./solve-receipt.${version}.js`);
@@ -203,11 +203,11 @@ try {
         const moves=Array.from({length:n},()=>"R'");
         view.show({...receipt,moves,counts:countMoves(moves,3),sourceAssetID:'cube.source-bound-asset-with-a-long-fingerprint-for-layout.wasm',setupMs:null});
       },{version,receipt,n});
-      await page.locator('summary').focus();await page.keyboard.press('Enter');
-      assert.match(await page.locator('dl').textContent(),/Unavailable/);
+      await page.locator('#run-receipt summary').focus();await page.keyboard.press('Enter');
+      assert.match(await page.locator('#run-receipt dl').textContent(),/Unavailable/);
       const more=page.getByRole('button',{name:`+${n-MOVE_PREVIEW_LIMIT} more`,exact:true});
       if(n>MOVE_PREVIEW_LIMIT) {assert.equal(await more.count(),1);await more.focus();await page.keyboard.press('Enter');assert.equal(await more.count(),0);}
-      else assert.equal(await page.locator('dl button').count(),0);
+      else assert.equal(await page.locator('#run-receipt dl button').count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await page.screenshot({path:path.join(evidence,`receipt-preview-${n}-${width}.png`),fullPage:true});
       await page.locator('[data-receipt-close]').focus();await page.keyboard.press('Enter');
@@ -217,11 +217,11 @@ try {
       createReceiptView(document.querySelector('#run-receipt'),{moves:document.querySelector('#moves'),time:document.querySelector('#time')}).show({...receipt,replayStatus:'unsolved'});
     },{version,receipt});
     assert.doesNotMatch(await page.locator('#run-receipt').textContent(),/Replayed to solved/);
-    assert.equal(await page.locator('details').getAttribute('hidden'),'');
+    assert.equal(await page.locator('#run-receipt details').getAttribute('hidden'),'');
     // An actual visitor Solve uses the same receipt path; a later turn clears it.
     await page.keyboard.press('r');
     await page.waitForFunction(()=>!cubeShowcase.snapshot().manualActive && !cubeShowcase.snapshot().pending);
-    assert.equal(await page.locator('details').getAttribute('hidden'),'');
+    assert.equal(await page.locator('#run-receipt details').getAttribute('hidden'),'');
     assert.equal((await page.evaluate(()=>cubeShowcase.snapshot())).receipt,null);
     await page.locator('#solve').click();
     await page.waitForFunction(()=>!!cubeShowcase.snapshot().receipt && !cubeShowcase.snapshot().manualActive);
@@ -245,7 +245,7 @@ try {
       const s=await session(width,mutation);
       await s.page.waitForFunction(()=>window.cubeShowcase?.snapshot().ownership.state==='failed');
       assert.equal((await s.page.evaluate(()=>cubeShowcase.snapshot())).receipt,null);
-      assert.equal(await s.page.locator('details').getAttribute('hidden'),'');
+      assert.equal(await s.page.locator('#run-receipt details').getAttribute('hidden'),'');
       assert.equal(await s.page.locator('#moves').textContent(),'—');
       assert.doesNotMatch(await s.page.locator('#run-receipt').textContent(),/Replayed to solved/);
       await done(s,`${mutation} completion never displays success`);

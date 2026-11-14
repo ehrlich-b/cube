@@ -49,6 +49,7 @@ export async function executeSolve({call, request, revision, onFrames, onIncumbe
     // Yield between replay batches; none of this is included in compute.
     await new Promise(resolve => setTimeout(resolve,0));
   }
+  if (replay.cfen !== result.state.cfen) throw new Error('Sequence did not reach its verified checkpoint.');
   const receipt = {
     version:RECEIPT_VERSION, sourceAssetID, revision, size:initial.size, method:result.method,
     initialCFEN:initial.cfen, moves:[...result.moves], resultingCFEN:replay.cfen,
