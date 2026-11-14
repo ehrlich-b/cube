@@ -100,6 +100,6 @@ async function run(data) {
     }
     send({ ok: true, data: { ...result, computedMs } });
   } catch (error) {
-    send({ ok: false, error: error.message, code: error.code });
+    send({ ok: false, error: error?.message ?? String(error), code: error?.code });
   }
 };

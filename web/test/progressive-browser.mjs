@@ -34,14 +34,14 @@ try {
         get onmessage() { return this.handler; }
       };
     });
-    await page.goto(`http://127.0.0.1:${port}/web/`);
+    await page.goto(`http://127.0.0.1:${port}/web/explorer.html`);
     await page.waitForFunction(() => !document.getElementById("solve").disabled);
     assert.equal(await page.locator("#keep-searching").isChecked(), false);
     // Realistic compact playback, including the empty state, one move and the
     // existing 64-move display limit with an inline overflow control.
     await page.screenshot({ fullPage: true, path: path.join(output, `empty-${width}.png`) });
     for (const [name, moves] of [["one", "R"], ["limit", Array(65).fill("R").join(" ")]]) {
-      await page.goto(`http://127.0.0.1:${port}/web/#alg=${encodeURIComponent(moves)}`);
+      await page.goto(`http://127.0.0.1:${port}/web/explorer.html#alg=${encodeURIComponent(moves)}`);
       await page.waitForFunction(count => document.getElementById("sequence-count").textContent === `${count} moves`, moves.split(" ").length);
       await page.waitForFunction(() => !document.getElementById("reset").disabled);
       assert.equal(await page.locator("#play").textContent(), "Play");
