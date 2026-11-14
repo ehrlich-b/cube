@@ -1,6 +1,13 @@
 import { loadEngine } from "./engine.js";
 import { executeSolve, sourceAssetID } from "./solve-receipt.js";
 
+let engine;
+const activeIDs = new Map();
+// Verified assets belong to the retained engine. Notify current jobs so a later
+// request never receives an asset tagged with the first request's completed ID.
+function publishAsset(key, bytes) {
+  for (const [id, revision] of activeIDs) self.postMessage({ type: "asset", key, bytes, id, revision, sourceAssetID });
+}
 const fields = {
   state: [], twist: [], sequence: [], permutation: [], learn: [],
   solve: ["method", "prepareFrames", "keepSearching"], find: ["target", "maxDepth"],
@@ -39,67 +46,59 @@ function validate(data) {
   if (request.prepareFrames && !request.cfen) invalid("Playback preparation requires a starting CFEN.");
 }
 
-
-const activeIDs = new Set();
-let engine, sendAsset;
-let queue = Promise.resolve();
+// IDs are positive safe integers, echoed on every response. Each incoming message
+// gets one terminal response. A duplicate active ID gets duplicate-id without
+// entering the engine or canceling the original job; IDs may be reused only after
+// completion. Invalid IDs are reported as null. Validation precedes engine loading.
 // Register before loading finishes so the first request is never lost.
-self.onmessage = ({ data }) => {
+self.onmessage = async ({ data }) => {
   const id = validID(data?.id) ? data.id : null;
+  const post = message => self.postMessage({ ...message, id, revision:data?.revision, sourceAssetID });
+  let accepted = false;
   try {
     validate(data);
-    if (activeIDs.has(id)) throw Object.assign(new Error("Request ID is already active."), {code:"duplicate-id"});
-    activeIDs.add(id);
-  } catch (error) { self.postMessage({id, revision:data?.revision, ok:false, error:error.message, code:error.code}); return; }
-  // Serialize requests so the retained engine always reports assets to the
-  // request whose preparation caused the download.
-  queue = queue.then(() => run(data)).finally(() => activeIDs.delete(id));
-};
-
-async function run(data) {
-  const send = message => self.postMessage({ ...message, id: data.id, revision: data.revision, sourceAssetID });
-  sendAsset = (key, bytes) => send({ type: "asset", key, bytes });
-  try {
+    if (activeIDs.has(id)) throw Object.assign(new Error("Request ID is already active."), { code: "duplicate-id" });
+    activeIDs.set(id, data.revision);
+    accepted = true;
+    engine ??= loadEngine({ module: data.module, worker: !!data.request.prepareFrames,
+      cachedAssets: data.assets, onAsset: publishAsset })
+      .catch(error => { engine = undefined; throw error; });
     const started = performance.now();
-    engine ??= loadEngine({ module: data.module, worker: !!data.request?.prepareFrames,
-      cachedAssets: data.assets, onAsset: (key, bytes) => sendAsset(key, bytes) });
-    send({ type: "progress", phase: "loading" });
-    const loading = engine;
-    let call;
-    try { call = await loading; }
-    catch (error) { if (engine === loading) engine = undefined; throw error; }
-    if (!data.request) return;
+    post({ type: "progress", phase: "loading" });
+    const call = await engine;
     const { request } = data;
     if (request.op === "solve") {
-      send({ type: "progress", phase: "solving" });
+      post({type:"progress", phase:"solving"});
       const result = await executeSolve({call, request, revision:data.revision,
-        onIncumbent: incumbent => send({type:"incumbent", data:incumbent}),
-        onFrames:(frames,completed,total) => {
-          send({type:"progress", phase:"replay", completed,total});
-          send({type:"frames", frames,completed,total});
+        onIncumbent: incumbent => post({type:"incumbent", data:incumbent}),
+        onFrames: (frames, completed, total) => {
+          post({type:"progress", phase:"replay", completed, total});
+          post({type:"frames", frames, completed, total});
         }});
-      send({ok:true, data:result});
+      post({ok:true, data:result});
       return;
     }
     await call.prepare(request);
-    send({ type: "progress", phase: "solving" });
-    const result = call(request, incumbent => send({ type: "incumbent", data: incumbent }));
+    post({ type: "progress", phase: "solving" });
+    const result = call(request);
     const computedMs = performance.now() - started;
     if (request.prepareFrames) {
-      send({ type: "progress", phase: "replay", completed: 0, total: result.moves.length });
+      post({ type: "progress", phase: "replay", completed: 0, total: result.moves.length });
       let cfen = request.cfen;
       // Send small verified batches instead of thousands of main-thread WASM
       // calls or one large structured clone. Cancellation terminates any phase.
       for (let index = 0; index < result.moves.length; index += 32) {
         const frames = call({ op: "sequence", cfen, moves: result.moves.slice(index, index + 32).join(" ") }).frames;
         cfen = frames.at(-1).cfen;
-        send({ type: "frames", frames, completed: Math.min(index + 32, result.moves.length), total: result.moves.length });
+        post({ type: "frames", frames, completed: Math.min(index + 32, result.moves.length), total: result.moves.length });
         await new Promise(resolve => setTimeout(resolve, 0));
       }
       if (cfen !== result.state.cfen) throw new Error("Sequence did not reach its verified checkpoint.");
     }
-    send({ ok: true, data: { ...result, computedMs } });
+    post({ ok: true, data: { ...result, computedMs } });
   } catch (error) {
-    send({ ok: false, error: error?.message ?? String(error), code: error?.code });
+    post({ ok: false, error: error?.message ?? String(error), code: error?.code });
+  } finally {
+    if (accepted) activeIDs.delete(id);
   }
 };
