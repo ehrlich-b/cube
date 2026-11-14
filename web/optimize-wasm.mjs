@@ -37,7 +37,7 @@ const report = { optimized: false, raw, unoptimizedRaw: raw };
 if (tool) {
   const output = path.join(root, ".scratch/optimized-cube.wasm");
   // These features already occur in Go's output. Enable no new wasm proposals.
-  const args = ["-Oz", "--converge", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", binary, "-o", output];
+  const args = ["-Oz", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", binary, "-o", output];
   await new Promise((resolve, reject) => {
     const child = spawn(tool, args, { stdio: "inherit", env: { ...process.env, BINARYEN_CORES: "2" } });
     child.on("error", reject);

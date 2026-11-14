@@ -1,7 +1,8 @@
 import { build } from "esbuild";
+import { gzipAsync } from "@gfx/zopfli";
 import assert from "node:assert/strict";
 import { copyFile, readFile, writeFile } from "node:fs/promises";
-import { gzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 // Bundle only the exports used by ExplorerView. Keep both public module URLs
@@ -54,7 +55,10 @@ const result = await build({
 });
 // Compress the renderer itself, rather than shipping a second uncompressed copy.
 // The browser decodes it locally; the fingerprint still covers the complete module.
-const compressed = gzipSync(result.outputFiles[0].contents, { level: 9, mtime: 0 }).toString("base64");
+const bundle = result.outputFiles[0].contents;
+const packed = await gzipAsync(bundle, { numiterations: 15 });
+assert.deepEqual(gunzipSync(packed), Buffer.from(bundle), "Renderer compression preserves the complete module");
+const compressed = Buffer.from(packed).toString("base64");
 const loader = `const bytes = Uint8Array.from(atob("${compressed}"), c => c.charCodeAt(0));
 const source = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).blob();
 const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
