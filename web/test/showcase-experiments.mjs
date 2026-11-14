@@ -82,13 +82,24 @@ for(const p of experimentPresets) {
  assert.equal(noSolve.available,p.action!=='solve');
  assert.ok(!noSolve.label.startsWith('Solve'));
 }
-const filesAt=async dir=>new Map(await Promise.all((await readdir(dir)).map(async n=>[n,await readFile(path.join(dir,n))])));
+const filesAt = async dir => {
+  const files = new Map();
+  async function walk(relative = '') {
+    for (const entry of await readdir(path.join(dir, relative), {withFileTypes:true})) {
+      const name = path.posix.join(relative, entry.name);
+      if (entry.isDirectory()) await walk(name);
+      else if (entry.isFile()) files.set(name, await readFile(path.join(dir, name)));
+    }
+  }
+  await walk();
+  return new Map([...files].sort(([a], [b]) => a.localeCompare(b)));
+};
 const files=await filesAt(path.join(root,'dist/web'));
 await exportPages(await readRuntimeAssets(path.join(root,'web')),path.join(root,'../scratch/experiments-export'));
 const hashes=fs=>Object.fromEntries([...fs].map(([n,b])=>[n,createHash('sha256').update(b).digest('hex')]));
 assert.deepEqual(hashes(files),hashes(await filesAt(path.join(root,'../scratch/experiments-export'))));
 const version=JSON.parse(files.get('version.json')).version; report.version=version;
-for(const [n,b] of files)if(/\.(html|css|js)$/.test(n))for(const m of b.toString().matchAll(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g))assert.ok(files.has(m[1]),`${n}: ${m[1]}`);
+for(const [n,b] of files)if(/\.(html|css|js)$/.test(n))for(const m of b.toString().matchAll(/((?:\.\.\/|\.\/)[\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g))assert.ok(files.has(path.posix.join(path.posix.dirname(n),m[1])),`${n}: ${m[1]}`);
 await writeFile(path.join(evidence,'experiments-graph.json'),JSON.stringify({head:report.head,version,hashes:hashes(files)},null,2)+'\n');
 const probe=path.join(root,'../scratch/hyper-probe');
 execFileSync('nice',['-n','10','go','build','-p','2','-o',probe,'./test/hyperprobe'],{cwd:root});

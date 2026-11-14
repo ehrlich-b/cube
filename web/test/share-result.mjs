@@ -66,7 +66,18 @@ if (mode === '--contract') {
   process.exit(0);
 }
 assert.equal(mode, '--browser');
-const filesAt = async dir => new Map(await Promise.all((await readdir(dir)).map(async name => [name, await readFile(path.join(dir, name))])));
+const filesAt = async dir => {
+  const files = new Map();
+  async function walk(relative = '') {
+    for (const entry of await readdir(path.join(dir, relative), {withFileTypes:true})) {
+      const name = path.posix.join(relative, entry.name);
+      if (entry.isDirectory()) await walk(name);
+      else if (entry.isFile()) files.set(name, await readFile(path.join(dir, name)));
+    }
+  }
+  await walk();
+  return new Map([...files].sort(([a], [b]) => a.localeCompare(b)));
+};
 const hashes = files => Object.fromEntries([...files].map(([name, bytes]) => [name, createHash('sha256').update(bytes).digest('hex')]));
 const files = await filesAt(path.join(root, 'dist/web'));
 const expected = path.join(root, '../scratch/share-export');
@@ -74,7 +85,7 @@ await exportPages(await readRuntimeAssets(path.join(root, 'web')), expected);
 assert.deepEqual(hashes(files), hashes(await filesAt(expected)), 'test exact source-bound dist/web');
 const version = JSON.parse(files.get('version.json')).version; report.version = version;
 for (const [name, bytes] of files) if (/\.(html|css|js)$/.test(name)) {
-  for (const match of bytes.toString().matchAll(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g)) assert.ok(files.has(match[1]), `${name}: ${match[1]}`);
+  for (const match of bytes.toString().matchAll(/((?:\.\.\/|\.\/)[\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g)) assert.ok(files.has(path.posix.join(path.posix.dirname(name),match[1])), `${name}: ${match[1]}`);
 }
 await writeFile(path.join(evidence, 'share-graph.json'), JSON.stringify({head:report.head, version, hashes:hashes(files)}, null, 2) + '\n');
 const server = http.createServer((req, res) => {

@@ -70,7 +70,18 @@ await writeFile(path.join(evidence,'receipt-clock.json'),JSON.stringify({prepara
 console.log('PASS deterministic compute/setup/replay/animation boundaries, null setup, invalid receipt fixtures and method-specific counts');
 if(process.argv.includes('--unit')) process.exit(0);
 
-const filesAt=async dir=>new Map(await Promise.all((await readdir(dir)).map(async name=>[name,await readFile(path.join(dir,name))])));
+const filesAt = async dir => {
+  const files = new Map();
+  async function walk(relative = '') {
+    for (const entry of await readdir(path.join(dir, relative), {withFileTypes:true})) {
+      const name = path.posix.join(relative, entry.name);
+      if (entry.isDirectory()) await walk(name);
+      else if (entry.isFile()) files.set(name, await readFile(path.join(dir, name)));
+    }
+  }
+  await walk();
+  return new Map([...files].sort(([a], [b]) => a.localeCompare(b)));
+};
 const files=await filesAt(path.join(root,'dist/web'));
 await exportPages(await readRuntimeAssets(path.join(root,'web')),path.join(scratch,'expected'));
 const hashes=files=>Object.fromEntries([...files].map(([name,data])=>[name,createHash('sha256').update(data).digest('hex')]));
@@ -79,7 +90,7 @@ const version=JSON.parse(files.get('version.json')).version;
 assert.ok(files.has(`solve-receipt.${version}.js`));
 for(const [name,data] of files) {
   if(!/\.(html|css|js)$/.test(name)) continue;
-  for(const m of data.toString().matchAll(/\.\/([\w.-]+\.(?:js|html|css|svg|wasm|gz|txt))\b/g)) assert.ok(files.has(m[1]),`${name}: ${m[1]}`);
+  for(const m of data.toString().matchAll(/((?:\.\.\/|\.\/)[\w.-]+\.(?:js|html|css|svg|wasm|gz|txt))\b/g)) assert.ok(files.has(path.posix.join(path.posix.dirname(name),m[1])),`${name}: ${m[1]}`);
 }
 const bytes=measureReleaseBytes(files);checkReleaseBytes(bytes.bytes);
 const server=http.createServer((req,res)=>{
