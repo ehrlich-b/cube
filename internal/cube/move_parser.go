@@ -121,7 +121,7 @@ func ParseMoves(sequence string) ([]Move, error) {
 	for part := range strings.FieldsSeq(sequence) {
 		move, err := ParseMove(part)
 		if err != nil {
-			return nil, fmt.Errorf("error parsing move %q: %w", part, err)
+			return nil, fmt.Errorf("error parsing move '%s': %w", part, err)
 		}
 		// The sequence budget and this token's numeric prefix have both been
 		// validated before growing the result. Never return a partial sequence.
