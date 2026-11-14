@@ -19,7 +19,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, args: ["--no-sandbox"] });
   const fixtures = JSON.parse(await readFile("test/fixtures/progressive.json"));
   for (const width of [390, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => {

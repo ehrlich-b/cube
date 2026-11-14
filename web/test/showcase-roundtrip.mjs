@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {access, mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
+import {access, mkdir, readFile, writeFile} from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
-import {exportPages, readRuntimeAssets} from '../build-pages.mjs';
+import {exportPages, readRuntimeAssets, exportedFiles} from '../build-pages.mjs';
 import {handoffHash, readHandoff, rememberShowcase, latestShowcase, parseSession} from '../session.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -106,7 +106,7 @@ if (['--host','--ancestry','--policy','--identity','--headless'].includes(mode))
   process.exit(0);
 }
 assert.equal(mode,'--browser');
-const filesAt = async dir => new Map(await Promise.all((await readdir(dir)).map(async name => [name,await readFile(path.join(dir,name))])));
+const filesAt = async dir => new Map(await Promise.all((await exportedFiles(dir)).map(async name => [name,await readFile(path.join(dir,name))])));
 const hashes = files => Object.fromEntries([...files].map(([name,bytes]) => [name,createHash('sha256').update(bytes).digest('hex')]));
 const files = await filesAt(path.join(root,'dist/web'));
 await exportPages(await readRuntimeAssets(path.join(root,'web')),path.join(root,'../scratch/roundtrip-export'));
@@ -161,7 +161,7 @@ async function resumeSnapshotAccess(page) {
 }
 let browser;
 try {
-  browser = await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
+  browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
   report.browser = browser.version();
   for (const viewport of [{width:390,height:844},{width:1440,height:900}]) {
     const context = await browser.newContext({viewport,reducedMotion:'reduce',serviceWorkers:'block'});

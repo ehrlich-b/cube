@@ -209,7 +209,8 @@ try {
   // Tab through the actual DOM order, including the cube's keyboard surface.
   await page.evaluate(() => document.activeElement.blur());
   const focusOrder = [];
-  for (const expected of [".brand", "#help-toggle", "#share", "#size", "#view-3d", "#view-net", "#stage", "#home-view", "#mix-seed", "#scramble", "#solve-method", "#solve", "#reset", "#move-log button[aria-current=step]", "#tab-practice"]) {
+  for (const expected of [".brand", "#help-toggle", "#share", "#size", "#view-3d", "#view-net", "#stage", "#home-view", "#mix-seed", "#scramble", "#solve-method", "#solve", "#keep-searching", "#reset", "#move-log button[aria-current=step]", "#tab-practice"]) {
+    assert.equal(await page.locator(expected).count(), 1, `Keyboard control exists: ${expected}`);
     await page.keyboard.press("Tab");
     assert.ok(await page.locator(expected).evaluate(node => node === document.activeElement), `Keyboard focus follows DOM order: ${expected}`);
     focusOrder.push(expected);
@@ -275,7 +276,7 @@ try {
   await page.locator("#solve").click();
   await idle(page);
   const first3x3Ms = Date.now() - firstSolveStarted;
-  assert.equal(await page.locator("#sequence-title").textContent(), "Your path to solved · kociemba");
+  assert.equal(await page.locator("#sequence-title").textContent(), "Your path to solved · not proven shortest · kociemba");
   await page.locator("#tab-search").click();
   await page.locator("#depth").fill("1");
   await page.locator("#find").click();
@@ -322,7 +323,7 @@ try {
     await solvedPage.locator("#solve").click();
     await idle(solvedPage, cubeSize);
     assert.equal(await solvedPage.locator("#notice").evaluate(node => node.classList.contains("error")), false, `Cold solved ${cubeSize}x${cubeSize} ${grip}`);
-    assert.equal(await solvedPage.locator("#sequence-title").textContent(), `Your path to solved · ${cubeSize === 3 ? "kociemba" : "reduction"}`);
+    assert.equal(await solvedPage.locator("#sequence-title").textContent(), `Your path to solved${cubeSize === 3 ? " · not proven shortest · kociemba" : " · reduction"}`);
     const moves = await solvedPage.locator("#sequence-moves button:not([data-more])").allTextContents();
     assert.ok(moves.every(move => /^[xyz](?:2|')?$/.test(move)), "Solved grips return only rotations");
     assert.equal(await solvedPage.locator("#cfen").inputValue(), cfen, "Solved input remains unchanged");
@@ -446,7 +447,7 @@ try {
     versionFault = false;
     await recoveryPage.locator("#solve").click();
     await idle(recoveryPage);
-    assert.equal(await recoveryPage.locator("#sequence-title").textContent(), "Your path to solved · kociemba", `${fault} data recovers on retry`);
+    assert.equal(await recoveryPage.locator("#sequence-title").textContent(), "Your path to solved · not proven shortest · kociemba", `${fault} data recovers on retry`);
   }
   assert.deepEqual(recoveryErrors, [], "Asset failure recovery has no uncaught exceptions");
   await recoveryPage.close();
