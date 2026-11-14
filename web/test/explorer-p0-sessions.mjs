@@ -143,6 +143,7 @@ try {
         assert.ok(Buffer.byteLength(link) <= 8192);
         const recipient = await context.newPage();
         await recipient.goto(link); await idle(recipient);
+        await recipient.waitForFunction(expected => document.getElementById("cfen")?.value === expected, fixture.frames[6].cfen, { timeout: 120000 });
         await expectFrame(fixture.frames[6], recipient);
         assert.deepEqual(await saved(recipient), before);
         await recipient.locator("#redo").click(); await expectFrame(fixture.frames[7], recipient);
@@ -258,12 +259,16 @@ try {
       await open(boundary); await page.locator("#share").click();
       const link = await page.evaluate(() => copied);
       assert.equal(Buffer.byteLength(link), 8192);
-      await page.goto(link); await idle(); assert.deepEqual(await saved(), boundary);
+      await page.goto(link); await page.waitForURL("**/explorer.html*");
+      await page.waitForFunction(expected => document.getElementById("algorithm")?.value === expected, boundary.draft, { timeout: 120000 });
+      await idle(); assert.deepEqual(await saved(), boundary);
       await page.locator("#algorithm").fill(boundary.draft + "a");
       const file = await download();
       assert.equal(JSON.parse(file).draft, boundary.draft + "a");
       assert.equal(new URL(page.url()).hash, "#local");
-      await page.reload(); await idle(); assert.deepEqual(await saved(), JSON.parse(file));
+      await page.reload();
+      await page.waitForFunction(expected => document.getElementById("algorithm")?.value === expected, boundary.draft + "a", { timeout: 120000 });
+      await idle(); assert.deepEqual(await saved(), JSON.parse(file));
       await fresh(2); await open(file); assert.deepEqual(await saved(), JSON.parse(file));
     });
     await check("full history stops new entries without truncation and permits branching after undo", async () => {
