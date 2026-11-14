@@ -668,7 +668,7 @@ async function computeSequence(request, label, onIncumbent) {
 async function solve() {
   if (!capabilities(size).solve) throw new Error("Solve is available on 2 × 2 through 7 × 7.");
   const started = performance.now();
-  const startCFEN = state.cfen;
+  const startCFEN = state.cfen, inputRevision = revision;
   const progressive = size === 3 && $("solve-method").value === "kociemba" && $("keep-searching").checked;
   const present = async result => {
     await prepareSequence(result.moves, "SOLUTION", `Your path to solved${result.method === "kociemba" ? " · not proven shortest" : ""} · ${result.method}`, result.state.cfen, result.stages, result.frames);
@@ -681,7 +681,15 @@ async function solve() {
   $("cube").dataset.solveWallMs = result.computedWallMs ?? performance.now() - started;
   if (result.runtime) $("cube").dataset.solveRuntime = JSON.stringify(result.runtime);
   await present(result);
-  clearReceipt();
+  if (result.method === "cfop") {
+    const compact = await computeSequence({ op: "solve", cfen: startCFEN, method: "kociemba" }, "Comparing with Kociemba…");
+    const turns = moves => moves.filter(move => !/^[xyz]/.test(move)).length;
+    $("sequence-title").textContent = `CFOP ${turns(result.moves)} turns · Kociemba ${turns(compact.moves)} turns`;
+  }
+  const receipt = validateReceipt(result.receipt, {initialCFEN:startCFEN, size, method:result.method,
+    revision:inputRevision, moves:result.moves, replay:sequence.frames.at(-1)});
+  showReceipt(receipt);
+  updateControls();
   notice(result.moves.length ? "Solution ready. Play, step through, or drag the slider to explore." : "Your cube is already solved.");
 }
 
