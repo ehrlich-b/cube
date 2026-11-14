@@ -29,10 +29,10 @@ async function exercise(code, endpoint, outcome, pointer) {
     inspection:inspector.snapshot(), history, cursor, sequence, revision});
   const before = snapshot();
   const compile = new Function('engine', 'view', 'inspector', 'historyIndex', 'HISTORY_LIMIT', 'state', 'updateControls',
-    'notice', 'invalidateInput', 'clearSequence', 'turn', '$', `let busy = ${pointer}; ${code}; return executeManualTurn;`);
+    'notice', 'invalidateInput', 'clearSequence', 'turn', '$', 'scheduleTurns', `let busy = ${pointer}; ${code}; return executeManualTurn;`);
   const run = compile(() => ({state:{cfen:'turned', solved:false}}), view, inspector, cursor, 2048, state, () => {},
     next => {message = next;}, () => revision++, () => {inspector.clear(); sequence = null;},
-    async (_token, _duration, settle, next) => {await settle?.(); state = next; history.push(next.cfen); cursor++; view.render(state);}, () => ({value:0}));
+    async (_token, _duration, settle, next) => {await settle?.(); state = next; history.push(next.cfen); cursor++; view.render(state);}, () => ({value:0}), () => {});
   await run(outcome === 'canceled' ? null : 'R', pointer || outcome === 'canceled' ? async () => {rendered = 'preview';} : null);
   const after = snapshot();
   if (outcome !== 'committed') {

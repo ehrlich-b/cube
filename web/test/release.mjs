@@ -260,7 +260,7 @@ async function browserTests({ host, origin, a }) {
     await new Promise((resolve, reject) => {
       retainedWorker.onmessage = ({ data }) => { if (data.ok === true) resolve(); else if (data.ok === false) reject(new Error(data.error)); };
       retainedWorker.onerror = event => reject(new Error(event.message));
-      retainedWorker.postMessage({ request: { op: "state", size: 7 } });
+      retainedWorker.postMessage({ id: 1, request: { op: "state", size: 7 } });
     });
   }, a.meta.version);
   assert.equal(requests.some(url => /\.bin\./.test(url)), false);
@@ -270,7 +270,7 @@ async function browserTests({ host, origin, a }) {
   assert.equal(JSON.parse((await request(origin + "/release.json")).body).release, release.release);
   const retained = await page.evaluate(async () => new Promise((resolve, reject) => {
     retainedWorker.onmessage = ({ data }) => { if (data.ok === true) resolve(data.data); else if (data.ok === false) reject(new Error(data.error)); };
-    retainedWorker.postMessage({ request: { op: "solve", size: 7, moves: "R U" } });
+    retainedWorker.postMessage({ id: 2, request: { op: "solve", size: 7, moves: "R U" } });
   }));
   assert.equal(retained.state.solved, true);
   const oldSolve = await solve(page);
@@ -304,7 +304,7 @@ async function browserTests({ host, origin, a }) {
     return new Promise((resolve, reject) => {
       worker.onmessage = ({ data }) => { if (data.ok !== undefined) { worker.terminate(); data.ok ? resolve(data.data) : reject(new Error(data.error)); } };
       worker.onerror = event => reject(new Error(event.message));
-      worker.postMessage({ request: { op: "find", cfen: start, target, maxDepth: 1 } });
+      worker.postMessage({ id: 1, request: { op: "find", cfen: start, target, maxDepth: 1 } });
     });
   }, release.version);
   assert.equal(search.state.solved, true);

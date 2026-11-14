@@ -48,7 +48,7 @@ if (process.argv.includes('--policy')) {
 let now=300;
 const start={size:3,cfen:'initial',solved:false}, end={size:3,cfen:'final',solved:true};
 const call=req => {
-  if(req.op==='state') return {state:req.cfen==='final'?structuredClone(end):structuredClone(start)};
+  if(req.op==='state') return {state:req.cfen==='final'?structuredClone(end):req.moves==='R'?structuredClone({...start,cfen:'after R'}):structuredClone(start)};
   if(req.op==='solve') {now+=7; return {state:end,moves:["R'"],method:'kociemba'};}
   if(req.op==='sequence') {now+=80; return {frames:[end]};}
   throw new Error(req.op);
@@ -60,6 +60,8 @@ assert.equal(timed.receipt.setupMs,null); assert.equal(timed.receipt.computeMs,7
 now+=1200; // Simulate animation after completion.
 assert.equal(timed.receipt.computeMs,7); assert.equal(start.cfen,'initial');
 assert.equal((await executeSolve({call,request:{op:'solve',cfen:'initial'},revision:4,clock:()=>now})).receipt.setupMs,null);
+const moveBased=await executeSolve({call,request:{op:'solve',size:3,moves:'R'},revision:5,clock:()=>now});
+assert.equal(moveBased.receipt.initialCFEN,'after R');
 const expected={initialCFEN:'initial',size:3,method:'kociemba',revision:4,moves:["R'"],replay:end};
 validateReceipt(timed.receipt,expected);
 for(const changed of [{initialCFEN:'other'}, {sourceAssetID:'wrong'}, {revision:5}, {moves:['R']}, {replayStatus:'unsolved'}, {resultingCFEN:'other'}]) assert.throws(()=>validateReceipt({...timed.receipt,...changed},expected));

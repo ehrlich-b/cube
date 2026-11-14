@@ -15,7 +15,7 @@ try {
       const timer = setTimeout(() => reject(new Error(`Sample ${index} timed out`)), 30000);
       const error = caught => { clearTimeout(timer); reject(caught); };
       const receive = data => {
-        assert.equal(data.id, index);
+        assert.equal(data.id, index + 1);
         assert.equal(data.revision, index);
         if (data.type === "incumbent") stream.push({ ms: performance.now() - started, moves: data.data.moves });
         if (Object.hasOwn(data, "ok")) {
@@ -24,7 +24,7 @@ try {
         }
       };
       worker.once("error", error); worker.on("message", receive);
-      worker.postMessage({ id: index, revision: index, module, request: { op: "solve", cfen, keepSearching: true } });
+      worker.postMessage({ id: index + 1, revision: index, module, request: { op: "solve", cfen, keepSearching: true } });
     });
     // Already solved/certified states may finish without an intermediate event.
     if (!stream.length) stream.push({ ms: performance.now() - started, moves: final.moves });
