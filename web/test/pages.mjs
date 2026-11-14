@@ -87,7 +87,8 @@ function sizes(files, optimized) {
 }
 
 async function idle(page, size = 3) {
-  await page.waitForFunction(size => !document.getElementById("reset")?.disabled && document.querySelectorAll(".sticker").length === 6 * size * size, size, { timeout: size === 3 ? 60000 : 120000 });
+  // The landing page also renders stickers before its legacy-link redirect.
+  await page.waitForFunction(size => document.getElementById("reset")?.disabled === false && document.getElementById("cfen")?.value && document.querySelectorAll(".sticker").length === 6 * size * size, size, { timeout: size === 3 ? 60000 : 120000 });
 }
 
 // Small, dependency-free accessibility gate: rendered controls only, computed
@@ -259,6 +260,7 @@ try {
   const rootLink = new URL(shared);
   rootLink.pathname = "/cube/";
   await page.goto(rootLink.href);
+  await page.waitForURL(url => url.pathname === new URL(explorerSite).pathname);
   await idle(page);
   assert.equal(await page.locator("#cfen").inputValue(), checkpoint, "The directory index restores the same deep link");
   assert.equal(await page.locator("#scrubber").inputValue(), "1");
