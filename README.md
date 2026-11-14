@@ -12,10 +12,14 @@ and shortest-sequence pattern search.
 
 ## Try it
 
-[Cube](https://cube.ehrlich.dev) will be live after deployment. The browser
+[Cube](https://cube.ehrlich.dev) is live; its [release receipt](https://cube.ehrlich.dev/release.json)
+identifies the installed source and assets. The browser
 release lets you turn, scramble and solve cubes from 2×2 through 7×7,
 with step playback; the 3×3 also has an interactive 3D view.
-Explore 2×2 through 20×20 cubes and the 2⁴ and 3⁴ hypercubes. Solving is available for 2×2 through 7×7. Physical-device timing is not measured.
+Explore 2×2 through 20×20 cubes and the 2⁴ and 3⁴ hypercubes. Solving is available for 2×2 through 7×7. Hypercubes support explicit twists and history rewind, without a general 4D solver.
+Beginner offers a complete guided walkthrough; CFOP and Roux offer independent browser practice cases.
+The numbered layer rail, magnifier and `make test-explorer-input` gate exist in main.
+Physical-device timings and full explorer release acceptance remain open.
 
 To run it locally, build with `make web-pages`, then serve `dist/web` with a
 static file server, for example `python3 -m http.server 8000 --directory dist/web`.
@@ -25,7 +29,7 @@ static file server, for example `python3 -m http.server 8000 --directory dist/we
 **Works today**
 - `cube learn` — a complete layer-by-layer 3×3 solve, with checkpoints, orientation
   guidance and interactive recovery (`next`, `moves`, `undo`, `reset`, saved CFEN)
-- `cube solve` — fast complete 3×3 Kociemba solution; `--method beginner` retains
+- `cube solve` — complete 3×3 Kociemba solution; `--method beginner` retains
   the beginner solver; `--method cfop` solves Cross, F2L, OLL and PLL with case names.
   `--algorithm` remains a supported alias
 - `cube solve --dimension N` — complete 2×2 through 7×7 solutions; 2×2 uses the
@@ -689,19 +693,26 @@ with a minimum measured text contrast of **5.22:1** on the initial view.
 | All runtime assets | 9,673,579 | 5,009,496 | 4,530,967 |
 | WASM alone | 9,573,518 | 4,979,772 | 4,505,423 |
 
-To publish, run this **single command yourself** from the repository root,
-after verifying that `origin` is the intended GitHub repository:
+### Publish to the owned host
 
-```bash
-taskpolicy -b nice -n 15 make test-pages && taskpolicy -b nice -n 15 npx --yes gh-pages --dist dist/web --nojekyll
-```
+The live domain uses the archive route in [deploy/SHIP.md](deploy/SHIP.md).
+Qualify the candidate, seal a clean committed source with `node web/release.mjs`,
+check it with `node web/release.mjs --check`, then run
+`bash scripts/deploy.sh package`. Retain the archive and manifest SHA-256 receipts.
+The owner uses the packaged script for dry-run, ship and rollback after reviewed
+landing, with the existing configured target. A prepared package is not an
+installed release.
 
-This builds and publishes only runtime assets to the `gh-pages` branch of the
-current repository's origin after the readiness gate passes. GitHub Pages must
-separately be configured to serve that branch's root, as described in
-[GitHub's publishing-source documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
-Publishing and Pages configuration are intentionally not performed by this
-implementation task.
+The local release fixture denies external runtime requests; that describes its
+test environment, not the public edge or a private/offline hosting guarantee.
+The full explorer and physical-device qualification remain open.
+
+### Optional GitHub Pages hosting
+
+GitHub Pages is a separate hosting mode, not the publication route for
+cube.ehrlich.dev. After `make test-pages` passes, an owner who chooses this mode
+can publish `dist/web` to the intended repository's `gh-pages` branch with their
+provisioned publishing tools, then configure that branch as the Pages source.
 
 ## Command Overview
 
@@ -712,8 +723,8 @@ Chromium over loopback. Set `RELEASE_EVIDENCE` to an output directory outside
 the checkout; optional `NGINX_BIN` and `CHROMIUM_PATH` select provisioned tools.
 The gate denies external runtime requests, tests supported 2–7 solves and
 corrupt-table retry, and rehearses additive assets, activation and rollback.
-See [Bryan's hosting procedure](docs/hosting-design.md) for the exact DNS,
-deployment, verification and rollback steps. Publication remains Bryan's action;
+See [the archive shipping procedure](deploy/SHIP.md) for publication and rollback,
+and [the hosting design](docs/hosting-design.md) for infrastructure context. Publication remains Bryan's action;
 the shared dl-cube migration and 20×20 explorer qualification remain outstanding.
 
 | Command | Purpose | Status |
@@ -808,7 +819,13 @@ internal/cfen/                   # CFEN parsing, generation, conversion, matchin
 tools/                           # import-algorithms, verify-*, generate-patterns
 ```
 
-## Programmatic Usage
+## Repository-internal Go example
+
+This example must live inside this repository (module `github.com/ehrlich-b/cube`).
+Go prevents outside modules from importing its `internal/` packages. There is no
+supported public solver package for external Go modules; use the CLI boundary
+for external integration. The example demonstrates internal implementation use.
+
 
 ```go
 package main

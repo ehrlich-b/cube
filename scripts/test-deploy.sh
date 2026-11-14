@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tmp=$(mktemp -d /tmp/cube-deploy-test.XXXXXXXX)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/cube-deploy-test.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/server" "$tmp/payload"
 export CUBE_TEST_ROOT="$tmp/server" PATH="$tmp/bin:$PATH" CUBE_DEPLOY_TARGET=test@localhost

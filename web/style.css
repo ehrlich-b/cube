@@ -82,7 +82,7 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
 .landing .hero{padding:40px 64px 64px;min-height:650px;display:grid;grid-template-columns:440px minmax(0,760px);gap:112px;align-items:center}
 .landing .hero-copy{min-width:0}
 .landing .eyebrow{color:#57616c;font-size:.6875rem;letter-spacing:.16em;margin:0 0 20px}
-.landing .hero h1{font-size:4rem;font-weight:650;letter-spacing:-.055em;line-height:1.04;margin:0 0 24px;overflow-wrap:normal}
+.landing .hero h2{font-size:4rem;font-weight:650;letter-spacing:-.055em;line-height:1.04;margin:0 0 24px;overflow-wrap:normal}
 .landing .hero-copy>p:not(.eyebrow){font-size:1.125rem;line-height:1.6;color:#57616c;margin:0;max-width:400px}
 .landing .hero-actions{display:flex;gap:12px 24px;flex-wrap:wrap;margin-top:28px}
 .landing .hero-actions a{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:.875rem;font-weight:650;border-bottom:1px solid #151b224d;padding:10px 0;margin:0}
@@ -116,13 +116,13 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
 .landing footer{padding-inline:64px;color:#57616c}
 @media(max-width:1350px){
  .landing .hero{grid-template-columns:minmax(0,440px) minmax(0,760px);gap:48px}
- .landing .hero h1{font-size:3.5rem}
+ .landing .hero h2{font-size:3.5rem}
  .landing .hero-actions{gap:8px 20px}
 }
 @media(max-width:900px){
  .landing header,.landing footer{padding-inline:24px}
  .landing .hero{padding-inline:24px;gap:24px}
- .landing .hero h1{font-size:2.75rem}
+ .landing .hero h2{font-size:2.75rem}
  .landing .playground{padding:18px}
  .landing .library{padding-inline:24px}
 }
@@ -130,8 +130,8 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
  .landing header{height:64px;padding-inline:16px}
  .landing .hero{padding:24px 16px 40px;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:20px}
  .landing .hero-copy{display:block}
- .landing .hero h1{font-size:2.25rem;line-height:1.06;letter-spacing:-.045em;margin:0 0 12px}
- .landing .hero h1 br{display:block}
+ .landing .hero h2{font-size:2.25rem;line-height:1.06;letter-spacing:-.045em;margin:0 0 12px}
+ .landing .hero h2 br{display:block}
  .landing .hero-copy>p:not(.eyebrow){font-size:1rem;line-height:1.5;max-width:358px}
  .landing .hero-actions{margin-top:16px;gap:8px 20px}
  .landing .hero-actions a{font-size:.875rem}
@@ -172,3 +172,18 @@ body[data-dimension="4"] #cfen,body[data-dimension="4"] #import,body[data-dimens
 .solve-inspector{margin:0 0 16px;font-size:12px}.solve-inspector>div{display:flex;flex-wrap:wrap;gap:6px}.solve-inspector button{min-height:44px;padding:8px 12px;border:1px solid #71846b;border-radius:7px;background:#fffef9;color:#294333;font:inherit;cursor:pointer}.solve-inspector [aria-pressed=true]{background:#294d38;color:#fffef9}.solve-inspector p{margin:8px 0 0;font-weight:600}.landing .solve-inspector{margin:12px 0;color:#fffef9}.landing .solve-inspector button{background:#26313f;color:#fff;border-color:#ffffff60}.landing .solve-inspector [aria-pressed=true]{background:#d8e7b9;color:#233d33}
 
 .method-compare{margin:16px 0;min-width:0;border-top:1px solid #82957b;padding-top:12px;font-size:12px;line-height:1.5}.method-compare h3{font-size:16px;margin:0 0 6px}.method-compare h4{font-size:14px;margin:0}.method-compare p{margin:5px 0 9px;overflow-wrap:anywhere}.method-compare section{padding:12px 0;border-top:1px solid #82957b}.method-compare button{min-height:44px;max-width:100%;padding:7px 10px;border:1px solid #71846b;border-radius:7px;background:#fffef9;color:#294333;font:inherit;cursor:pointer}.method-compare button:disabled{opacity:.5;cursor:default}.method-compare button:focus-visible{outline:3px solid #69873b;outline-offset:3px}.method-compare [hidden]{display:none}.compare-moves{font-family:ui-monospace,monospace;overflow-wrap:anywhere}.landing .method-compare button{background:#26313f;color:#fff;border-color:#ffffff60}.landing .method-compare{color:#fffef9}
+
+/* Documentation precedes the existing practice and solver controls. */
+.landing .product-docs{padding:32px 64px 20px;border-bottom:1px solid #151b221a}
+.product-docs h1{font-size:40px;line-height:1.15;letter-spacing:-1.2px;margin:0 0 18px;max-width:850px}
+.product-docs h2{font-size:25px;margin:0 0 18px}
+.product-docs h3{font-size:15px;margin:0 0 8px}
+.product-docs p{font-size:15px;line-height:1.65;max-width:850px;color:#57616c;margin:0 0 14px}
+.mechanics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.product-docs code,.library .caption code{overflow-wrap:anywhere}
+.landing .hero h2{font-size:48px;font-weight:650;letter-spacing:-.055em;line-height:1.04;margin:0 0 24px}
+.landing .hero-copy>p.practice-note{font-size:12px;margin-top:20px}
+.landing .library h2{font-size:clamp(28px,3vw,44px)}
+.landing .library .caption{line-height:1.65}
+@media(max-width:1000px){.landing .product-docs{padding-inline:24px}.mechanics-grid{gap:20px}}
+@media(max-width:700px){.landing .product-docs{padding:24px 16px 12px}.product-docs h1{font-size:29px}.product-docs p{font-size:13px}.mechanics-grid{grid-template-columns:1fr;gap:4px}.landing .hero h2{font-size:36px}.landing header nav{gap:10px}}
