@@ -42,6 +42,7 @@ try {
     await page.screenshot({ path: path.join(evidence, `landing-${width}.png`), fullPage: true });
     await page.locator('#notation-toggle').click();
     assert.equal(await page.locator('#notation-primer').isVisible(), true);
+    await page.waitForFunction(() => document.querySelectorAll('#notation-groups .notation-symbol').length > 8);
     assert.ok(await page.locator('#notation-groups .notation-symbol').count() > 8);
     await page.locator('#notation-close').click();
     await page.locator('#lesson-speed').selectOption('60');
