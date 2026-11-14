@@ -34,14 +34,19 @@ export async function exportPages(assets, destination) {
   // body sees these bindings as external names, so their spelling is retained.
   // Include the masked-puzzle modules in the same minified runtime graph.
   // Runtime source files remain readable; only the immutable export is minified.
-  for (const name of ["masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "library.js", "library-data.js", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "app.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
+  for (const name of ["wasm_exec.js", "solver-assets.js", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "library.js", "library-data.js", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "app.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
     const imports = [];
     const body = assets.get(name).toString("utf8").replace(/^import [^\n]+;[ \t]*$/gm, declaration => {
       imports.push(declaration);
       return "";
     });
     const { code } = await transform(body, { loader: "js", format: "esm", target: "es2022", minify: true, legalComments: "none" });
-    prepared.set(name, Buffer.from(imports.join("\n") + "\n" + code));
+    const license = name === "wasm_exec.js" ? assets.get(name).toString("utf8").match(/^(?:\/\/[^\n]*\n)+/)?.[0] || "" : "";
+    prepared.set(name, Buffer.from(license + imports.join("\n") + "\n" + code));
+  }
+  for (const [name, bytes] of assets) if (name.endsWith(".css")) {
+    const { code } = await transform(bytes.toString("utf8"), { loader: "css", target: "es2022", minify: true, legalComments: "none" });
+    prepared.set(name, Buffer.from(code));
   }
   const hash = createHash("sha256");
   for (const name of runtimeAssets) hash.update(name).update("\0").update(assets.get(name)).update("\0").update(prepared.get(name)).update("\0");

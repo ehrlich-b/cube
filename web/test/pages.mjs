@@ -76,6 +76,7 @@ function sizes(files, optimized) {
     if (name.endsWith(".gz")) result.lazyAssets[name.replace(/\.[a-f0-9]{16}(?=\.)/, "")] = size;
     if (name.endsWith(".wasm")) result.wasm = size;
   }
+  console.log(`Pages size totals: ${JSON.stringify({ initial: result.initial, lazy: result.lazy, total: result.total })}`);
   assert.ok(result.initial.raw < (optimized ? 4_800_000 : 5_150_000), "Initial Pages bytes stay within the optimized/portable build budget");
   assert.ok(result.initial.gzip < 1_500_000, "Initial Pages gzip stays under 1.5 MB");
   assert.ok(result.initial.brotli < 1_150_000, "Initial Pages Brotli stays under 1.15 MB");
