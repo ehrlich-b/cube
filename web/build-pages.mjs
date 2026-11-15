@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
+import { gzipSync } from "node:zlib";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -42,7 +43,13 @@ export async function exportPages(assets, destination) {
     });
     const { code } = await transform(body, { loader: "js", format: "esm", target: "es2022", minify: true, legalComments: "none" });
     const license = name === "wasm_exec.js" ? assets.get(name).toString("utf8").match(/^(?:\/\/[^\n]*\n)+/)?.[0] || "" : "";
-    prepared.set(name, Buffer.from(license + imports.join("\n") + "\n" + code));
+    if (name === "library-data.js") {
+      const { cases } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+      const compressed = gzipSync(JSON.stringify(cases), { level: 9, mtime: 0 }).toString("base64");
+      prepared.set(name, Buffer.from(`const bytes = Uint8Array.from(atob("${compressed}"), c => c.charCodeAt(0));
+export const cases = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+`));
+    } else prepared.set(name, Buffer.from(license + imports.join("\n") + "\n" + code));
   }
   for (const [name, bytes] of assets) if (name.endsWith(".css")) {
     const { code } = await transform(bytes.toString("utf8"), { loader: "css", target: "es2022", minify: true, legalComments: "none" });
