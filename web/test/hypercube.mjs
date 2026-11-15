@@ -307,7 +307,7 @@ assert.ok(explorer);
 const base=`http://127.0.0.1:${server.address().port}/${explorer}`;
 const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 const snap=p=>p.evaluate(()=>cubeExplorer.snapshot());
-const idle=p=>p.waitForFunction(()=>!document.getElementById('reset').disabled);
+const idle=p=>p.waitForFunction(()=>document.getElementById('reset') && !document.getElementById('reset').disabled);
 const check=async(name,fn)=>{if(process.env.HYPER_ONLY&&!name.includes(process.env.HYPER_ONLY))return;await fn();checks.push({name,status:'passed'});console.log('PASS '+name);};
 try{
  for(const width of (process.env.HYPER_WIDTHS||'390,1440').split(',').map(Number)){
@@ -386,7 +386,7 @@ try{
      return {legacy:true,rejected:mutations.length};
     },{data:single,sessionURL:new URL(`session.${version}.js`,base).href});
     assert.equal(validation.rejected,8);
-    await page.locator('#play').click();await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved);await idle(page);
+    await page.locator('#play').click();await page.waitForFunction(()=>cubeExplorer.snapshot().state.solved, null, {timeout:15000}).catch(async e=>{console.log('playback diagnostic', await page.locator('#notice').innerText(), await page.evaluate(()=>cubeExplorer.snapshot().session));throw e;});await idle(page);
     await page.locator('#reset').click();await page.locator('#mix-seed').fill('solver playback 300 twist fixture');
     await page.locator('#scramble').click();await page.waitForFunction(()=>cubeExplorer.snapshot().historyIndex===50);await idle(page);
     const mixed=await snap(page);
