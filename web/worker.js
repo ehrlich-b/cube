@@ -31,19 +31,20 @@ function validate(data) {
   const request = data.request;
   if (!record(request) || !Object.hasOwn(request, "op") || typeof request.op !== "string" ||
     !Object.hasOwn(fields, request.op)) invalid("Unknown or missing operation.");
-  const allowed = ["op", "size", "cfen", "moves", "profile", ...fields[request.op]];
+  const allowed = ["op", "size", "dimension", "unverified", "cfen", "moves", "profile", ...fields[request.op]];
   if (Object.keys(request).some(key => !allowed.includes(key))) invalid("Unknown request field.");
-  for (const [key, limit] of [["cfen", 600], ["moves", 65536], ["method", 128], ["target", 600]]) {
+  for (const [key, limit] of [["cfen", 4808], ["moves", 65536], ["method", 128], ["target", 600]]) {
     if (Object.hasOwn(request, key) && (typeof request[key] !== "string" || request[key].length > limit)) invalid(`${key} must be a bounded string.`);
   }
   if (Object.hasOwn(request, "size") && (!Number.isInteger(request.size) || request.size < 2 || request.size > 7)) invalid("size must be an integer from 2 to 7.");
-  for (const key of ["profile", "prepareFrames", "keepSearching"]) {
+  for (const key of ["profile", "prepareFrames", "keepSearching", "unverified"]) {
     if (Object.hasOwn(request, key) && typeof request[key] !== "boolean") invalid(`${key} must be a boolean.`);
   }
+  if (Object.hasOwn(request, "dimension") && ![3, 4].includes(request.dimension)) invalid("dimension must be 3 or 4.");
   if (request.op === "find" && (!request.target || (Object.hasOwn(request, "maxDepth") &&
     (!Number.isInteger(request.maxDepth) || request.maxDepth < 0 || request.maxDepth > 10)))) invalid("Supply a target and an integer search depth from 0 to 10.");
   // Cube notation and solver semantics remain the Go API's responsibility.
-  if (request.prepareFrames && !request.cfen) invalid("Playback preparation requires a starting CFEN.");
+  if (request.prepareFrames && !request.cfen && request.dimension !== 4) invalid("Playback preparation requires a starting CFEN.");
 }
 
 // IDs are positive safe integers, echoed on every response. Each incoming message
@@ -67,7 +68,7 @@ self.onmessage = async ({ data }) => {
     post({ type: "progress", phase: "loading" });
     const call = await engine;
     const { request } = data;
-    if (request.op === "solve") {
+    if (request.op === "solve" && request.dimension !== 4) {
       post({type:"progress", phase:"solving"});
       const result = await executeSolve({call, request, revision:data.revision,
         onIncumbent: incumbent => post({type:"incumbent", data:incumbent}),

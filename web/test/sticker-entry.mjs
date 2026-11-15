@@ -20,7 +20,7 @@ for (const [width,height] of [[390,844],[1440,900]]) {
   try { await route.fulfill({body:await readFile(path.join(root,'web',name)),contentType:type}); } catch { await route.fulfill({status:404}); }
  });
  const page = await context.newPage();
- await page.goto('http://cube.local/');
+ await page.goto('http://cube.local/explorer.html');
  await page.waitForFunction(() => !document.querySelector('#reset').disabled, null, {timeout:120000});
  const expand = cfen => cfen.replace(/([A-Z])(\d+)/g, (_, c, n) => c.repeat(Number(n)));
  const faces='URFDLB', colors={W:'White',R:'Red',G:'Green',Y:'Yellow',O:'Orange',B:'Blue'};
@@ -51,7 +51,8 @@ for (const [width,height] of [[390,844],[1440,900]]) {
  assert.match(await page.locator('#paint-error').innerText(), /Cube ready/);
  assert.equal(expand(await page.locator('#cfen').inputValue()), defaultGrip);
  await page.locator('#solve').click();
- await page.locator('#playback').waitFor({state:'visible',timeout:120000});
+ await page.waitForFunction(() => !document.querySelector('#playback').hidden || document.querySelector('#notice').classList.contains('error'), null, {timeout:120000});
+ assert.equal(await page.locator('#playback').isVisible(), true, await page.locator('#notice').innerText());
  await page.waitForFunction(() => !document.querySelector('#solve').disabled, null, {timeout:120000});
  const gripMoves = await page.locator('#sequence-moves button:not([data-more])').allTextContents();
  execFileSync('python3', ['web/test/sticker-fixtures.py', defaultGrip, gripMoves.join(' ')], {cwd:root});
@@ -90,7 +91,8 @@ for (const [width,height] of [[390,844],[1440,900]]) {
   assert.equal(expand(await page.locator('#cfen').inputValue()),fixtures.states[n]);
   if(n===0) await page.locator('.sticker-entry').screenshot({path:path.join(evidence,`sticker-${width}.png`)});
   await page.locator('#solve').click();
-  await page.locator('#playback').waitFor({state:'visible',timeout:120000});
+  await page.waitForFunction(() => !document.querySelector('#playback').hidden || document.querySelector('#notice').classList.contains('error'), null, {timeout:120000});
+ assert.equal(await page.locator('#playback').isVisible(), true, await page.locator('#notice').innerText());
   await page.waitForFunction(() => !document.querySelector('#solve').disabled, null, {timeout:120000});
   const moves = await page.locator('#sequence-moves button:not([data-more])').allTextContents();
   execFileSync('python3', ['web/test/sticker-fixtures.py', fixtures.states[n], moves.join(' ')], {cwd:root});
