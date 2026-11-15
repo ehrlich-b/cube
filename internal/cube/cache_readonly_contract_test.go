@@ -84,7 +84,7 @@ func TestCacheReadOnlyContract(t *testing.T) {
 					t.Fatalf("writable cache: %v", err)
 				}
 				data, err := os.ReadFile(coordinateCachePath())
-				if err != nil || !bytes.Equal(data, encodeFlatCoordinates(asset)) {
+				if err != nil || !bytes.Equal(data, marked) {
 					t.Fatalf("cache contents: %v", err)
 				}
 				loaded := loadCoordinateTables()
