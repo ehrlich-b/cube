@@ -260,3 +260,9 @@ test-web-progressive: web
 	go test -p 2 ./internal/cube -run '^(TestProgressiveFixtures|TestKociembaProgressive|TestKociembaBudgetAndTarget)$$' -count=1
 	python3 test/progressive_wasm.py --check docs/scoreboard-wasm.json
 	node web/test/progressive-browser.mjs
+
+# Prepare the shared four-edge pruning cache for fresh-process solver tests.
+.PHONY: four-tables
+four-tables:
+	mkdir -p .scratch/cube-cache
+	CUBE_FOUR_TABLES=1 CUBE_CACHE_DIR="$(CURDIR)/.scratch/cube-cache" go test -p 2 ./internal/cube -run '^TestPrepareFourEdgeTables$$' -count=1 -v

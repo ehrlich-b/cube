@@ -112,10 +112,23 @@ func TestCSVSpecialInputsAndRetry(t *testing.T) {
 				}
 			case "socket":
 				var err error
-				listener, err = net.Listen("unix", path)
+				// Unix socket addresses have a small platform-specific length limit.
+				// Bind relative to the fixture directory, then restore the cwd.
+				cwd, err := os.Getwd()
 				if err != nil {
 					t.Fatal(err)
 				}
+				if err := os.Chdir(dir); err != nil {
+					t.Fatal(err)
+				}
+				listener, err = net.Listen("unix", "input.csv")
+				if restoreErr := os.Chdir(cwd); restoreErr != nil {
+					t.Fatal(restoreErr)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				listener.(*net.UnixListener).SetUnlinkOnClose(false)
 				defer listener.Close()
 			}
 			for _, name := range names {
