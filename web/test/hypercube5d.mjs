@@ -184,7 +184,7 @@ try{
   const context=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce'});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{errors.push('Unexpected dialog');d.dismiss();});
   page.setDefaultTimeout(120000);
-  await page.goto(base);await idle(page);await page.locator('#size').selectOption(`h${dimension}-3`);
+  await page.goto(base + "explorer.html");await idle(page);await page.locator('#size').selectOption(`h${dimension}-3`);
   await page.waitForFunction(d=>cubeExplorer.snapshot().state?.dimension===d,dimension,{timeout:120000});await idle(page);
   const home=await snap(page);assert.deepEqual(home.state,native({dimension,size:3}));
   assert.equal(await page.locator('#cell-atlas button').count(),2*dimension);
@@ -231,7 +231,7 @@ try{
   const saved=await fileSession(page,`d${dimension}-${width}-session.json`);
   const reopened=await browser.newContext({viewport:{width,height:width===390?844:900}}),other=await reopened.newPage();other.setDefaultTimeout(120000);
   other.on('pageerror',e=>errors.push(e.message));other.on('dialog',d=>{errors.push('Unexpected dialog');d.dismiss();});
-  await other.goto(base);await idle(other);await other.locator('#session-file').setInputFiles(saved.file);
+  await other.goto(base + "explorer.html");await idle(other);await other.locator('#session-file').setInputFiles(saved.file);
   await other.waitForFunction(hash=>cubeExplorer.snapshot().state?.hash===hash,mixed.state.hash,{timeout:120000});await idle(other);
   const opened=await snap(other);assert.deepEqual(opened.state,mixed.state);assert.deepEqual(opened.hyperView,mixed.hyperView);assert.deepEqual(opened.log,mixed.log);
   await reopened.close();await page.bringToFront();await page.locator('#hyper-stage').scrollIntoViewIfNeeded();

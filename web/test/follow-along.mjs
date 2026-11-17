@@ -54,7 +54,7 @@ try {
   const screenshot=name=>page.screenshot({path:path.join(evidence,`${name}-${width}.png`),fullPage:true});
   async function load(moves,kind='SOLUTION',size=3,stages=[]) {
     const params=new URLSearchParams({scramble:inverse(moves).join(' '),alg:moves.join(' '),kind,index:'0',size:String(size),stages:JSON.stringify(stages),title:'A full solution, one physical turn at a time'});
-    await page.goto('http://cube.local/#'+params);
+    await page.goto('http://cube.local/explorer.html#'+params);
     await idle();
     await page.locator('#follow-start').click();
     await page.locator('#follow-next').waitFor();
