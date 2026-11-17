@@ -238,6 +238,19 @@ func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string,
 		}
 	}
 
+	if options.all || options.extra > 0 || options.limit > 0 || options.raw || options.json {
+		limit := options.limit
+		if !options.all && options.extra == 0 && limit == 0 {
+			limit = 1
+		}
+		var paths [][]cube.Move
+		if strings.EqualFold(pattern, "solved") {
+			paths = cube.FindSolvedPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw)
+		} else {
+			paths = cube.FindPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw)
+		}
+		return printFindResults(paths, options.json, showSteps)
+	}
 	// Search big cubes through their sticker patterns.
 	if options.dimension == 4 || options.dimension == 5 {
 		var path []cube.Move
@@ -263,19 +276,6 @@ func runPatternSearchWithOptions(pattern string, maxMoves int, fromState string,
 			}
 		}
 		return nil
-	}
-	if options.all || options.extra > 0 || options.limit > 0 || options.raw || options.json {
-		limit := options.limit
-		if !options.all && options.extra == 0 && limit == 0 {
-			limit = 1
-		}
-		var paths [][]cube.Move
-		if strings.EqualFold(pattern, "solved") {
-			paths = cube.FindSolvedPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw)
-		} else {
-			paths = cube.FindPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw)
-		}
-		return printFindResults(paths, options.json, showSteps)
 	}
 	// Simple brute force search
 	var results []searchResult
@@ -350,6 +350,13 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 			}
 		}
 	}
+	if options.all || options.extra > 0 || options.limit > 0 || options.raw || options.json {
+		limit := options.limit
+		if !options.all && options.extra == 0 && limit == 0 {
+			limit = 1
+		}
+		return printFindResults(cube.FindSolvedPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw), options.json, showSteps)
+	}
 	var results []searchResult
 	if options.dimension == 4 || options.dimension == 5 {
 		path, ok, err := cube.FindBigSolved(startCube, options.moves, maxMoves)
@@ -360,13 +367,6 @@ func runSequenceSearchWithOptions(scramble string, maxMoves int, showSteps bool,
 			results = []searchResult{{moves: path, notation: cube.FormatMoves(path)}}
 		}
 	} else {
-		if options.all || options.extra > 0 || options.limit > 0 || options.raw || options.json {
-			limit := options.limit
-			if !options.all && options.extra == 0 && limit == 0 {
-				limit = 1
-			}
-			return printFindResults(cube.FindSolvedPatterns(startCube, target, options.moves, maxMoves, options.extra, limit, options.raw), options.json, showSteps)
-		}
 		results = solvedSearchResults(startCube, target, options.moves, maxMoves)
 	}
 

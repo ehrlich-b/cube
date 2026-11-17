@@ -147,15 +147,15 @@ func newCycleSet(ctx context.Context, p *Puzzle, k int) (*cycleSet, error) {
 	for i := range t.slotPiece {
 		t.slotPiece[i] = -1
 	}
-	positions := map[Vec]int{}
+	positions := map[positionKey]int{}
 	for i, s := range p.Slots {
 		if pieceType(s.Position) != k {
 			continue
 		}
-		j, ok := positions[s.Position]
+		j, ok := positions[position(s.Position)]
 		if !ok {
 			j = len(t.positions)
-			positions[s.Position] = j
+			positions[position(s.Position)] = j
 			t.positions = append(t.positions, s.Position)
 			t.slots = append(t.slots, nil)
 		}
@@ -170,7 +170,7 @@ func newCycleSet(ctx context.Context, p *Puzzle, k int) (*cycleSet, error) {
 						continue
 					}
 					for q := 1; q <= 3; q++ {
-						m := Move{axis, sign, a, b, q}
+						m := Move{Axis: axis, Sign: sign, A: a, B: b, Turns: q}
 						perm, _ := p.Permutation(m)
 						t.moves = append(t.moves, m)
 						t.perms = append(t.perms, perm)
@@ -370,6 +370,9 @@ func getCycles(ctx context.Context, p *Puzzle, k int) (*cycleSet, error) {
 func Solve(ctx context.Context, p *Puzzle) (Solution, error) {
 	started := time.Now()
 	result := Solution{Moves: []string{}, Stages: []Stage{}, Method: "4D"}
+	if p.Dimension != 4 || (p.Size != 2 && p.Size != 3) {
+		return result, fmt.Errorf("solver supports only 2⁴ and 3⁴ puzzles")
+	}
 	if p.Unverified {
 		return result, fmt.Errorf("unverified snapshot cannot be solved")
 	}
@@ -395,7 +398,7 @@ func Solve(ctx context.Context, p *Puzzle) (Solution, error) {
 							if err := ctx.Err(); err != nil {
 								return result, err
 							}
-							m := Move{axis, sign, a, b, q}
+							m := Move{Axis: axis, Sign: sign, A: a, B: b, Turns: q}
 							perm, _ := work.Permutation(m)
 							solves := true
 							for src, dst := range perm {

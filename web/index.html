@@ -12,14 +12,14 @@
       <p class="eyebrow">BROWSER + COMMAND LINE</p>
       <h1 id="cube-title">Cube moves, solving and method practice</h1>
       <p>Cube is a Go command-line toolkit and a static browser application for cube moves, state notation and verified solving. The browser solves sizes 2×2–7×7 and explores sizes 2×2–20×20.</p>
-      <p>Solve the 2⁴ and 3⁴ hypercubes, play through twists and rewind history. Physical-device timings and full explorer release acceptance remain open.</p>
+      <p>Solve the 2⁴ and 3⁴ hypercubes, explore 3⁵, play through twists and rewind history. Physical-device timings and full explorer release acceptance remain open.</p>
     </section>
     <section class="product-docs mechanics" aria-labelledby="mechanics-title">
       <h2 id="mechanics-title">How solving works</h2>
       <div class="mechanics-grid">
         <div><h3>Local worker</h3><p>The browser runs Go through WebAssembly. Worker messages carry the cube state and revision; stale results cannot replace a newer cube. Solver tables load from files on the same origin. There is no remote solving API.</p></div>
         <div><h3>Solving paths</h3><p>3×3 uses Kociemba within 20 face turns, without a shortest-solution proof. Sizes 4–7 reduce centers and edges, handle parity, then solve as a 3×3. Size 2 uses the corner-solving path.</p></div>
-        <div><h3>Interfaces</h3><p>Use the browser below or the CLI examples. Go packages under <code>internal/</code> belong inside this repository; there is no supported outside-module solver API. The CLI also offers bounded optimal search, which can time out.</p></div>
+        <div><h3>Interfaces</h3><p>Use the browser below or the CLI examples. Import <code>github.com/ehrlich-b/cube/solver</code> for the Go solver API. The CLI also offers bounded optimal search, which can time out.</p></div>
       </div>
     </section>
     <section class="strategies" aria-labelledby="strategies-title">
@@ -55,7 +55,7 @@
     </section>
     <section class="library" id="library"><div class="library-heading"><div><p class="eyebrow">COMMAND LINE</p><h2>CLI installation and examples</h2></div><a href="https://gitlab.com/ehrlich-b/cube">View repository ↗</a></div>
       <div class="library-grid"><div><h3>Install</h3><pre><code>git clone https://gitlab.com/ehrlich-b/cube
-cd cube &amp;&amp; make build</code></pre><p class="caption">Go is required. The Go module is <code>github.com/ehrlich-b/cube</code>; its internal packages cannot be imported by outside modules. Use the CLI for integration.</p><h3>Try the CLI</h3><pre><code id="examples"></code></pre><h3>Run the browser locally</h3><pre><code>make web-pages
+cd cube &amp;&amp; make build</code></pre><p class="caption">Go is required. The Go module is <code>github.com/ehrlich-b/cube</code>; import its public <code>solver</code> package for Go integration.</p><h3>Try the CLI</h3><pre><code id="examples"></code></pre><h3>Run the browser locally</h3><pre><code>make web-pages
 python3 -m http.server 8000 --directory dist/web</code></pre><p class="caption">The browser build requires Go, Node and npm.</p></div><div><h3>Historical CLI process sample</h3><p class="caption">One scramble per size: <code>R U F2 L</code>. Committed sample: <span id="timing-machine"></span>. Collection date, CPU model and cache conditions were not recorded. These are native process timings, not a current browser distribution or a speed promise.</p><table><thead><tr><th>SIZE</th><th>MOVES</th><th>TIME</th></tr></thead><tbody id="timings"></tbody></table><p class="caption">Physical-device timings and full explorer release acceptance remain open.</p></div></div>
       <section id="experiments" class="experiments" aria-label="Try an experiment"></section>
     </section>

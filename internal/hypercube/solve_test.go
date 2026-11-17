@@ -13,7 +13,7 @@ func TestSolveReachable(t *testing.T) {
 	for _, n := range []int{2, 3} {
 		p, _ := New(n)
 		r := rand.New(rand.NewSource(4242))
-		moves := allMoves()
+		moves := allMoves(4)
 		for i := 0; i < 300; i++ {
 			m := moves[r.Intn(len(moves))]
 			m.Turns = 1 + r.Intn(3)
@@ -46,6 +46,10 @@ func TestSolveReachable(t *testing.T) {
 	}
 }
 func TestSolveRefusesAndCancels(t *testing.T) {
+	five, _ := NewND(5, 3)
+	if _, err := Solve(context.Background(), five); err == nil {
+		t.Fatal("5D solver must be rejected")
+	}
 	p, _ := New(3)
 	p.Unverified = true
 	if _, e := Solve(context.Background(), p); e == nil {

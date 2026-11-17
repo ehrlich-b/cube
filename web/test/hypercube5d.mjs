@@ -49,7 +49,7 @@ try{
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>{errors.push('Unexpected dialog');d.dismiss();});
-  await page.goto(base);await idle(page);
+  await page.goto(base + "explorer.html");await idle(page);
   await page.locator('#size').selectOption('h5-3');
   await page.waitForFunction(()=>cubeExplorer.snapshot().state?.dimension===5);await idle(page);
   const home=await snap(page);assert.deepEqual(home.state,native({dimension:5,size:3}));
@@ -146,7 +146,7 @@ try{
   // Open in a fresh context so no local storage can supply the state.
   const reopened=await browser.newContext({viewport:{width,height:width===390?844:900}}),other=await reopened.newPage();
   other.on('pageerror',e=>errors.push(e.message));other.on('dialog',d=>{errors.push('Unexpected dialog');d.dismiss();});
-  await other.goto(base);await idle(other);await other.locator('#session-file').setInputFiles(saved.file);
+  await other.goto(base + "explorer.html");await idle(other);await other.locator('#session-file').setInputFiles(saved.file);
   await other.waitForFunction(hash=>cubeExplorer.snapshot().state?.hash===hash,mixed.state.hash);await idle(other);
   const opened=await snap(other);assert.deepEqual(opened.state,mixed.state);assert.deepEqual(opened.hyperView,view);
   assert.deepEqual(opened.log,mixed.log);assert.equal(opened.historyIndex,30);assert.equal(opened.historyLength,31);
