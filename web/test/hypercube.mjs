@@ -339,7 +339,8 @@ try{
     }),{request,workerURL:new URL(`worker.${version}.js`,base).href});
     for(const input of [{cfen:start.cfen,moves:'W+:XY2'},{moves:"X-:YZ Y+:XW'"}]){
      const request={op:'solve',dimension:4,size:n,...input};
-     const mixed=expectedTurn({state:start},input.moves);assert.ok(!mixed.solved);
+     const initial=input.cfen ? start : expectedTurn({state:{size:n,cfen:''}},'');
+     const mixed=expectedTurn({state:initial},input.moves);assert.ok(!mixed.solved);
      for(const prepareFrames of [false,true]){
       const result=await workerCall({...request,prepareFrames});assert.equal(result.ok,true,result.error);
       assert.ok(result.data.moves.length,'twisted input requires a solution');
