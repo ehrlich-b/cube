@@ -1215,10 +1215,10 @@ try {
     await playgroundRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else if (process.argv.includes("--hyper-session-only")) {
-    await hyperSessionRegressions(context, `http://127.0.0.1:${port}/web/`);
+    await hyperSessionRegressions(context, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else if (process.argv.includes("--solve-learn-only")) {
-    await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/`);
+    await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else if (process.argv.includes("--reduction-only")) {
     await reductionRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
@@ -1227,8 +1227,8 @@ try {
     await reducedSixRegression(page, `http://127.0.0.1:${port}/web/explorer.html`);
     assert.deepEqual(errors, []);
   } else {
-  await hyperSessionRegressions(context, `http://127.0.0.1:${port}/web/`);
-  await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/`);
+  await hyperSessionRegressions(context, `http://127.0.0.1:${port}/web/explorer.html`);
+  await solveLearnRegressions(page, `http://127.0.0.1:${port}/web/explorer.html`);
   const solved = await page.locator("#cfen").inputValue();
   assert.equal(await page.locator("#cube").getAttribute("data-solved"), "true");
   assert.equal(await page.locator(".sticker").count(), 54);
