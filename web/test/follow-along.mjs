@@ -79,6 +79,21 @@ try {
   async function enterFaces(frame) {
     for(const f of faces)await page.locator(`#follow-faces input[data-face="${f}"]`).fill(frame.faces[f].join(''));
   }
+  // Starting a physical walkthrough from either receipt endpoint resumes playback first.
+  await page.goto('http://cube.local/explorer.html');
+  await idle();
+  await page.locator('#stage').focus();
+  await page.keyboard.press('r');
+  await idle();
+  await page.locator('#solve').click();
+  await idle();
+  await page.locator('[data-inspect-after]').click();
+  assert.equal((await page.evaluate(() => cubeExplorer.snapshot())).inspection.inspecting, 'solved');
+  await page.locator('#follow-start').click();
+  assert.equal((await page.evaluate(() => cubeExplorer.snapshot())).inspection.inspecting, null);
+  await nextConfirm();
+  assert.equal((await page.evaluate(() => cubeExplorer.snapshot())).session.sequence.index, 1);
+  await page.locator('#follow-exit').click();
   // Large cubes have playback but no general solver. Recovery must use the
   // supplied verified path, including while a preview awaits confirmation.
   await page.emulateMedia({reducedMotion:'reduce'});

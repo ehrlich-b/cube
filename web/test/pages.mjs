@@ -45,7 +45,11 @@ function checkPaths(files) {
     const paths = name.endsWith("html") ? [...text.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(match => match[1]) :
       [...text.matchAll(/^\s*import\s+(?:[^"'\n]+\s+from\s+)?["']([^"']+)["']/gm), ...text.matchAll(/\bnew URL\(\s*["']([^"']+)["']/g), ...text.matchAll(/url\(\s*["']?([^\s)'";]+)/g)].map(match => match[1]);
     for (const reference of paths) {
-      if (reference === "#library" || reference === "https://gitlab.com/ehrlich-b/cube") continue;
+      if (reference.startsWith("#")) {
+        assert.ok(text.includes(`id="${reference.slice(1)}"`), `${name}: local fragment ${reference} exists`);
+        continue;
+      }
+      if (reference === "https://gitlab.com/ehrlich-b/cube") continue;
       assert.ok(reference.startsWith("./") || reference.startsWith("../"), `${name}: relative asset/link ${reference}`);
       const url = new URL(reference, new URL(name, site));
       assert.equal(url.origin, new URL(site).origin);
@@ -189,6 +193,14 @@ try {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
   await page.goto(explorerSite);
+  const strategyAsset = [...files.keys()].find(name => /^strategies-data\.[a-f0-9]{16}\.js$/.test(name));
+  const exportedStrategies = await page.evaluate(async name => {
+    const data = await import(`./${name}`);
+    return { methods: data.methods, notation: data.notation, inverse: data.inverse("R U"), engineMoves: data.engineMoves("r U") };
+  }, strategyAsset);
+  const originalStrategies = await import("../strategies-data.js");
+  assert.deepEqual(exportedStrategies, { methods: originalStrategies.methods, notation: originalStrategies.notation,
+    inverse: originalStrategies.inverse("R U"), engineMoves: originalStrategies.engineMoves("r U") }, "Packed strategies preserve every export");
   await idle(page);
   await page.waitForFunction(() => Number.isFinite(globalThis.pagesInteractiveMs));
   const load = await page.evaluate(() => ({ interactiveMs: Math.round(globalThis.pagesInteractiveMs), isolated: crossOriginIsolated, sharedArrayBuffer: typeof SharedArrayBuffer, privateWasmMemory: globalThis.pagesPrivateMemory, width: innerWidth, height: innerHeight }));

@@ -510,6 +510,7 @@ async function playgroundRegressions(page, baseURL) {
             await page.locator("#redo").click();
             assert.equal(await page.locator("#cfen").inputValue(), after);
           }
+          await page.locator("#stage").scrollIntoViewIfNeeded();
           const box = await page.locator("#stage").boundingBox();
           const point = { x: box.x + 10, y: box.y + 10 };
           const before = await page.locator("#cfen").inputValue();

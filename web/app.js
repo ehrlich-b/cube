@@ -350,10 +350,10 @@ async function executeManualTurn(token, settle = null) {
   try {
     if (token) {
       if (historyIndex + 1 >= (dimension===4?HYPER_HISTORY_LIMIT:HISTORY_LIMIT)) throw new Error("History is full. Save this session before starting another.");
+      // Validate before discarding inspection, playback or undoable state.
+      const next = engine({ op: "twist", cfen: state.cfen, moves: token }).state;
       inspector.clear();
       invalidateInput();
-      // Validate before discarding playback or changing undoable state.
-      const next = engine({ op: "twist", cfen: state.cfen, moves: token }).state;
       clearSequence();
       await turn(token, Number($("speed").value), settle, next);
       notice(`Turned ${token}.`);
@@ -579,6 +579,7 @@ function refreshFollow() {
 
 function startFollow() {
   if (!sequence || busy || job || dimension !== 3) return;
+  inspector.returnToPlayback();
   running = false; following = true; followPending = null; recovering = false;
   document.body.dataset.follow = "true";
   $("follow").hidden = false;

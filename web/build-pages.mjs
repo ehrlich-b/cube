@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
 import { gzipSync } from "node:zlib";
+import { gzipAsync } from "@gfx/zopfli";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -49,11 +50,24 @@ export async function exportPages(assets, destination) {
       prepared.set(name, Buffer.from(`const bytes = Uint8Array.from(atob("${compressed}"), c => c.charCodeAt(0));
 export const cases = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
 `));
+    } else if (name === "strategies-data.js") {
+      const compressed = Buffer.from(await gzipAsync(Buffer.from(code), { numiterations: 15 })).toString("base64");
+      prepared.set(name, Buffer.from(`const coverage = new URL("./strategies-coverage.js", import.meta.url).href;
+const bytes = Uint8Array.from(atob("${compressed}"), c => c.charCodeAt(0));
+const source = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+const url = URL.createObjectURL(new Blob([\`import { f2lCases } from "\${coverage}";\n\`, source], { type: "text/javascript" }));
+let data;
+try { data = await import(url); } finally { URL.revokeObjectURL(url); }
+export const { methods, notation, inverse, engineMoves } = data;
+`));
     } else prepared.set(name, Buffer.from(license + imports.join("\n") + "\n" + code));
   }
   for (const [name, bytes] of assets) if (name.endsWith(".css")) {
     const { code } = await transform(bytes.toString("utf8"), { loader: "css", target: "es2022", minify: true, legalComments: "none" });
     prepared.set(name, Buffer.from(code));
+  }
+  for (const [name, bytes] of prepared) if (name.endsWith(".html")) {
+    prepared.set(name, Buffer.from(bytes.toString("utf8").replace(/^[ \t]+(?=<)/gm, "")));
   }
   const hash = createHash("sha256");
   for (const name of runtimeAssets) hash.update(name).update("\0").update(assets.get(name)).update("\0").update(prepared.get(name)).update("\0");
