@@ -8,7 +8,7 @@ export const HYPER_MOVE_LIMIT = 8192;
 export const MOVE_LIMIT = 4096;
 export const byteLength = text => new TextEncoder().encode(text).length;
 const moveToken = value => text(value, 8) && /^(?:(?:[1-9]|1[0-9]|20)?[URFDLB]w?|[MESxyz])(?:'|2)?$/.test(value);
-const hyperMoveToken = value => text(value, 6) && /^[XYZWV][+-]:[XYZWV]{2}(?:2|')?$/.test(value);
+const hyperMoveToken = value => text(value, 6) && /^[XYZWVUT][+-]:[XYZWVUT]{2}(?:2|')?$/.test(value);
 const fail = () => { throw new Error("Invalid session file."); };
 const text = (value, max) => typeof value === "string" && value.length <= max;
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
@@ -130,7 +130,7 @@ function parseHyperSession(d,engine) {
   !(v.piece===null||integer(v.piece,0,2*d.dimension*d.size**(d.dimension-1)-1))||!Number.isFinite(v.faceShrink)||v.faceShrink<.35||v.faceShrink>.88||
   !Number.isFinite(v.stickerShrink)||v.stickerShrink<.45||v.stickerShrink>.96||!Number.isFinite(v.clip)||v.clip< -2||v.clip>3)fail();
  const state=cfen=>{
-  if(!text(cfen,4808)||!cfen.startsWith(`H${d.dimension}|`))fail();
+  if(!text(cfen,400000)||!cfen.startsWith(`H${d.dimension}|`))fail();
   const next=engine({op:'state',dimension:d.dimension,size:d.size,cfen}).state;
   if(next.cfen!==cfen||next.dimension!==d.dimension||next.size!==d.size)fail();
   return next;
