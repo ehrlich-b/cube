@@ -114,8 +114,8 @@ function updateControls(persist = true) {
   $("paint-use").disabled=locked;
   for (const id of primaryControls) $(id).disabled = locked || following || (!!job && ["solve", "solve-method", "start-lesson", "find", "run-algorithm", "reset"].includes(id)) || ((size > 7 || (dimension===4 && id==="solve-method") || dimension>=5) && ["solve", "solve-method"].includes(id));
   for (const button of document.querySelectorAll("[data-move]")) button.disabled = locked || following || (size % 2 === 0 && /^[MES]/.test(button.dataset.move));
-  for (const id of ["tab-lesson", "start-lesson", "parity-example"]) $(id).disabled = locked || following || !!job || size > 7 || dimension === 4;
-  for (const id of ["tab-search", "find"]) $(id).disabled = locked || following || !!job || size !== 3 || dimension === 4;
+  for (const id of ["tab-lesson", "start-lesson", "parity-example"]) $(id).disabled = locked || following || !!job || size > 7 || dimension >= 4;
+  for (const id of ["tab-search", "find"]) $(id).disabled = locked || following || !!job || size !== 3 || dimension >= 4;
   $("undo").disabled = locked || following || historyIndex === 0;
   $("redo").disabled = locked || following || historyIndex === history.length - 1;
   const inspecting = inspector.active();
