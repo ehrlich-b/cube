@@ -96,7 +96,7 @@ async function perf() {
  const measurements=[];
  for(const width of [390,1440]) {
   const height=width===390?844:900,context=await browser.newContext({viewport:{width,height}}),page=await context.newPage(),requests=[];
-  page.on('response',r=>{if(r.status()===200)requests.push(new URL(r.url()).pathname.slice(1)||'index.html');});
+  page.on('response',r=>{const url=new URL(r.url());if(r.status()===200 && url.protocol==='http:' && url.host===`127.0.0.1:${server.address().port}`)requests.push(url.pathname.slice(1)||'index.html');});
   await page.goto(`http://127.0.0.1:${server.address().port}/${explorer}`);await idle(page);await probe(page);
   const initial=[...new Set(requests)],initialGzipBytes=(await Promise.all(initial.map(async name=>gzipSync(await readFile(path.join(root,'dist/web',name)),{level:9}).length))).reduce((a,b)=>a+b,0);
   assert.ok(initialGzipBytes<2200000,'web/release.mjs initial gzip budget');
