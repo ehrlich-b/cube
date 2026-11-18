@@ -5,11 +5,11 @@ import path from 'node:path';
 const root=path.resolve(new URL('../../',import.meta.url).pathname);
 export async function historyAnimationRestore(page) {
  await page.evaluate(async()=>{
-  const {CubeView}=await import('./cube-view.js');
-  if(!CubeView.prototype.observeHistoryState){
-   CubeView.prototype.observeHistoryState=true;
-   const render=CubeView.prototype.render;
-   CubeView.prototype.render=function(...args){window.historyInputView=this;return render.apply(this,args);};
+  const {ExplorerView}=await import('./explorer-view.js');
+  if(!ExplorerView.prototype.observeHistoryState){
+   ExplorerView.prototype.observeHistoryState=true;
+   const drawGL=ExplorerView.prototype.drawGL;
+   ExplorerView.prototype.drawGL=function(...args){window.historyInputView=this;return drawGL.apply(this,args);};
   }
  });
  await page.locator('#size').selectOption('3');
