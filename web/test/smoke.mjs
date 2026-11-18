@@ -97,6 +97,8 @@ async function hyperSessionRegressions(context, baseURL) {
         await page.locator("#view-net").click();
         assert.equal(await page.locator("#net").isVisible(), true);
         await page.locator("#session-file").setInputFiles({ name: "hypercube-session.json", mimeType: "application/json", buffer: Buffer.from(source) });
+        // File reading is asynchronous and can start after idle() observes the old cube.
+        await page.waitForFunction(cfen => cubeExplorer.snapshot().state.cfen === cfen, expected.state.cfen, { timeout: 120000 });
         await restored(expected, "session file from 3D net");
         await page.screenshot({ path: path.join(screens, `hyper-session-${size}-${width}.png`) });
         receipts.push({ size, width, reload: true, sharedLink: true, sessionFile: true, only4DSurface: true });
