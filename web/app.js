@@ -332,7 +332,7 @@ function clearPendingTurns() {
 }
 async function manualTurn(token, settle = null) {
   if (settle) return executeManualTurn(token, settle);
-  if (!engine || following || restoring || running || view.drag) return;
+  if (!engine || following || restoring || running || (view.drag && !view.drag.candidates)) return;
   if (!busy && !pendingTurns.length) return executeManualTurn(token);
   if (busy && !inputInFlight) return;
   if (pendingTurns.length >= MAX_PENDING_TURNS) queueOverflow = true;
