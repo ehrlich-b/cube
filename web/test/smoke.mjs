@@ -1331,7 +1331,12 @@ try {
     await page.locator("#solve").click();
     await idle(page);
     assert.ok((await page.locator("#sequence-moves button:not([data-more])").count()) > 0);
-    assert.match(await page.locator("#sequence-title").textContent(), new RegExp(`${method}$`));
+    const title = await page.locator("#sequence-title").textContent();
+    if (method === "cfop") {
+      assert.match(title, /^CFOP [1-9]\d* turns · Kociemba [1-9]\d* turns$/);
+    } else {
+      assert.match(title, new RegExp(`${method}$`));
+    }
     if (method === "cfop") {
       assert.deepEqual(await page.locator(".sequence-stage").evaluateAll(groups => groups.map(group => group.dataset.stage)), ["Cross", "F2L 1", "F2L 2", "F2L 3", "F2L 4", "OLL", "PLL"]);
       assert.equal(await page.locator(".sequence-stage .case-name").count(), 7);
@@ -1343,11 +1348,10 @@ try {
       assert.equal(await buttons.first().getAttribute("class"), "done");
       await page.locator("#back-step").click();
       assert.equal(await page.locator("#scrubber").inputValue(), "0");
-      const cfopTitle = await page.locator("#sequence-title").textContent();
       await page.reload();
       await idle(page);
-      assert.equal(await page.locator("#sequence-title").textContent(), cfopTitle);
-      assert.equal(await page.locator("#sequence-kind").textContent(), "SOLUTION");
+      assert.equal(await page.locator("#sequence-title").textContent(), "Recorded solution · cfop");
+      assert.equal(await page.locator("#sequence-kind").textContent(), "VERIFIED REPLAY");
       assert.equal(await page.locator(".sequence-stage").count(), 7, "CFOP stages survive reload");
       await page.locator("#playback").evaluate(element => element.scrollIntoView({ block: "end" }));
       await page.screenshot({ path: path.join(screens, "cfop-1280x800.png") });
