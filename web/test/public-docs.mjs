@@ -4,19 +4,21 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { assertHomepageViewport, homeViewports } from './homepage-viewport.mjs';
 
 const root = path.resolve(new URL('../../', import.meta.url).pathname);
 const evidence = path.resolve(process.env.CUBE_EVIDENCE_DIR || path.join(root, '../evidence'), 'landing');
 assert.ok(!evidence.startsWith(root + path.sep), 'keep receipts outside the checkout');
 await mkdir(evidence, { recursive: true });
-const origin = 'http://cube.local';
+const origin = 'https://cube.local';
 const exportRoot = path.join(root, 'dist/web');
 const errors = [], external = [], reports = [];
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH,
   args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
 try {
-  for (const width of [390, 1440]) {
-    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, reducedMotion: 'reduce' });
+  for (const viewport of homeViewports) {
+    const { width, height } = viewport;
+    const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) { external.push(url.href); return route.abort(); }
@@ -33,13 +35,25 @@ try {
     const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: no horizontal overflow`);
     await page.goto(origin);
     await page.waitForFunction(() => !document.querySelector('#lesson-reset').disabled && !!globalThis.cubeShowcase?.snapshot().state);
-    assert.deepEqual(await page.locator('main > section').evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-labelledby') || n.id)),
-      ['cube-title', 'mechanics-title', 'strategies-title', 'engine-showcase', 'library'], 'what, mechanics, then usage');
+    assert.deepEqual(await page.locator('main > section').evaluateAll(nodes => nodes.map(n => n.id || n.getAttribute('aria-labelledby'))),
+      ['engine-showcase', 'mechanics-title', 'strategies-title', 'library'], 'showcase, mechanics, practice, then CLI and Go usage');
     assert.deepEqual(await page.locator('#size option').evaluateAll(nodes => nodes.map(n => Number(n.value))), [2,3,4,5,6,7]);
     assert.equal(await page.locator('#timings tr').count(), 6, 'retain historical data rows');
     assert.equal(await page.locator('#examples').textContent(), (await import('../showcase-data.js')).examples.map(c => `$ ${c}`).join('\n'));
-    await fits();
-    await page.screenshot({ path: path.join(evidence, `landing-${width}.png`), fullPage: true });
+    await assertHomepageViewport(page);
+    await page.screenshot({ path: path.join(evidence, `landing-${width}.png`) });
+    for (const [size, dimension, puzzleSize] of [['20', 3, 20], ['h2', 4, 2]]) {
+      await page.locator(`a[href$="?size=${size}"]`).click();
+      await page.waitForURL(url => /^\/explorer\.[a-f0-9]{16}\.html$/.test(url.pathname) && url.searchParams.get('size') === size);
+      await page.waitForFunction(({ dimension, puzzleSize }) => {
+        if (document.querySelector('#reset')?.disabled !== false) return false;
+        const snapshot = globalThis.cubeExplorer?.snapshot();
+        return snapshot?.dimension === dimension && snapshot.state?.size === puzzleSize;
+      }, { dimension, puzzleSize });
+      assert.equal(await page.locator('#size').inputValue(), size);
+      await page.goBack();
+    }
+    await page.waitForFunction(() => !document.querySelector('#lesson-reset').disabled);
     await page.locator('#notation-toggle').click();
     assert.equal(await page.locator('#notation-primer').isVisible(), true);
     await page.waitForFunction(() => document.querySelectorAll('#notation-groups .notation-symbol').length > 8);
@@ -74,7 +88,7 @@ try {
     assert.equal(new URL(page.url()).hash, '#library');
     await page.locator('.explore').click();
     assert.match(new URL(page.url()).pathname, /^\/explorer\.[a-f0-9]{16}\.html$/);
-    await page.waitForFunction(() => !!globalThis.cubeExplorer?.snapshot().state);
+    await page.waitForFunction(() => document.querySelector('#reset')?.disabled === false && !!globalThis.cubeExplorer?.snapshot().state);
     assert.ok(await page.locator('#size option[value="20"]').count());
     assert.ok(await page.locator('#size option[value="h2"]').count());
     assert.ok(await page.locator('#size option[value="h3"]').count());
@@ -92,12 +106,12 @@ try {
     await page.locator('#search').fill('no matching algorithm xyz');
     assert.equal(await page.locator('.case').count(), 0);
     await fits(); await page.screenshot({ path: path.join(evidence, `catalog-${width}-empty.png`), fullPage: true });
-    reports.push({ width, catalogNames: names, states: ['limit:12', 'one', 'empty'], journeys: ['notation', 'practice step/back', 'Beginner guided start', 'CFOP/Roux cases', '2x2 scramble/solve', 'CLI anchor', 'fingerprinted explorer', 'library navigation'] });
+    reports.push({ width, height, catalogNames: names, states: ['limit:12', 'one', 'empty'], journeys: ['20x20 and 4D links', 'notation', 'practice step/back', 'Beginner guided start', 'CFOP/Roux cases', '2x2 scramble/solve', 'CLI anchor', 'fingerprinted explorer', 'library navigation'] });
     await context.close();
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(external, [], 'no external runtime calls');
   await writeFile(path.join(evidence, 'journeys.json'), JSON.stringify({ source: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), reports, errors, external,
     qualifier: 'Provisioned desktop Chromium and local routed export; physical-device timing and full explorer acceptance remain open.' }, null, 2) + '\n');
-  console.log('PASS public documentation: real visitor journeys and 390/1440 screenshots, catalog 0/1/12 states, no external runtime requests');
+  console.log('PASS public documentation at 390x844 and 1440x900: direct explorer links, catalog 0/1/12 states, 0 pageerrors, 0 external runtime requests');
 } finally { await browser.close(); }

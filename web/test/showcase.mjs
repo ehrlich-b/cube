@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, copyFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { assertHomepageViewport, homeViewports } from './homepage-viewport.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const evidence = process.env.CUBE_WEB_EVIDENCE || '../evidence';
 await mkdir(evidence, {recursive:true});
 const videoDir = process.env.CUBE_VIDEO_SCRATCH || '../video-scratch';
-await mkdir(videoDir, {recursive:true});
-const server = spawn('python3', ['-m','http.server','18765','--bind','127.0.0.1','--directory',process.env.SITE_DIR || 'web'], {stdio:'ignore'});
+const recordVideo = process.env.CUBE_SHOWCASE_VIDEO === '1';
+if (recordVideo) await mkdir(videoDir, {recursive:true});
+const server = spawn('python3', ['-m','http.server','18765','--bind','127.0.0.1','--directory',process.env.SITE_DIR || 'dist/web'], {stdio:'ignore'});
 const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_PATH || undefined, args:['--no-sandbox','--enable-unsafe-swiftshader']});
 try {
-  for (const width of [390, 1440]) {
-    const context = await browser.newContext({viewport:{width,height:width===390?844:900}, ...(width===390?{recordVideo:{dir:videoDir,size:{width:390,height:844}}}:{})});
+  for (const viewport of homeViewports) {
+    const { width, height } = viewport;
+    const context = await browser.newContext({viewport, ...(width === 390 && recordVideo ? {recordVideo:{dir:videoDir,size:viewport}} : {})});
     const page = await context.newPage();
     const errors = [], requests = [];
     context.on('request', request => requests.push({url:request.url(), at:Date.now()}));
@@ -20,6 +23,7 @@ try {
     page.on('console', msg => { if (msg.type()==='error') errors.push(msg.text()); });
     await page.addInitScript(() => { new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.name === 'first-contentful-paint') window.firstPaintTime = e.startTime; }).observe({type:'paint',buffered:true}); });
     await page.goto('http://127.0.0.1:18765/', {waitUntil:'domcontentloaded'});
+    await assertHomepageViewport(page);
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
     assert.equal(await page.locator('#cube').getAttribute('data-solved'), 'true');
     assert.equal(await page.locator('.face-f span').count(), 9);
@@ -32,8 +36,7 @@ try {
     const tables = requests.filter(e=>/\.bin(?:\.[a-f0-9]+)?\.gz/.test(e.url));
     assert.ok(tables.length && tables.every(e=>e.at >= paintAt), JSON.stringify({paintAt, requests}));
     console.log(`${width}: first paint ${network.paint} ms; completed response bytes before paint ${before} bytes; table after paint ${Math.round(tables[0].at-paintAt)} ms`);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    for (const selector of ['#size','#scramble','#solve','.explore']) { const box = await page.locator(selector).boundingBox(); assert.ok(box && box.y >= 0 && box.y + box.height <= (width===390?844:900), `${selector} in first viewport`); }
+    await assertHomepageViewport(page);
     await page.screenshot({path:path.join(evidence,`showcase-${width}-solved.png`)});
     await page.locator('#size').selectOption('2');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to solve');
@@ -61,11 +64,12 @@ try {
     const video = page.video();
     await context.close();
     if (video) { const videoPath = await video.path(); await copyFile(videoPath,path.join(evidence,'site-clip.webm')); assert.ok((await stat(path.join(evidence,'site-clip.webm'))).size < 4_000_000); const probe = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-i',path.join(evidence,'site-clip.webm')], {encoding:'utf8'}); const duration = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(probe.stderr || ''); assert.ok(duration, 'video duration available'); assert.ok(Number(duration[1])*3600 + Number(duration[2])*60 + Number(duration[3]) <= 45, 'clip at most 45 seconds'); }
-    console.log(`PASS ${width}: self solve, scramble, solve, explorer, repository, layout, console`);
+    console.log(`PASS ${width}x${height}: self solve, scramble, solve, explorer, repository, 0 pageerrors`);
   }
   // Exercise every supported solver size on the actual exported homepage.
-  for (const width of [390, 1440]) {
-    const context = await browser.newContext({viewport:{width,height:844}});
+  for (const viewport of homeViewports) {
+    const { width } = viewport;
+    const context = await browser.newContext({viewport});
     const page = await context.newPage();
     await page.goto('http://127.0.0.1:18765/');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
@@ -80,7 +84,8 @@ try {
     }
     // Legacy links must preserve both playback and the mixed cube in explorer.
     await page.goto('http://127.0.0.1:18765/#size=4&scramble=R+U&alg=F2');
-    await page.waitForFunction(() => document.querySelector('#reset') && !document.querySelector('#reset').disabled);
+    await page.waitForURL(url => /^\/explorer\.[a-f0-9]{16}\.html$/.test(url.pathname));
+    await page.waitForFunction(() => document.querySelector('#reset')?.disabled === false && document.querySelector('#cfen')?.value);
     assert.match(new URL(page.url()).pathname, /explorer\.[a-f0-9]{16}\.html$/);
     const restored = await page.evaluate(() => JSON.parse(new URLSearchParams(location.hash.slice(1)).get('session')));
     assert.equal(restored.scramble, 'R U');
@@ -93,15 +98,24 @@ try {
     await context.close();
     console.log(`PASS ${width}: legacy session opens in explorer`);
   }
-  // One transient engine download failure must be recoverable without a reload.
+  // Worker Wasm downloads can fail during startup and recover without a reload.
   {
     const context = await browser.newContext(); const page = await context.newPage();
-    let failed = false;
-    await page.route('**/*.wasm', route => { if (!failed) { failed = true; return route.fulfill({status:503, body:'unavailable'}); } return route.continue(); });
+    let failed = 0;
+    let available = false;
+    await context.route('**/*.wasm', route => {
+      const referrer = route.request().headers().referer || '';
+      if (!available && /\/worker(?:\.[a-f0-9]{16})?\.js$/.test(referrer)) {
+        failed++;
+        return route.fulfill({ status: 503, body: 'unavailable' });
+      }
+      return route.continue();
+    });
     await page.goto('http://127.0.0.1:18765/');
-    await page.waitForFunction(() => !document.querySelector('#scramble').disabled);
-    assert.ok(failed);
+    await page.waitForFunction(() => document.body.dataset.demoState === 'failed');
+    assert.ok(failed > 0);
     assert.notEqual(await page.locator('#status').textContent(), 'Solved');
+    available = true;
     await page.locator('#scramble').click();
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready to solve', null, {timeout:120000});
     await page.locator('#solve').click();

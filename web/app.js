@@ -1273,9 +1273,17 @@ $("parity-example").addEventListener("click", () => safe(parityExample));
 $("find").addEventListener("click", () => safe(find));
 $("cancel-search").addEventListener("click", () => job?.cancel());
 $("cancel-task").addEventListener("click", () => job?.cancel());
-$("size").addEventListener("change", () => safe(async()=>{
- const value=$("size").value;if(value.startsWith('h'))await ensureHyperView();
- const higher=/^h([5-7])-3$/.exec(value);configureSize(higher?3:Number(value.replace('h','')),higher?Number(higher[1]):value.startsWith('h')?4:3);freshState(initial);notice(dimension>=4?`${size}${({4:'⁴',5:'⁵',6:'⁶',7:'⁷'})[dimension]} ready. Select a facet and plane.`:`${size} × ${size} cube ready.`);
+async function startPuzzle(value) {
+  const isHypercube = value.startsWith("h");
+  if (isHypercube) await ensureHyperView();
+  const higher = /^h([5-7])-3$/.exec(value);
+  configureSize(higher ? 3 : Number(value.replace("h", "")), higher ? Number(higher[1]) : isHypercube ? 4 : 3);
+  freshState(initial);
+}
+
+$("size").addEventListener("change", () => safe(async () => {
+  await startPuzzle($("size").value);
+  notice(dimension >= 4 ? `${$("size-label").textContent} ready. Select a facet and plane.` : `${size} × ${size} cube ready.`);
 }));
 $("rewind-hyper").addEventListener("click",()=>safe(async()=>{
  if(busy||dimension<4||!scramble)return;
@@ -1405,8 +1413,11 @@ window.addEventListener("keydown", event => {
 
 safe(async () => {
   engine = adapter.connect(await loadEngine());
-  configureSize(3);
-  freshState(initial);
+  // Shared sessions take precedence over a starting size from the explorer link.
+  const requestedSize = new URL(location.href).searchParams.get("size");
+  const picker = $("size");
+  const directSize = !pendingHash && [...picker.options].some(option => option.value === requestedSize);
+  await startPuzzle(directSize ? requestedSize : "3");
   try {
     if (pendingHash === 'session-file') notice('Open your saved session file to continue.', true);
     else if (pendingHash) {
