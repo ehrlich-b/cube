@@ -23,6 +23,12 @@ clean:
 .PHONY: check
 check: vet test test-nxn test-docs
 
+# Measure the current committed source and exercise its product journeys.
+.PHONY: scoreboard
+SCOREBOARD_OUT ?= .scratch/scoreboard.json
+scoreboard:
+	+python3 scripts/scoreboard.py --output "$(SCOREBOARD_OUT)"
+
 # Run tests
 test:
 	go test -p 2 ./...
@@ -292,6 +298,6 @@ four-tables:
 .PHONY: test-hypercube-wasm
 test-hypercube-wasm: hypercube-wasm
 	python3 test/hypercube_oracle.py "$(HYPER_EVIDENCE)/wasm-oracle" --wasm
-.PHONY: scoreboard
-scoreboard:
-	python3 scripts/scoreboard.py
+.PHONY: solver-scoreboard
+solver-scoreboard:
+	python3 scripts/solver_scoreboard.py

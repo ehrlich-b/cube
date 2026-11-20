@@ -134,7 +134,7 @@ async function accessibility(page) {
 }
 
 let context;
-try {
+pages: try {
   let files = await artifact(path.join(root, "dist/web"));
   checkPaths(files);
   const originalFiles = files;
@@ -219,6 +219,20 @@ try {
   const headers = await page.evaluate(async () => Object.fromEntries((await fetch("./index.html")).headers));
   for (const header of ["cross-origin-opener-policy", "cross-origin-embedder-policy", "cross-origin-resource-policy"]) assert.equal(headers[header], undefined);
   console.log("PASS Pages: exact exported files, project-subpath paths, static MIME types, no shared memory or isolation headers");
+
+  if (process.argv.includes("--startup-only")) {
+    const solved = await page.locator("#cfen").inputValue();
+    await page.locator("#stage").press("r");
+    await page.waitForFunction(solved => document.getElementById("cfen").value !== solved, solved);
+    await idle(page);
+    await page.locator("#undo").click();
+    await page.waitForFunction(solved => document.getElementById("cfen").value === solved, solved);
+    await idle(page);
+    assert.deepEqual(errors, [], "Interactive Pages console and runtime errors");
+    assert.deepEqual(failures, [], "Interactive Pages uses only the static export");
+    console.log("PASS Pages startup: loaded exported Wasm and turned and restored a cube under /cube/");
+    break pages;
+  }
 
   // Tab through the actual DOM order, including the cube's keyboard surface.
   await page.evaluate(() => document.activeElement.blur());

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 // Match the release packager: already compressed tables stay intact.
@@ -22,4 +25,14 @@ export function checkReleaseBytes(bytes) {
   assert.ok(bytes.lazy < 4_600_000, 'lazy solver byte budget');
   assert.ok(bytes.initialGzip <= 1_800_000, 'initial gzip hosting budget');
   assert.ok(bytes.runtime <= 12_000_000, 'complete runtime byte budget');
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const directory = process.argv[2];
+  assert.ok(directory && process.argv.length === 3, 'usage: node web/test/release-bytes.mjs <export directory>');
+  const { exportedFiles } = await import('../build-pages.mjs');
+  const files = await Promise.all((await exportedFiles(directory)).map(async name =>
+    [name, await readFile(path.join(directory, name))]));
+  assert.ok(files.some(([name]) => name === 'index.html'), 'exported entry point is required');
+  console.log(JSON.stringify(measureReleaseBytes(files)));
 }

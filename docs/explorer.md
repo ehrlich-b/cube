@@ -61,6 +61,16 @@ When deliberately changing those inputs, update the manifest from the checked
 native asset and its matching export. `CHROMIUM_PATH` selects an existing
 Chromium executable; these gates do not download a browser.
 
+Run `make scoreboard` with the same browser setup to measure committed source.
+It installs locked JavaScript dependencies when needed and writes
+`.scratch/scoreboard.json`. Set `SCOREBOARD_OUT` to choose a different path.
+The report records warm 3×3 p99 latency over 1,000 seeded uniform states,
+the combined 5×5 oracle move mean, the initial gzip bytes of the Pages export,
+and six journey results. A failed journey is recorded and makes the command
+exit nonzero. `python3 scripts/scoreboard.py --check docs/scoreboard.json`
+validates the baseline and checks that its measurement commit matches the
+current tracked source, with the baseline file excluded from the comparison.
+
 This is a playable static preview. Desktop Chromium and a 390×844 touch viewport
 are automated checks; physical-device timing is not measured and gates nothing.
 
