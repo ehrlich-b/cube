@@ -135,8 +135,15 @@ func (t *coordinateTables) flipSliceBound(eo, sl int) int {
 
 // Expand the most frequently probed pair by raw twist and flip. The two
 // twist/flip checks can then share one table without another symmetry lookup.
-// The other pairs keep their smaller symmetry-reduced rows.
-func (t *coordinateTables) preparePhase1Pruning(deadline time.Time) bool {
+// The other pairs keep their smaller symmetry-reduced rows. Order the
+// transitions by candidate bit so rejected moves need no rank conversion.
+func (t *coordinateTables) preparePhase1Search(deadline time.Time) bool {
+	if tableDeadlineExceeded(deadline) {
+		return false
+	}
+	t.searchTwistMoves = orderedSearchRows(t.Twist)
+	t.searchFlipMoves = orderedSearchRows(t.Flip)
+	t.searchSliceMoves = orderedSearchRows(t.Slice)
 	t.searchTwistFlip = make([][2048]uint8, len(t.TwistFlipSym))
 	for twist, code := range t.TwistFlipSym {
 		if twist&31 == 0 && tableDeadlineExceeded(deadline) {

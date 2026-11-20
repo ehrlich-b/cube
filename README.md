@@ -127,10 +127,11 @@ browser fetches a compressed binary export on demand. `make generate-tables`
 rebuilds the embedded asset from this engine's moves and exhaustively compares
 every symmetry-reduced pair distance with unquotiented BFS.
 
-The cache files and their complete on-disk sizes are:
+The embedded asset and native cache files have the following on-disk sizes:
 
 | File | Bytes | Used by |
 |---|---:|---|
+| `coordinates-v5.bin.gz` | 3,337,787 | Embedded fallback asset for Kociemba and coordinate search |
 | `coordinates-flat-v1.bin` | 4,495,608 | Native compact tables for ordinary Kociemba and coordinate search |
 | `coordinates-2x2-v1.bin` | 5,538,536 | Optional native 2×2 cache of the same tables with stored gzip blocks, generated on first 2×2 use |
 | `edges-v1.bin` | 14,256,064 | Four-edge databases for CFOP and exact-state search, generated on first use |
@@ -138,8 +139,8 @@ The cache files and their complete on-disk sizes are:
 | `optimal-v1.bin` | 134,568,064 | Full-corner and two six-edge databases, generated lazily for deep `--optimal` search |
 | `optimal-phase1-sorted-sym16-cap11-v1.bin` | 1,021,870,144 | Saturated sorted phase-one database, generated lazily for deep `--optimal` search (974.53 MiB) |
 
-All files live in the same cache directory. Ordinary Kociemba needs only the
-compact file. Missing, unreadable, corrupt or non-regular cache files fall back
+Native caches share one cache directory. Ordinary Kociemba uses the flat
+coordinate cache. Missing, unreadable, corrupt or non-regular cache files fall back
 to the embedded compact asset or an in-memory rebuild of the requested database.
 Optional writes use temporary files and atomic rename; an unwritable cache does
 not prevent solving. The explicit `tables build --large` command requires
@@ -668,8 +669,8 @@ tables, and termination still interrupts synchronous search.
 Fetch integrity, SHA-256, sizes, coordinate dimensions and move fingerprints
 protect the data. Failed/corrupt downloads preserve the cube and allow retry.
 The browser coordinate format contains every native coordinate, with a checked
-binary decoder instead of gob reflection. Native executables retain embedded
-tables and their existing cache format. A second NxN wasm would duplicate the
+binary decoder. Native executables retain the embedded tables and cache them in
+the uncompressed flat format. A second NxN wasm would duplicate the
 Go runtime; the site shares compiled code and loads only data instead.
 
 `make web` strips symbols, uses `-trimpath`, and installs locked build tools

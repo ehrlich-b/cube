@@ -105,8 +105,9 @@ performance and exact-output contract using two measurement test executables.
 
 Native executables embed the engine-owned compact asset
 `internal/cube/tables/coordinates-v5.bin.gz` (**3,337,787 bytes**). An untimed
-first use with an empty cache copies those exact bytes to the user's cache
-directory under `cube/`; `CUBE_CACHE_DIR` overrides that directory. The browser
+first use with an empty cache decodes the asset and writes `coordinates-flat-v1.bin`
+to the user's cache directory under `cube/`. `CUBE_CACHE_DIR` overrides that
+directory. Later processes read the verified flat file directly. The browser
 WASM embeds no solver tables: Kociemba, 2×2 reduction and pattern search lazily
 fetch `coordinates-web-v1.bin.gz` (3,010,837 bytes); 4×4–7×7 reduction also
 fetches the selected size's `nxn-N-v1.bin.gz`. The CFOP comparison also loads
@@ -115,12 +116,13 @@ solved cubes in any grip need no table download. Verified compressed assets
 stay cached for the page's lifetime (at most 4,544,007 bytes across all sizes),
 so replacing or canceling workers does not require another download. Reloading
 the page clears this memory cache. Ordinary Kociemba does not generate large
-tables. The native cache files, including their
-checksums and move-fingerprint headers, are:
+tables. The embedded fallback and native cache sizes include their checksums
+and move fingerprints:
 
 | File | Bytes | Used by |
 |---|---:|---|
-| `coordinates-v5.bin.gz` | 3,337,787 | Embedded compact tables for Kociemba and coordinate search |
+| `coordinates-v5.bin.gz` | 3,337,787 | Embedded fallback asset for Kociemba and coordinate search |
+| `coordinates-flat-v1.bin` | 4,495,608 | Native compact tables for Kociemba and coordinate search |
 | `coordinates-2x2-v1.bin` | 5,538,536 | Optional native 2×2 cache of the same tables using stored gzip blocks |
 | `edges-v1.bin` | 14,256,064 | Four-edge databases for CFOP and exact-state search, generated on first use |
 | `phase1-sym8-v1.bin` | 147,502,144 | Optional large phase-one table (140.67 MiB) |

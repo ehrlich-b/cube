@@ -52,8 +52,10 @@ func (s *twoPhase) startDepth(depth int) {
 // advance visits a bounded number of nodes, retaining both DFS cursors. The
 // total bound tightens immediately when any view finds a shorter solution.
 func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool) {
-	for visited := 0; visited < quantum; visited++ {
-		s.nodes++
+	visited := 0
+	defer func() { s.nodes += uint64(visited) }()
+	for visited < quantum {
+		visited++
 		if !s.active2 && s.pendingAlternate {
 			s.pendingAlternate, s.alternateActive = false, true
 			state := cubieMoves[s.preMoves[0]/3*3+1].mul(s.endpoint)
@@ -90,10 +92,11 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 			corners := (*[18]uint16)(t.Corner[int(n.a)*18:])
 			edges := (*[18]uint16)(t.Edge2[int(n.b)*18:])
 			slices := (*[18]uint16)(t.Slice2[int(n.c)*18:])
+			next := n.next
 			for {
-				rank := bits.TrailingZeros32(n.next)
+				rank := bits.TrailingZeros32(next)
 				m := searchMoveOrder[rank]
-				n.next &= n.next - 1
+				next &= next - 1
 				a, b, c := corners[m], edges[m], slices[m]
 				inverse := t.phase2InverseBound(int(a), int(b), int(c))
 				if inverse > left+1 {
@@ -103,19 +106,19 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 					break
 				}
 				if inverse > left {
-					n.next &^= 7 << (rank / 3 * 3)
+					next &^= 7 << (rank / 3 * 3)
 				} else if inverse < left && !t.phase2ForwardPruned(int(a), int(b), int(c), left-1) {
 					s.path[level] = m
 					s.level2++
 					s.two[s.level2] = phaseNode{a: a, b: b, c: c, next: uint32(phase2SearchCandidates[m])}
 					break
 				}
-				if n.next == 0 || visited+1 == quantum {
+				if next == 0 || visited == quantum {
 					break
 				}
 				visited++
-				s.nodes++
 			}
+			n.next = next
 			continue
 		}
 		if s.level < 0 || s.depth > bound {
@@ -154,16 +157,16 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 			continue
 		}
 		left := s.depth - s.level - 1
-		twists := (*[18]uint16)(t.Twist[int(n.a)*18:])
-		flips := (*[18]uint16)(t.Flip[int(n.b)*18:])
-		slices := (*[18]uint16)(t.Slice[int(n.c)*18:])
+		twists := &t.searchTwistMoves[n.a]
+		flips := &t.searchFlipMoves[n.b]
+		slices := &t.searchSliceMoves[n.c]
 		// Pruned siblings share transition rows and depth. Charge each probe
 		// to the same work quantum as a visit through the outer loop.
+		next := n.next
 		for {
-			rank := bits.TrailingZeros32(n.next)
-			m := searchMoveOrder[rank]
-			n.next &= n.next - 1
-			a, b, c := twists[m], flips[m], slices[m]
+			rank := bits.TrailingZeros32(next)
+			next &= next - 1
+			a, b, c := twists[rank], flips[rank], slices[rank]
 			var h int
 			switch {
 			case useLargePhase1:
@@ -177,6 +180,7 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 				}
 			}
 			if h <= left {
+				m := searchMoveOrder[rank]
 				s.path[s.level] = m
 				s.level++
 				s.one[s.level] = phaseNode{a: a, b: b, c: c, next: uint32(phase1SearchCandidates[m])}
@@ -184,14 +188,14 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 			}
 			// Every other power on this face is one turn from this child.
 			if h > left+1 {
-				n.next &^= 7 << (rank / 3 * 3)
+				next &^= 7 << (rank / 3 * 3)
 			}
-			if n.next == 0 || visited+1 == quantum {
+			if next == 0 || visited == quantum {
 				break
 			}
 			visited++
-			s.nodes++
 		}
+		n.next = next
 	}
 	return nil, false
 }
@@ -525,6 +529,17 @@ var searchMoveOrder = func() [18]int {
 	}
 	return order
 }()
+
+func orderedSearchRows(moves []uint16) [][18]uint16 {
+	rows := make([][18]uint16, len(moves)/18)
+	for i := range rows {
+		source := (*[18]uint16)(moves[i*18:])
+		for rank, move := range searchMoveOrder {
+			rows[i][rank] = source[move]
+		}
+	}
+	return rows
+}
 
 var phase1SearchCandidates, phase2SearchCandidates = func() ([19]int, [19]int) {
 	var one, two [19]int

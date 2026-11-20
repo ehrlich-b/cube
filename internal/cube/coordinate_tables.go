@@ -25,6 +25,7 @@ type coordinateTables struct {
 	PermInverse, SliceInverse                                                   []uint16
 	PermSymCorner, PermSymEdge, SymSlice2, SymCornerComb, SymEdgeComb           []uint16
 	TwistSym, SliceSym, TwistFlipSym, SymTwist, SymFlip, SymFlipDelta, SymSlice []uint16
+	searchTwistMoves, searchFlipMoves, searchSliceMoves                         [][18]uint16
 	searchTwistFlip                                                             [][2048]uint8
 	searchTwistSlice                                                            [][495]uint8
 	searchFlipSlice                                                             [][2048]uint8
@@ -136,7 +137,7 @@ func generateCoordinateTables(deadline time.Time) *coordinateTables {
 	t.compactPhase1()
 	t.compactPhase2()
 	t.generateNearPhase1()
-	if !t.preparePhase1Pruning(deadline) {
+	if !t.preparePhase1Search(deadline) {
 		return nil
 	}
 	return t
@@ -265,7 +266,7 @@ func validateCoordinateTables(t *coordinateTables, deadline time.Time) *coordina
 		}
 		t.nearPhase1[key] = d
 	}
-	if !t.preparePhase1Pruning(deadline) {
+	if !t.preparePhase1Search(deadline) {
 		return nil
 	}
 	return t
