@@ -1,18 +1,18 @@
 {
-  "first_process_ms": 44.29338499903679,
-  "cached_process_ms": 42.50276298262179,
+  "first_process_ms": 85.97651799209416,
+  "cached_process_ms": 62.35891208052635,
   "machine": {
     "go_version": "go version go1.27.3 linux/amd64",
     "cores": 16,
-    "memory_bytes": 16267804672,
-    "load_average": 2.5322265625
+    "memory_bytes": 88501440512,
+    "load_average": 10.3681640625
   },
   "warm_3x3": {
     "seed": 2026100709,
     "count": 1000,
-    "mean_ms": 3.882059929,
-    "p99_ms": 30.308279,
-    "max_ms": 150.660137,
+    "mean_ms": 5.7676930979999925,
+    "p99_ms": 41.591975,
+    "max_ms": 142.242321,
     "length_histogram": {
       "18": 6,
       "19": 99,
@@ -24,45 +24,45 @@
       "count": 20,
       "mean_moves": 18.9,
       "max_moves": 20,
-      "mean_process_ms": 20.529683108907193,
-      "max_process_ms": 63.10146092437208
+      "mean_process_ms": 38.8742062728852,
+      "max_process_ms": 87.56923885084689
     },
     "4": {
       "count": 20,
       "mean_moves": 81.85,
       "max_moves": 103,
-      "mean_process_ms": 48.03507140604779,
-      "max_process_ms": 62.31579394079745
+      "mean_process_ms": 68.06306377984583,
+      "max_process_ms": 95.65171389840543
     },
     "5": {
       "count": 20,
-      "mean_moves": 173.1,
-      "max_moves": 194,
-      "mean_process_ms": 58.97083854069933,
-      "max_process_ms": 85.14424203895032
+      "mean_moves": 111.05,
+      "max_moves": 121,
+      "mean_process_ms": 424.1397846955806,
+      "max_process_ms": 617.6996340509504
     },
     "6": {
       "count": 20,
-      "mean_moves": 452.6,
+      "mean_moves": 453.55,
       "max_moves": 499,
-      "mean_process_ms": 47.358331736177206,
-      "max_process_ms": 77.11542001925409
+      "mean_process_ms": 79.0455054724589,
+      "max_process_ms": 120.83306815475225
     },
     "7": {
       "count": 20,
-      "mean_moves": 644,
+      "mean_moves": 644.05,
       "max_moves": 684,
-      "mean_process_ms": 52.33844033209607,
-      "max_process_ms": 62.677728943526745
+      "mean_process_ms": 75.20057342480868,
+      "max_process_ms": 126.3624238781631
     }
   },
   "wasm_3x3": {
     "count": 20,
-    "mean_ms": 11.568745500000006,
-    "p99_ms": 110.61892999999999,
+    "mean_ms": 14.994723150000004,
+    "p99_ms": 118.684932,
     "replay_passed": 20
   },
   "replay_pass_rate": 1.0,
-  "initial_download_bytes": 4698801,
+  "initial_download_bytes": 4597677,
   "optimal": "not_measured"
 }
