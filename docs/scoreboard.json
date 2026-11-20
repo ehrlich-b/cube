@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "commit": "1559a8506e3393f49bac9bd4d6a0d8f9c3ecca8c",
+  "commit": "e0c56d717701fbb365a6f5f910cf75eeb1030eef",
   "toolchain": {
     "go": "go version go1.27.3 linux/amd64",
     "node": "v24.22.1",
@@ -9,14 +9,14 @@
     "chromium": "Google Chrome for Testing 156.0.8078.4",
     "wasm_optimized": true
   },
-  "kociemba_3x3_warm_p99_ms": 51.82082,
+  "kociemba_3x3_warm_p99_ms": 64.089304,
   "kociemba_3x3": {
     "seed": 2026100709,
     "states": 1000,
     "states_at_most_20_turns": 1000
   },
-  "nxn_5x5_mean_moves": 172.23,
-  "web_initial_gzip_bytes": 1527138,
+  "nxn_5x5_mean_moves": 112.58,
+  "web_initial_gzip_bytes": 1544882,
   "constitution_journey_checks_passed": 6,
   "constitution_journey_checks": {
     "go_invariants_and_solver_facade": {
