@@ -2,6 +2,7 @@ package cube
 
 import (
 	"os"
+	"runtime"
 	"time"
 )
 
@@ -79,9 +80,13 @@ func searchEdgePatternsLimit(deadline time.Time) *edgePatterns {
 	}
 	defer func() { <-edgeLock }()
 	if edgeDB == nil {
-		if cached := loadEdgePatterns(deadline); cached != nil {
-			edgeDB = cached
-			return edgeDB
+		// The browser builds the same patterns in memory. Its cache path
+		// is empty, so omit the filesystem code from that build.
+		if runtime.GOOS != "js" {
+			if cached := loadEdgePatterns(deadline); cached != nil {
+				edgeDB = cached
+				return edgeDB
+			}
 		}
 		if os.Getenv("CUBE_CACHE_ONLY") == "1" {
 			return nil
@@ -136,7 +141,7 @@ func searchEdgePatternsLimit(deadline time.Time) *edgePatterns {
 			return nil
 		}
 		edgeDB = db
-		if deadline.IsZero() {
+		if runtime.GOOS != "js" && deadline.IsZero() {
 			saveEdgePatterns(db)
 		}
 	}

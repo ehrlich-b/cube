@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/bits"
 	"os"
+	"runtime"
 	"time"
 )
 
@@ -461,15 +462,21 @@ func (db *centerPatterns) blockDistances(goal uint32, allowed []int) []uint8 {
 	if dist := db.distCache[memoryKey]; dist != nil {
 		return dist
 	}
-	// Include the ordered transitions: the two geometric orbits differ.
-	signature := uint32(2166136261)
-	for _, g := range allowed {
-		for _, v := range db.next[g] {
-			signature = (signature ^ uint32(v)) * 16777619
+	var cache string
+	var signature uint32
+	var dist []uint8
+	// The browser keeps these distances in memory and has no disk cache.
+	if runtime.GOOS != "js" {
+		// Include the ordered transitions: the two geometric orbits differ.
+		signature = 2166136261
+		for _, g := range allowed {
+			for _, v := range db.next[g] {
+				signature = (signature ^ uint32(v)) * 16777619
+			}
 		}
+		cache = tableCachePath(fmt.Sprintf("five-blocks-v2-%x-%x.bin", goal, signature))
+		dist = loadFiveBlockCache(cache, goal, signature)
 	}
-	cache := tableCachePath(fmt.Sprintf("five-blocks-v2-%x-%x.bin", goal, signature))
-	dist := loadFiveBlockCache(cache, goal, signature)
 	if dist == nil {
 		dist = make([]uint8, fiveGroupCoordinates)
 		for i := range dist {
@@ -522,7 +529,7 @@ func (db *centerPatterns) blockDistances(goal uint32, allowed []int) []uint8 {
 				}
 			}
 		}
-		if cache != "" {
+		if runtime.GOOS != "js" && cache != "" {
 			data := make([]byte, 12, 12+len(dist)+sha256.Size)
 			copy(data, "CBL2")
 			binary.LittleEndian.PutUint32(data[4:], goal)
