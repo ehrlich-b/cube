@@ -61,9 +61,11 @@ When deliberately changing those inputs, update the manifest from the checked
 native asset and its matching export. `CHROMIUM_PATH` selects an existing
 Chromium executable; these gates do not download a browser.
 
-Run `make scoreboard` with the same browser setup to measure committed source.
-It installs locked JavaScript dependencies when needed and writes
-`.scratch/scoreboard.json`. Set `SCOREBOARD_OUT` to choose a different path.
+Run `make scoreboard` with a provisioned Chromium to measure committed source.
+It installs locked JavaScript dependencies when needed and converts the checked
+native coordinates to the browser format unless `WEB_COORDINATES` supplies a
+matching export. It writes `.scratch/scoreboard.json`. Set `SCOREBOARD_OUT` to
+choose a different path.
 The report records warm 3×3 p99 latency over 1,000 seeded uniform states,
 the combined 5×5 oracle move mean, the initial gzip bytes of the Pages export,
 and six journey results. A failed journey is recorded and makes the command

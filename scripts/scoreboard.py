@@ -186,6 +186,8 @@ def collect():
     env.pop("PYTHONOPTIMIZE", None)  # The replay oracle uses assertions.
     build_env = dict(env, GOFLAGS=(env.get("GOFLAGS", "") + " -trimpath -buildvcs=false").strip())
     run(("make", "four-tables", "build", "web/node_modules/.cube-dependencies"), build_env)
+    if not build_env.get("WEB_COORDINATES"):
+        run(("go", "run", "-p", "2", "./tools/export-web-tables"), build_env)
     run(("make", "web-browser-pages"), build_env)
     tools = toolchain(env)
 
