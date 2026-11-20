@@ -185,17 +185,17 @@ try {
     for(let n=0;n<12 && !await page.locator('#run-receipt summary').evaluate(node=>node===document.activeElement);n++) await page.keyboard.press('Tab');
     assert.equal(await page.locator('#run-receipt summary').evaluate(node=>node===document.activeElement),true);
     await page.keyboard.press('Enter');assert.equal(await page.locator('#run-receipt details').getAttribute('open'),'');
-    assert.ok(await page.locator('#run-receipt dl dt').count()>=12);
+    assert.equal(await page.locator('#run-receipt dl dt').count(),11);
     assert.match(await page.locator('#run-receipt dl').textContent(),/Start CFEN.*Returned moves.*Result CFEN/s);
-    assert.match(await page.locator('#run-receipt dl').textContent(),/SetupUnavailable/);
-    assert.match(await page.locator('.receipt-note').textContent(),/cannot be timed separately from downloads/);
+    assert.doesNotMatch(await page.locator('#run-receipt details').textContent(),/setup|unavailable|download/i);
+    assert.match(await page.locator('.receipt-note').textContent(),/Compute time measures how long it took to find the solution/);
     await page.screenshot({path:path.join(evidence,`receipt-details-${width}.png`),fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.keyboard.press('Escape');assert.equal(await page.locator('#run-receipt details').getAttribute('open'),null);
     assert.equal(await page.locator('#run-receipt summary').evaluate(node=>node===document.activeElement),true);
     await page.screenshot({path:path.join(evidence,`receipt-${width}.png`)});
     // Native close button also works with keyboard. Long CFEN/source values and
-    // the 12 fixed fields exercise realistic density; move preview limit is 12.
+    // the fixed fields exercise realistic density; move preview limit is 12.
     await page.keyboard.press('Enter');await page.locator('[data-receipt-close]').focus();await page.keyboard.press('Enter');
     assert.equal(await page.locator('#run-receipt details').getAttribute('open'),null);
     for(const n of [0,1,MOVE_PREVIEW_LIMIT,MOVE_PREVIEW_LIMIT+1]) {
@@ -203,10 +203,11 @@ try {
         const {createReceiptView,countMoves}=await import(`./solve-receipt.${version}.js`);
         const view=createReceiptView(document.querySelector('#run-receipt'),{moves:document.querySelector('#moves'),time:document.querySelector('#time')});
         const moves=Array.from({length:n},()=>"R'");
-        view.show({...receipt,moves,counts:countMoves(moves,3),sourceAssetID:'cube.source-bound-asset-with-a-long-fingerprint-for-layout.wasm',setupMs:null});
+        view.show({...receipt,moves,counts:countMoves(moves,3),sourceAssetID:'cube.source-bound-asset-with-a-long-fingerprint-for-layout.wasm',setupMs:n===1?2.5:null});
       },{version,receipt,n});
       await page.locator('#run-receipt summary').focus();await page.keyboard.press('Enter');
-      assert.match(await page.locator('#run-receipt dl').textContent(),/Unavailable/);
+      if(n===1) assert.match(await page.locator('#run-receipt dl').textContent(),/Setup2\.50 ms/);
+      else assert.doesNotMatch(await page.locator('#run-receipt dl').textContent(),/Setup|Unavailable/);
       const more=page.getByRole('button',{name:`+${n-MOVE_PREVIEW_LIMIT} more`,exact:true});
       if(n>MOVE_PREVIEW_LIMIT) {assert.equal(await more.count(),1);await more.focus();await page.keyboard.press('Enter');assert.equal(await more.count(),0);}
       else assert.equal(await page.locator('#run-receipt dl button').count(),0);

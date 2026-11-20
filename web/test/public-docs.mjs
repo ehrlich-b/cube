@@ -84,6 +84,14 @@ try {
     await page.waitForFunction(() => !document.querySelector('#solve').disabled && document.querySelector('#cube').dataset.solved === 'false');
     await page.locator('#solve').click();
     await page.waitForFunction(() => !document.querySelector('#solve').disabled && document.querySelector('#cube').dataset.solved === 'true');
+    const receipt = page.locator('#run-receipt');
+    await receipt.getByText('Run details', { exact: true }).click();
+    assert.ok(await receipt.locator('details').evaluate(node => node.open));
+    assert.match(await receipt.locator('dl').textContent(), /Compute\d+\.\d{2} ms.*Replayed to solved/s);
+    assert.doesNotMatch(await receipt.textContent(), /setup|unavailable|download/i);
+    await fits();
+    await receipt.locator('details').screenshot({ path: path.join(evidence, `run-details-${width}.png`) });
+    await receipt.getByRole('button', { name: 'Close details' }).click();
     await page.locator('.code-link').click();
     assert.equal(new URL(page.url()).hash, '#library');
     await page.locator('.explore').click();
@@ -106,12 +114,12 @@ try {
     await page.locator('#search').fill('no matching algorithm xyz');
     assert.equal(await page.locator('.case').count(), 0);
     await fits(); await page.screenshot({ path: path.join(evidence, `catalog-${width}-empty.png`), fullPage: true });
-    reports.push({ width, height, catalogNames: names, states: ['limit:12', 'one', 'empty'], journeys: ['20x20 and 4D links', 'notation', 'practice step/back', 'Beginner guided start', 'CFOP/Roux cases', '2x2 scramble/solve', 'CLI anchor', 'fingerprinted explorer', 'library navigation'] });
+    reports.push({ width, height, catalogNames: names, states: ['limit:12', 'one', 'empty'], journeys: ['20x20 and 4D links', 'notation', 'practice step/back', 'Beginner guided start', 'CFOP/Roux cases', '2x2 scramble/solve', 'run details show compute and replay without setup caveats', 'CLI anchor', 'fingerprinted explorer', 'library navigation'] });
     await context.close();
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(external, [], 'no external runtime calls');
   await writeFile(path.join(evidence, 'journeys.json'), JSON.stringify({ source: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), reports, errors, external,
     qualifier: 'Provisioned desktop Chromium and local routed export; physical-device timing and full explorer acceptance remain open.' }, null, 2) + '\n');
-  console.log('PASS public documentation at 390x844 and 1440x900: direct explorer links, catalog 0/1/12 states, 0 pageerrors, 0 external runtime requests');
+  console.log('PASS public documentation at 390x844 and 1440x900: direct explorer links, run details, catalog 0/1/12 states, 0 pageerrors, 0 external runtime requests');
 } finally { await browser.close(); }

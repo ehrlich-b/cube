@@ -104,7 +104,7 @@ export function createReceiptView(root, {moves, time}) {
     if (receipt.size === 3) {row('Face turns',counts.faceTurns); row('Grip rotations',counts.gripRotations);}
     else row('Moves',counts.moves);
     row(receipt.recorded ? 'Recorded compute' : 'Compute',`${receipt.computeMs.toFixed(2)} ms`);
-    row('Setup', receipt.setupMs === null ? 'Unavailable' : `${receipt.setupMs.toFixed(2)} ms`);
+    if (receipt.setupMs !== null) row('Setup', `${receipt.setupMs.toFixed(2)} ms`);
     row('Replay',receipt.recorded ? (receipt.sourceMatches ? 'Verified replay' : 'Verified replay · Different source version') : 'Replayed to solved');
     details.hidden = false;
   };
