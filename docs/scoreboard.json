@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "commit": "0c6add640212d82868abcee5ee3ffe682ef63bec",
+  "commit": "1559a8506e3393f49bac9bd4d6a0d8f9c3ecca8c",
   "toolchain": {
     "go": "go version go1.27.3 linux/amd64",
     "node": "v24.22.1",
@@ -9,7 +9,7 @@
     "chromium": "Google Chrome for Testing 156.0.8078.4",
     "wasm_optimized": true
   },
-  "kociemba_3x3_warm_p99_ms": 52.352492,
+  "kociemba_3x3_warm_p99_ms": 51.82082,
   "kociemba_3x3": {
     "seed": 2026100709,
     "states": 1000,
