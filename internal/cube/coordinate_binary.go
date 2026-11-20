@@ -5,16 +5,23 @@ import (
 	"time"
 )
 
-// Browser assets are a few megabytes; reject anything larger before hashing or
-// inflating it so corrupt input cannot force unbounded work.
+// Browser assets are a few megabytes; reject oversized input before hashing or inflating.
 const maxBrowserCoordinateBytes = 4 << 20
 
-// The browser format has a fixed schema, so it needs no gob type descriptors
-// or reflection. Keep every coordinate; decoding uses the native validator.
-func coordinateWordFields(t *coordinateTables) []*[]uint16 {
-	return []*[]uint16{&t.TwistRepresentatives, &t.Twist, &t.Flip, &t.Slice, &t.Corner, &t.Edge2, &t.Slice2,
-		&t.PermInverse, &t.SliceInverse, &t.PermSymCorner, &t.PermSymEdge, &t.SymSlice2, &t.SymCornerComb, &t.SymEdgeComb,
-		&t.TwistSym, &t.SliceSym, &t.TwistFlipSym, &t.SymTwist, &t.SymFlip, &t.SymFlipDelta, &t.SymSlice}
+// The flat native and browser payloads store fields in this fixed order.
+type coordinateWordField struct {
+	values *[]uint16
+	limit  uint16 // Exclusive upper bound for a coordinate or symmetry code.
+}
+
+func coordinateWordFields(t *coordinateTables) []coordinateWordField {
+	return []coordinateWordField{
+		{&t.TwistRepresentatives, 2187}, {&t.Twist, 2187}, {&t.Flip, 2048}, {&t.Slice, 495},
+		{&t.Corner, 40320}, {&t.Edge2, 40320}, {&t.Slice2, 24}, {&t.PermInverse, 40320}, {&t.SliceInverse, 24},
+		{&t.PermSymCorner, 2768 * 16}, {&t.PermSymEdge, 2768 * 16}, {&t.SymSlice2, 24},
+		{&t.SymCornerComb, 140}, {&t.SymEdgeComb, 140}, {&t.TwistSym, 168 * 16}, {&t.SliceSym, 45 * 16},
+		{&t.TwistFlipSym, 324 * 16}, {&t.SymTwist, 2187}, {&t.SymFlip, 2048}, {&t.SymFlipDelta, 2048}, {&t.SymSlice, 495},
+	}
 }
 
 func coordinateByteFields(t *coordinateTables) []*[]uint8 {
@@ -26,11 +33,14 @@ func decodeBrowserCoordinates(data []byte, deadline time.Time) *coordinateTables
 	if len(data) > maxBrowserCoordinateBytes {
 		return nil
 	}
-	payload := coordinatePayload(data, deadline)
-	if len(payload) < 4 || string(payload[:4]) != "CWB1" {
+	return decodeFlatCoordinates(coordinatePayload(data, deadline), "CWB1", deadline)
+}
+
+func decodeFlatCoordinates(payload []byte, version string, deadline time.Time) *coordinateTables {
+	if len(payload) < len(version) || string(payload[:len(version)]) != version {
 		return nil
 	}
-	payload = payload[4:]
+	payload = payload[len(version):]
 	take := func(width int) []byte {
 		if len(payload) < 4 {
 			return nil
@@ -51,10 +61,15 @@ func decodeBrowserCoordinates(data []byte, deadline time.Time) *coordinateTables
 		if data == nil || tableDeadlineExceeded(deadline) {
 			return nil
 		}
-		*field = make([]uint16, len(data)/2)
-		for i := range *field {
-			(*field)[i] = binary.LittleEndian.Uint16(data[2*i:])
+		values := make([]uint16, len(data)/2)
+		for i := range values {
+			v := binary.LittleEndian.Uint16(data[2*i:])
+			if v >= field.limit {
+				return nil
+			}
+			values[i] = v
 		}
+		*field.values = values
 	}
 	for _, field := range coordinateByteFields(&t) {
 		data := take(1)
@@ -64,12 +79,35 @@ func decodeBrowserCoordinates(data []byte, deadline time.Time) *coordinateTables
 		*field = append([]uint8(nil), data...)
 	}
 	keys := take(4)
-	if keys == nil || len(payload) != 0 || tableDeadlineExceeded(deadline) {
+	if len(keys) != 4*len(t.NearPhase1Distances) || len(payload) != 0 || tableDeadlineExceeded(deadline) {
 		return nil
+	}
+	for _, comb := range t.CornerComb {
+		if comb >= 140 {
+			return nil
+		}
 	}
 	t.NearPhase1Keys = make([]uint32, len(keys)/4)
 	for i := range t.NearPhase1Keys {
 		t.NearPhase1Keys[i] = binary.LittleEndian.Uint32(keys[4*i:])
 	}
 	return validateCoordinateTables(&t, deadline)
+}
+
+func appendFlatCoordinates(payload []byte, t *coordinateTables) []byte {
+	for _, field := range coordinateWordFields(t) {
+		payload = binary.LittleEndian.AppendUint32(payload, uint32(len(*field.values)))
+		for _, v := range *field.values {
+			payload = binary.LittleEndian.AppendUint16(payload, v)
+		}
+	}
+	for _, field := range coordinateByteFields(t) {
+		payload = binary.LittleEndian.AppendUint32(payload, uint32(len(*field)))
+		payload = append(payload, (*field)...)
+	}
+	payload = binary.LittleEndian.AppendUint32(payload, uint32(len(t.NearPhase1Keys)))
+	for _, v := range t.NearPhase1Keys {
+		payload = binary.LittleEndian.AppendUint32(payload, v)
+	}
+	return payload
 }

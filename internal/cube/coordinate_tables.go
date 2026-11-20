@@ -11,7 +11,7 @@ import (
 
 // Small, exact pattern databases provide admissible bounds in the face-turn
 // metric. A reproducible compact asset ships with the executable; first use
-// copies it to the optional cache. Checksums, dimensions and move fingerprints
+// converts it to the optional flat cache. Checksums, dimensions and move fingerprints
 // guard cached bytes; a corrupt/unavailable cache falls back to the asset.
 type coordinateTables struct {
 	TwistRepresentatives                                                        []uint16
@@ -25,6 +25,9 @@ type coordinateTables struct {
 	PermInverse, SliceInverse                                                   []uint16
 	PermSymCorner, PermSymEdge, SymSlice2, SymCornerComb, SymEdgeComb           []uint16
 	TwistSym, SliceSym, TwistFlipSym, SymTwist, SymFlip, SymFlipDelta, SymSlice []uint16
+	searchTwistFlip                                                             [][2048]uint8
+	searchTwistSlice                                                            [][495]uint8
+	searchFlipSlice                                                             [][2048]uint8
 }
 
 var tablesLock = make(chan struct{}, 1)
@@ -81,7 +84,7 @@ func solverTablesLimit(deadline time.Time) *coordinateTables {
 	if t := decodeCoordinateTables(embeddedCoordinates, deadline); t != nil {
 		tables = t
 		if deadline.IsZero() {
-			_ = saveCoordinateBytes(embeddedCoordinates) // Optional disk cache.
+			_ = saveCoordinateTables(t) // Optional disk cache.
 		}
 		return t
 	}
@@ -133,7 +136,7 @@ func generateCoordinateTables(deadline time.Time) *coordinateTables {
 	t.compactPhase1()
 	t.compactPhase2()
 	t.generateNearPhase1()
-	if tableDeadlineExceeded(deadline) {
+	if !t.preparePhase1Pruning(deadline) {
 		return nil
 	}
 	return t
@@ -194,9 +197,8 @@ func pairPruning(a, b []uint16, bSize int, phase2 bool, deadline time.Time) []ui
 	return dist
 }
 
-// Both native gob tables and browser binary tables share the same checksum,
-// move fingerprint, bounded decompression and coordinate dimension checks.
-func coordinatePayload(data []byte, deadline time.Time) []byte {
+// Both native and browser tables share the same checksum and move fingerprint.
+func checkedCoordinatePayload(data []byte, deadline time.Time) []byte {
 	if len(data) < 64 || tableDeadlineExceeded(deadline) {
 		return nil
 	}
@@ -208,12 +210,20 @@ func coordinatePayload(data []byte, deadline time.Time) []byte {
 	if !bytes.Equal(data[32:64], fingerprint[:]) {
 		return nil
 	}
-	z, err := gzip.NewReader(bytes.NewReader(data[64:]))
+	return data[64:]
+}
+
+func coordinatePayload(data []byte, deadline time.Time) []byte {
+	payload := checkedCoordinatePayload(data, deadline)
+	if payload == nil {
+		return nil
+	}
+	z, err := gzip.NewReader(bytes.NewReader(payload))
 	if err != nil {
 		return nil
 	}
 	defer z.Close()
-	payload, err := io.ReadAll(io.LimitReader(tableDeadlineReader{z, deadline}, 32<<20))
+	payload, err = io.ReadAll(io.LimitReader(tableDeadlineReader{z, deadline}, 32<<20))
 	if err != nil || len(payload) == 32<<20 || tableDeadlineExceeded(deadline) {
 		return nil
 	}
@@ -230,7 +240,7 @@ func validateCoordinateTables(t *coordinateTables, deadline time.Time) *coordina
 	if len(t.TwistRepresentatives) != 168 || len(t.TwistSym) != 2187 || len(t.TwistFlipSym) != 2187 || len(t.SliceSym) != 495 || len(t.SymTwist) != 2187*16 || len(t.SymFlip) != 2048*16 || len(t.SymFlipDelta) != 495*16 || len(t.SymSlice) != 495*16 {
 		return nil
 	}
-	if len(t.TwistSlice) != (int(maxSliceClass(t.TwistSym)+1)*495+1)/2 || len(t.FlipSlice) != (int(maxSliceClass(t.SliceSym))+1)*2048/2 {
+	if len(t.TwistSlice) != (len(t.TwistRepresentatives)*495+1)/2 || int(maxSliceClass(t.TwistSym)) >= len(t.TwistRepresentatives) || len(t.FlipSlice) != (int(maxSliceClass(t.SliceSym))+1)*2048/2 {
 		return nil
 	}
 	if len(t.PermSymCorner) != 40320 || len(t.PermSymEdge) != 40320 || len(t.SymSlice2) != 24*16 || len(t.SymCornerComb) != 140*16 || len(t.SymEdgeComb) != 140*16 {
@@ -248,7 +258,15 @@ func validateCoordinateTables(t *coordinateTables, deadline time.Time) *coordina
 		if i&4095 == 0 && tableDeadlineExceeded(deadline) {
 			return nil
 		}
-		t.nearPhase1[key] = t.NearPhase1Distances[i]
+		d := t.NearPhase1Distances[i]
+		if key >= uint32(len(t.TwistRepresentatives))*flipSliceStates || d > nearPhase1Depth ||
+			(i == 0 && (key != 0 || d != 0)) || (i > 0 && (key <= t.NearPhase1Keys[i-1] || d == 0)) {
+			return nil
+		}
+		t.nearPhase1[key] = d
+	}
+	if !t.preparePhase1Pruning(deadline) {
+		return nil
 	}
 	return t
 }
@@ -261,32 +279,8 @@ func (t *coordinateTables) phase1Bound(co, eo, sl int) int {
 func (t *coordinateTables) phase2Bound(cp, ep, sp int) int {
 	return max(t.cornerSliceBound(cp, sp), t.edgeSliceBound(ep, sp), t.edgeCornerBound(ep, int(t.CornerComb[cp])), t.edgeCornerBound(int(t.PermInverse[ep]), int(t.CornerComb[t.PermInverse[cp]])), t.cornerEdgeBound(cp, int(t.CornerComb[ep])))
 }
-func (t *coordinateTables) phase2Pruned(cp, ep, sp, left int) bool {
-	return t.cornerSliceBound(cp, sp) > left || t.edgeSliceBound(ep, sp) > left || t.edgeCornerBound(ep, int(t.CornerComb[cp])) > left || t.edgeCornerBound(int(t.PermInverse[ep]), int(t.CornerComb[t.PermInverse[cp]])) > left || t.cornerEdgeBound(cp, int(t.CornerComb[ep])) > left
-}
 func (t *coordinateTables) phase2InverseBound(cp, ep, sp int) int {
 	return t.phase2Bound(int(t.PermInverse[cp]), int(t.PermInverse[ep]), int(t.SliceInverse[sp]))
-}
-
-// For search, any admissible bound above left suffices. Most shallow children
-// use the exact frontier; other children can stop after a compact pair check.
-func (t *coordinateTables) phase1Prune(co, eo, sl, left int) int {
-	if left <= 4 {
-		return t.nearPhase1Bound(co, eo, sl)
-	}
-	h := t.twistFlipBound(co, eo)
-	if h > left {
-		return h
-	}
-	h = max(h, t.twistFlipBound(int(t.SymTwist[co*16+1]), int(t.SymFlip[eo*16+1]^t.SymFlipDelta[sl*16+1])))
-	if h > left {
-		return h
-	}
-	h = max(h, t.twistSliceBound(co, sl))
-	if h > left {
-		return h
-	}
-	return max(h, t.flipSliceBound(eo, sl))
 }
 
 // Bound decompression work between deadline checks, including tiny --optimal

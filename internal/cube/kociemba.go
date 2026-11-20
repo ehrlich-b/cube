@@ -85,34 +85,37 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 				s.level2--
 				continue
 			}
-			rank := bits.TrailingZeros(uint(n.next))
-			m := searchMoveOrder[rank]
-			n.next &= n.next - 1
 			level := s.depth + s.level2
-			a, b, c := int(t.Corner[int(n.a)*18+m]), int(t.Edge2[int(n.b)*18+m]), int(t.Slice2[int(n.c)*18+m])
 			left := s.depth2 - s.level2
-			inverse := t.phase2InverseBound(a, b, c)
-			if inverse > left+1 {
-				// The child is one turn from its parent. An admissible bound
-				// above left+1 proves the parent's entire remaining subtree
-				// impossible, even when the inverse projection is inconsistent.
-				// Each further ancestor adds one available turn and removes
-				// one turn from this lower bound, hence two per skipped level.
-				s.level2 -= min(s.level2+1, (inverse-left)/2)
-				continue
-			}
-			if inverse >= left {
+			corners := (*[18]uint16)(t.Corner[int(n.a)*18:])
+			edges := (*[18]uint16)(t.Edge2[int(n.b)*18:])
+			slices := (*[18]uint16)(t.Slice2[int(n.c)*18:])
+			for {
+				rank := bits.TrailingZeros32(n.next)
+				m := searchMoveOrder[rank]
+				n.next &= n.next - 1
+				a, b, c := corners[m], edges[m], slices[m]
+				inverse := t.phase2InverseBound(int(a), int(b), int(c))
+				if inverse > left+1 {
+					// A bound above left+1 rules out the parent. Each further
+					// ancestor gains a turn and loses one from the bound.
+					s.level2 -= min(s.level2+1, (inverse-left)/2)
+					break
+				}
 				if inverse > left {
 					n.next &^= 7 << (rank / 3 * 3)
+				} else if inverse < left && !t.phase2ForwardPruned(int(a), int(b), int(c), left-1) {
+					s.path[level] = m
+					s.level2++
+					s.two[s.level2] = phaseNode{a: a, b: b, c: c, next: uint32(phase2SearchCandidates[m])}
+					break
 				}
-				continue
+				if n.next == 0 || visited+1 == quantum {
+					break
+				}
+				visited++
+				s.nodes++
 			}
-			if t.phase2Pruned(a, b, c, left-1) {
-				continue
-			}
-			s.path[level] = m
-			s.level2++
-			s.two[s.level2] = phaseNode{a: uint16(a), b: uint16(b), c: uint16(c), next: uint32(phase2SearchCandidates[m])}
 			continue
 		}
 		if s.level < 0 || s.depth > bound {
@@ -150,24 +153,45 @@ func (s *twoPhase) advance(t *coordinateTables, bound, quantum int) ([]int, bool
 			s.level--
 			continue
 		}
-		rank := bits.TrailingZeros(uint(n.next))
-		m := searchMoveOrder[rank]
-		n.next &= n.next - 1
-		a, b, c := int(t.Twist[int(n.a)*18+m]), int(t.Flip[int(n.b)*18+m]), int(t.Slice[int(n.c)*18+m])
-		h := t.phase1Prune(a, b, c, s.depth-s.level-1)
-		if useLargePhase1 {
-			h = t.twoPhaseBound(a, b, c)
-		}
-		if h > s.depth-s.level-1 {
+		left := s.depth - s.level - 1
+		twists := (*[18]uint16)(t.Twist[int(n.a)*18:])
+		flips := (*[18]uint16)(t.Flip[int(n.b)*18:])
+		slices := (*[18]uint16)(t.Slice[int(n.c)*18:])
+		// Pruned siblings share transition rows and depth. Charge each probe
+		// to the same work quantum as a visit through the outer loop.
+		for {
+			rank := bits.TrailingZeros32(n.next)
+			m := searchMoveOrder[rank]
+			n.next &= n.next - 1
+			a, b, c := twists[m], flips[m], slices[m]
+			var h int
+			switch {
+			case useLargePhase1:
+				h = t.twoPhaseBound(int(a), int(b), int(c))
+			case left <= 4:
+				h = t.nearPhase1Bound(int(a), int(b), int(c))
+			default:
+				h = int(t.searchTwistFlip[a][b])
+				if h <= left {
+					h = t.phase1RemainingBound(int(a), int(b), int(c), left)
+				}
+			}
+			if h <= left {
+				s.path[s.level] = m
+				s.level++
+				s.one[s.level] = phaseNode{a: a, b: b, c: c, next: uint32(phase1SearchCandidates[m])}
+				break
+			}
 			// Every other power on this face is one turn from this child.
-			if h > s.depth-s.level {
+			if h > left+1 {
 				n.next &^= 7 << (rank / 3 * 3)
 			}
-			continue
+			if n.next == 0 || visited+1 == quantum {
+				break
+			}
+			visited++
+			s.nodes++
 		}
-		s.path[s.level] = m
-		s.level++
-		s.one[s.level] = phaseNode{a: uint16(a), b: uint16(b), c: uint16(c), next: uint32(phase1SearchCandidates[m])}
 	}
 	return nil, false
 }

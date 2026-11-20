@@ -133,6 +133,56 @@ func (t *coordinateTables) flipSliceBound(eo, sl int) int {
 	return nibbleDistance(t.FlipSlice, code/16*2048+int(flip))
 }
 
+// Expand the most frequently probed pair by raw twist and flip. The two
+// twist/flip checks can then share one table without another symmetry lookup.
+// The other pairs keep their smaller symmetry-reduced rows.
+func (t *coordinateTables) preparePhase1Pruning(deadline time.Time) bool {
+	t.searchTwistFlip = make([][2048]uint8, len(t.TwistFlipSym))
+	for twist, code := range t.TwistFlipSym {
+		if twist&31 == 0 && tableDeadlineExceeded(deadline) {
+			return false
+		}
+		row, sym := int(code>>4)*2048, int(code&15)
+		for flip := range t.searchTwistFlip[twist] {
+			canonical := t.SymFlip[flip*16+sym]
+			t.searchTwistFlip[twist][flip] = uint8(nibbleDistance(t.TwistFlip, row+int(canonical)))
+		}
+	}
+	t.searchTwistSlice = make([][495]uint8, len(t.TwistRepresentatives))
+	for row := range t.searchTwistSlice {
+		for i := range t.searchTwistSlice[row] {
+			t.searchTwistSlice[row][i] = uint8(nibbleDistance(t.TwistSlice, row*495+i))
+		}
+	}
+	t.searchFlipSlice = make([][2048]uint8, len(t.FlipSlice)*2/2048)
+	for row := range t.searchFlipSlice {
+		for i := range t.searchFlipSlice[row] {
+			t.searchFlipSlice[row][i] = uint8(nibbleDistance(t.FlipSlice, row*2048+i))
+		}
+	}
+	return !tableDeadlineExceeded(deadline)
+}
+
+// Return the first bound above left, or any value at most left if the child
+// fits. The order matters because a stronger bound can skip sibling turns.
+func (t *coordinateTables) phase1RemainingBound(co, eo, sl, left int) int {
+	flip := (*[16]uint16)(t.SymFlip[eo*16:])
+	delta := (*[16]uint16)(t.SymFlipDelta[sl*16:])
+	h := t.searchTwistFlip[t.SymTwist[co*16+1]][flip[1]^delta[1]]
+	if int(h) > left {
+		return int(h)
+	}
+	code := t.TwistSym[co]
+	slice := (*[16]uint16)(t.SymSlice[sl*16:])
+	h = t.searchTwistSlice[code>>4][slice[code&15]]
+	if int(h) > left {
+		return int(h)
+	}
+	code = t.SliceSym[sl]
+	sym := code & 15
+	return int(t.searchFlipSlice[code>>4][flip[sym]^delta[sym]])
+}
+
 func maxSliceClass(codes []uint16) uint16 {
 	var n uint16
 	for _, code := range codes {
@@ -201,6 +251,23 @@ func (t *coordinateTables) edgeCornerBound(ep, comb int) int {
 func (t *coordinateTables) cornerEdgeBound(cp, comb int) int {
 	code := int(t.PermSymCorner[cp])
 	return nibbleDistance(t.CornerEdgeComb, code/16*140+int(t.SymEdgeComb[comb*16+(code&15)]))
+}
+
+// Called after the inverse bound fits. Its edge/corner check already covers
+// the inverse edge/corner projection in the forward bound.
+func (t *coordinateTables) phase2ForwardPruned(cp, ep, sp, left int) bool {
+	corner, edge := t.PermSymCorner[cp], t.PermSymEdge[ep]
+	cornerClass, edgeClass := int(corner>>4), int(edge>>4)
+	cornerSym, edgeSym := int(corner&15), int(edge&15)
+	slice := (*[16]uint16)(t.SymSlice2[sp*16:])
+	if nibbleDistance(t.CornerSlice, cornerClass*24+int(slice[cornerSym])) > left ||
+		nibbleDistance(t.EdgeSlice, edgeClass*24+int(slice[edgeSym])) > left {
+		return true
+	}
+	cornerComb := int(t.CornerComb[cp])*16 + edgeSym
+	edgeComb := int(t.CornerComb[ep])*16 + cornerSym
+	return nibbleDistance(t.EdgeComb, edgeClass*140+int(t.SymCornerComb[cornerComb])) > left ||
+		nibbleDistance(t.CornerEdgeComb, cornerClass*140+int(t.SymEdgeComb[edgeComb])) > left
 }
 func edgeCombination(s cubie) int { copy(s.cp[:], s.ep[:8]); return cornerCombination(s) }
 func edgeCombinationMoves() []uint16 {

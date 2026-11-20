@@ -39,7 +39,7 @@ def main():
         assert all(color == face[1][1] for face in state for row in face for color in row), moves
         files = [p for p in Path(cache).rglob("*") if p.is_file()]
         size = sum(p.stat().st_size for p in files)
-        assert {p.name for p in files} <= {"coordinates-v5.bin.gz"}, files
+        assert {p.name for p in files} == {"coordinates-flat-v1.bin"}, files
         print(f"Cold first-ever plain solve: {elapsed * 1000:.2f} ms; "
               f"cache {size:,} bytes ({size / 1_000_000:.3f} MB); "
               f"{len(moves.split())} turns; budgets 1,000 ms / 10,000,000 bytes")

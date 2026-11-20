@@ -17,7 +17,7 @@ func TestCacheWritersReportPersistenceFailures(t *testing.T) {
 		path func() string
 		save func() error
 	}{
-		{"coordinates", coordinateCachePath, func() error { return saveCoordinateBytes(embeddedCoordinates) }},
+		{"coordinates", coordinateCachePath, func() error { return saveCoordinateTables(&coordinateTables{}) }},
 		{"edges", edgeCachePath, func() error { return saveEdgePatterns(&edgePatterns{}) }},
 		{"phase-one", func() string { return tableCachePath("phase1-sym8-v1.bin") }, func() error {
 			return savePackedPattern("phase1-sym8-v1.bin", []byte{0x10})

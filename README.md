@@ -118,19 +118,20 @@ Three axes, inverse views and up to three pre-moves share a resumable total-leng
 budget. A turn and its inverse share phase-one work; both phase-two endings are
 checked. Reductions advance together by phase-one plus pre-move length.
 
-The engine-owned **3,337,787-byte** compressed compact asset ships inside the
-native and WASM executables. First use copies it to
-`cube/coordinates-v5.bin.gz` in the user's cache; `CUBE_CACHE_DIR` overrides the
-directory. A missing or corrupt cache uses the embedded asset without generating
-large tables. `make generate-tables` rebuilds the asset from this engine's moves and exhaustively compares every
-symmetry-reduced pair distance with unquotiented BFS. Checksums, dimensions and
-move fingerprints guard the cache. The committed generated file is under 5 MB.
+The native executable embeds the **3,337,787-byte** compressed compact asset.
+First use decodes it and writes `cube/coordinates-flat-v1.bin` in the user's
+cache. `CUBE_CACHE_DIR` overrides the directory. Later processes load the flat
+cache directly, with checks for the version, checksum, dimensions and move
+fingerprint. A missing or invalid flat cache uses the embedded asset. The
+browser fetches a compressed binary export on demand. `make generate-tables`
+rebuilds the embedded asset from this engine's moves and exhaustively compares
+every symmetry-reduced pair distance with unquotiented BFS.
 
 The cache files and their complete on-disk sizes are:
 
 | File | Bytes | Used by |
 |---|---:|---|
-| `coordinates-v5.bin.gz` | 3,337,787 | Embedded compact tables for ordinary Kociemba and coordinate search |
+| `coordinates-flat-v1.bin` | 4,495,608 | Native compact tables for ordinary Kociemba and coordinate search |
 | `coordinates-2x2-v1.bin` | 5,538,536 | Optional native 2×2 cache of the same tables with stored gzip blocks, generated on first 2×2 use |
 | `edges-v1.bin` | 14,256,064 | Four-edge databases for CFOP and exact-state search, generated on first use |
 | `phase1-sym8-v1.bin` | 147,502,144 | Optional large phase-one table, explicitly built with `cube tables build --large` |

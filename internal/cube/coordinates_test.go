@@ -1,6 +1,8 @@
 package cube
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -288,7 +290,9 @@ func TestCoordinateCacheIntegrity(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("CUBE_CACHE_DIR", dir)
-	saveCoordinateTables(tables)
+	if err := saveCoordinateTables(tables); err != nil {
+		t.Fatal(err)
+	}
 	if cached := loadCoordinateTables(); !reflect.DeepEqual(cached, tables) {
 		t.Fatal("cached tables differ from generated tables")
 	}
@@ -296,22 +300,64 @@ func TestCoordinateCacheIntegrity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data[len(data)/2] ^= 1
-	if err := os.WriteFile(coordinateCachePath(), data, 0600); err != nil {
-		t.Fatal(err)
+	if loadCoordinateTablesLimit(time.Now().Add(-time.Second)) != nil {
+		t.Fatal("expired load accepted")
 	}
-	if loadCoordinateTables() != nil {
-		t.Fatal("corrupted cache accepted")
-	}
-	if err := os.WriteFile(coordinateCachePath(), data[:10], 0600); err != nil {
-		t.Fatal(err)
-	}
-	if loadCoordinateTables() != nil {
-		t.Fatal("truncated cache accepted")
+	for _, test := range []struct {
+		name string
+		data []byte
+		edit func([]byte)
+	}{
+		{name: "checksum", data: data, edit: func(b []byte) { b[len(b)/2] ^= 1 }},
+		{name: "truncated header", data: data[:10]},
+		{name: "truncated payload", data: data[:len(data)-1]},
+		{name: "trailing byte", data: append(append([]byte(nil), data...), 0)},
+		{name: "legacy asset", data: embeddedCoordinates},
+		{name: "move fingerprint", data: data, edit: func(b []byte) { b[32] ^= 1 }},
+		{name: "version", data: data, edit: func(b []byte) { b[64] ^= 1 }},
+		{name: "field size", data: data, edit: func(b []byte) { binary.LittleEndian.PutUint32(b[68:], ^uint32(0)) }},
+		{name: "coordinate range", data: data, edit: func(b []byte) { binary.LittleEndian.PutUint16(b[72:], 2187) }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b := append([]byte(nil), test.data...)
+			if test.edit != nil {
+				test.edit(b)
+			}
+			if len(b) >= 64 && test.name != "checksum" {
+				sum := sha256.Sum256(b[32:])
+				copy(b, sum[:])
+			}
+			if err := os.WriteFile(coordinateCachePath(), b, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if loadCoordinateTables() != nil {
+				t.Fatal("invalid flat cache accepted")
+			}
+		})
 	}
 	t.Setenv("CUBE_CACHE_DIR", filepath.Join(coordinateCachePath(), "unwritable"))
 	saveCoordinateTables(tables) // A non-directory cache path must not panic.
 	if loadCoordinateTables() != nil {
 		t.Fatal("invalid cache path accepted")
+	}
+}
+
+func TestCacheReadOnlyFlatFallback(t *testing.T) {
+	t.Setenv("CUBE_CACHE_DIR", t.TempDir())
+	// The invalid target must survive the optional replacement attempt.
+	if err := os.Mkdir(coordinateCachePath(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	previous := tables
+	tables = nil
+	t.Cleanup(func() { tables = previous })
+	got := solverTables()
+	want := decodeCoordinateTables(embeddedCoordinates, time.Time{})
+	if want == nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("unwritable flat cache did not fall back to the embedded asset")
+	}
+	entries, err := os.ReadDir(os.Getenv("CUBE_CACHE_DIR"))
+	if err != nil || len(entries) != 1 || entries[0].Name() != flatCoordinateFile || !entries[0].IsDir() {
+		t.Fatalf("fallback changed the blocked cache: %v, %v", entries, err)
 	}
 }

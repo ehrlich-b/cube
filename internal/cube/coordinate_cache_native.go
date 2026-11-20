@@ -7,11 +7,16 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/gob"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"time"
+)
+
+const (
+	flatCoordinateVersion = "CNF1"
+	flatCoordinateFile    = "coordinates-flat-v1.bin"
+	maxCoordinateBytes    = 10_000_000
 )
 
 func fallbackCoordinateTables(deadline time.Time) *coordinateTables {
@@ -27,7 +32,7 @@ func coordinateCachePath() string {
 		}
 		dir = filepath.Join(base, "cube")
 	}
-	return filepath.Join(dir, "coordinates-v5.bin.gz")
+	return filepath.Join(dir, flatCoordinateFile)
 }
 
 func loadCoordinateTables() *coordinateTables {
@@ -38,7 +43,7 @@ func loadCoordinateTablesLimit(deadline time.Time) *coordinateTables {
 	if tableDeadlineExceeded(deadline) {
 		return nil
 	}
-	f, size, err := openTableCache(coordinateCachePath(), 64, 10<<20, deadline)
+	f, size, err := openTableCache(coordinateCachePath(), int64(64+len(flatCoordinateVersion)), maxCoordinateBytes, deadline)
 	if err != nil {
 		return nil
 	}
@@ -53,7 +58,7 @@ func loadCoordinateTablesLimit(deadline time.Time) *coordinateTables {
 	if n, err := reader.Read(extra[:]); n != 0 || err != io.EOF {
 		return nil
 	}
-	return decodeCoordinateTables(data, deadline)
+	return decodeFlatCoordinates(checkedCoordinatePayload(data, deadline), flatCoordinateVersion, deadline)
 }
 
 func decodeCoordinateTables(data []byte, deadline time.Time) *coordinateTables {
@@ -68,6 +73,7 @@ func decodeCoordinateTables(data []byte, deadline time.Time) *coordinateTables {
 	return validateCoordinateTables(&t, deadline)
 }
 
+// encodeCoordinateTables reproduces the compressed embedded asset.
 func encodeCoordinateTables(t *coordinateTables) []byte {
 	var b bytes.Buffer
 	z, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
@@ -81,14 +87,15 @@ func encodeCoordinateTables(t *coordinateTables) []byte {
 }
 
 func saveCoordinateTables(t *coordinateTables) error {
-	return saveCoordinateBytes(encodeCoordinateTables(t))
-}
-
-func saveCoordinateBytes(data []byte) error {
-	if data == nil {
-		return fmt.Errorf("cannot encode coordinate tables")
-	}
-	return writeTableCache(coordinateCachePath(), "coordinates-*.gz", time.Time{}, func(f *os.File) error {
+	return writeTableCache(coordinateCachePath(), "coordinates-flat-*.tmp", time.Time{}, func(f *os.File) error {
+		// Store the version inside the checksummed bytes. Preallocate for the
+		// large transition fields to avoid copying them as the buffer grows.
+		fingerprint := edgeMoveFingerprint()
+		data := make([]byte, 32, 5<<20)
+		data = append(data, fingerprint[:]...)
+		data = appendFlatCoordinates(append(data, flatCoordinateVersion...), t)
+		sum := sha256.Sum256(data[32:])
+		copy(data, sum[:])
 		_, err := f.Write(data)
 		return err
 	})
