@@ -1,68 +1,47 @@
 {
-  "first_process_ms": 85.97651799209416,
-  "cached_process_ms": 62.35891208052635,
-  "machine": {
-    "go_version": "go version go1.27.3 linux/amd64",
-    "cores": 16,
-    "memory_bytes": 88501440512,
-    "load_average": 10.3681640625
+  "version": 1,
+  "commit": "0c6add640212d82868abcee5ee3ffe682ef63bec",
+  "toolchain": {
+    "go": "go version go1.27.3 linux/amd64",
+    "node": "v24.22.1",
+    "python": "3.13.5",
+    "zlib": "1.3.2.1-motley-285e94b",
+    "chromium": "Google Chrome for Testing 156.0.8078.4",
+    "wasm_optimized": true
   },
-  "warm_3x3": {
+  "kociemba_3x3_warm_p99_ms": 52.352492,
+  "kociemba_3x3": {
     "seed": 2026100709,
-    "count": 1000,
-    "mean_ms": 5.7676930979999925,
-    "p99_ms": 41.591975,
-    "max_ms": 142.242321,
-    "length_histogram": {
-      "18": 6,
-      "19": 99,
-      "20": 895
+    "states": 1000,
+    "states_at_most_20_turns": 1000
+  },
+  "nxn_5x5_mean_moves": 172.23,
+  "web_initial_gzip_bytes": 1527138,
+  "constitution_journey_checks_passed": 6,
+  "constitution_journey_checks": {
+    "go_invariants_and_solver_facade": {
+      "status": "passed",
+      "detail": "go test -p 2 -count=1 ./internal/cube ./solver -run '^(TestInvariant_.*|TestSolve3x3|TestInvalidInputs)$'"
+    },
+    "cli_docs_and_e2e": {
+      "status": "passed",
+      "detail": "python3 test/docs_check.py and bash test/e2e_test.sh"
+    },
+    "homepage_showcase": {
+      "status": "passed",
+      "detail": "node web/test/scoreboard-journeys.mjs homepage"
+    },
+    "explorer_2_to_20": {
+      "status": "passed",
+      "detail": "node web/test/scoreboard-journeys.mjs explorer"
+    },
+    "hypercube_4d_to_7d_lifecycle": {
+      "status": "passed",
+      "detail": "node web/test/scoreboard-journeys.mjs hypercube"
+    },
+    "pages_export": {
+      "status": "passed",
+      "detail": "node web/test/pages.mjs --startup-only"
     }
-  },
-  "nxn": {
-    "2": {
-      "count": 20,
-      "mean_moves": 18.9,
-      "max_moves": 20,
-      "mean_process_ms": 38.8742062728852,
-      "max_process_ms": 87.56923885084689
-    },
-    "4": {
-      "count": 20,
-      "mean_moves": 81.85,
-      "max_moves": 103,
-      "mean_process_ms": 68.06306377984583,
-      "max_process_ms": 95.65171389840543
-    },
-    "5": {
-      "count": 20,
-      "mean_moves": 111.05,
-      "max_moves": 121,
-      "mean_process_ms": 424.1397846955806,
-      "max_process_ms": 617.6996340509504
-    },
-    "6": {
-      "count": 20,
-      "mean_moves": 453.55,
-      "max_moves": 499,
-      "mean_process_ms": 79.0455054724589,
-      "max_process_ms": 120.83306815475225
-    },
-    "7": {
-      "count": 20,
-      "mean_moves": 644.05,
-      "max_moves": 684,
-      "mean_process_ms": 75.20057342480868,
-      "max_process_ms": 126.3624238781631
-    }
-  },
-  "wasm_3x3": {
-    "count": 20,
-    "mean_ms": 14.994723150000004,
-    "p99_ms": 118.684932,
-    "replay_passed": 20
-  },
-  "replay_pass_rate": 1.0,
-  "initial_download_bytes": 4597677,
-  "optimal": "not_measured"
+  }
 }
