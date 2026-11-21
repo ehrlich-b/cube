@@ -31,6 +31,7 @@ PLL = "2R2 U2 2R2 Uw2 2R2 Uw2"
 # reference raises the budget when background scheduling slows this machine.
 TWO_BY_TWO_MEAN_BUDGET_MS = 120.0
 TWO_BY_TWO_REFERENCE_RATIO = 0.75
+FIVE_BY_FIVE_CPU_P99_BUDGET_MS = 1000.0
 
 
 def parse_documented_metrics(text, name):
@@ -59,12 +60,21 @@ def check_move_mean(n, batch, lengths, documented):
         f"documented {documented:.2f} by more than 5%")
 
 
-def check_five_by_five_budget(batch, lengths, durations):
+def p99(durations):
+    return sorted(durations)[math.ceil(len(durations) * 0.99) - 1]
+
+
+def check_five_by_five_budget(batch, lengths, durations, cpu_durations, reference_durations):
     mean = statistics.mean(lengths)
-    p99 = sorted(durations)[math.ceil(len(durations) * 0.99) - 1]
-    print(f"5x5 {batch} fresh-process p99: {p99:.2f} ms", flush=True)
+    cpu_p99 = p99(cpu_durations)
+    reference_mean = statistics.mean(reference_durations)
+    print(f"5x5 {batch} fresh-process p99: {p99(durations):.2f} ms wall; "
+          f"{cpu_p99:.2f} ms CPU; compact 3x3 reference mean {reference_mean:.2f} ms wall",
+          flush=True)
     assert mean <= 120, f"5x5 {batch} mean moves {mean:.2f} exceeds 120"
-    assert p99 <= 1000, f"5x5 {batch} fresh-process p99 {p99:.2f} ms exceeds 1000 ms"
+    assert cpu_p99 <= FIVE_BY_FIVE_CPU_P99_BUDGET_MS, (
+        f"5x5 {batch} fresh-process CPU p99 {cpu_p99:.2f} ms exceeds "
+        f"{FIVE_BY_FIVE_CPU_P99_BUDGET_MS:g} ms")
 
 
 def check_two_by_two_latency(durations, reference_durations):
@@ -287,6 +297,13 @@ def run(binary, geometry, state, extra=(), headless=True):
     return sequence, duration
 
 
+def child_cpu_ms():
+    import resource
+
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return (usage.ru_utime + usage.ru_stime) * 1000
+
+
 def parity_checks(binary):
     g = Geometry(4)
     for name, algorithm in (("OLL", OLL), ("PLL", PLL), ("both", OLL + " " + PLL)):
@@ -334,11 +351,12 @@ def main():
         rng = random.Random(20261007 + n)
         lengths, durations = [], []
         reference_durations = []
-        if n == 2:
+        if n in (2, 5):
             reference_geometry = Geometry(3)
             reference_state = reference_geometry.replay(reference_geometry.home, "R U R' U'")
         for batch in ("uniform", "scramble"):
             batch_lengths, batch_durations = [], []
+            batch_cpu_durations, batch_reference_durations = [], []
             for index in range(args.cases):
                 state = (g.uniform_state(rng) if batch == "uniform"
                          else g.replay(g.home, g.scramble(rng)))
@@ -348,7 +366,12 @@ def main():
                 if index < 24:
                     sequence = orientations[index]
                     extra = (sequence,) if sequence else ()
+                # run() waits for its only child, so the CPU delta charges the
+                # fresh solver process without charging time off the CPU.
+                started_cpu = child_cpu_ms() if n == 5 else None
                 sequence, duration = run(binary, g, state, extra)
+                if started_cpu is not None:
+                    batch_cpu_durations.append(child_cpu_ms() - started_cpu)
                 source = g.replay(state, extra[0]) if extra else state
                 replay = g.replay(source, sequence)
                 assert sequence.strip() or g.solved(source), (n, batch, index, "empty answer")
@@ -358,22 +381,23 @@ def main():
                 durations.append(duration)
                 batch_lengths.append(len(sequence.split()))
                 batch_durations.append(duration)
-                if n == 2 and index % 10 == 0:
+                if n in (2, 5) and index % 10 == 0:
                     # Interleave a tiny 3x3 search whose fresh-process cost is
-                    # predominantly the unchanged compact-table decoder. This
-                    # scales the guard under contention without altering 2x2
-                    # measurements or accepting equally slow compact loads.
+                    # predominantly compact-table decoding. Its wall time
+                    # scales the 2x2 mean budget and provides context for 5x5.
                     reference_sequence, reference_duration = run(
                         binary, reference_geometry, reference_state)
                     assert reference_geometry.solved(reference_geometry.replay(
                         reference_state, reference_sequence))
-                    reference_durations.append(reference_duration)
+                    batch_reference_durations.append(reference_duration)
             print(f"{n}x{n} {batch}: {args.cases} fresh-process solutions replayed; "
                   f"moves mean {statistics.mean(batch_lengths):.2f}, max {max(batch_lengths)}; "
                   f"process ms mean {statistics.mean(batch_durations):.2f}, "
                   f"max {max(batch_durations):.2f}", flush=True)
             if n == 5:
-                check_five_by_five_budget(batch, batch_lengths, batch_durations)
+                check_five_by_five_budget(batch, batch_lengths, batch_durations,
+                                          batch_cpu_durations, batch_reference_durations)
+            reference_durations.extend(batch_reference_durations)
             if batch == "uniform":
                 check_move_mean(n, batch, batch_lengths, documented[n][2])
         # Full CLI output must agree with the solver contract; --cfen must

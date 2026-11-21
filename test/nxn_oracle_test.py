@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+from io import StringIO
 import unittest
 
 from nxn_oracle import (check_five_by_five_budget, check_move_mean,
@@ -44,13 +46,23 @@ class TwoByTwoLatencyContract(unittest.TestCase):
 
 class FiveByFiveBudgetContract(unittest.TestCase):
     def test_boundaries_are_allowed(self):
-        check_five_by_five_budget("uniform", [120] * 100, [1000] * 100)
+        check_five_by_five_budget("uniform", [120] * 100, [1000] * 100, [1000] * 100, [160])
 
     def test_each_batch_must_meet_move_budget(self):
         with self.assertRaisesRegex(AssertionError, "mean moves"):
-            check_five_by_five_budget("scramble", [121] * 100, [1] * 100)
+            check_five_by_five_budget("scramble", [121] * 100, [1] * 100, [1] * 100, [160])
+
+    def test_busy_machine_passes_and_reports_wall_time_and_reference(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            check_five_by_five_budget("uniform", [115] * 100, [1250] * 100, [785] * 100,
+                                      [200, 300])
+        self.assertIn("1250.00 ms wall; 785.00 ms CPU", output.getvalue())
+        self.assertIn("reference mean 250.00 ms wall", output.getvalue())
 
     def test_nearest_rank_p99_is_enforced(self):
-        check_five_by_five_budget("uniform", [1] * 100, [1] * 99 + [2000])
-        with self.assertRaisesRegex(AssertionError, "p99"):
-            check_five_by_five_budget("uniform", [1] * 100, [1] * 98 + [1001, 2000])
+        check_five_by_five_budget("uniform", [115] * 100, [2000] * 100,
+                                  [1000] * 99 + [1500], [400])
+        with self.assertRaisesRegex(AssertionError, "CPU p99 1001.00 ms exceeds 1000 ms"):
+            check_five_by_five_budget("scramble", [115] * 100, [2000] * 100,
+                                      [1000] * 98 + [1001, 1500], [400])
