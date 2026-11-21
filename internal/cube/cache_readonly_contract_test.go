@@ -11,15 +11,24 @@ import (
 )
 
 func TestCacheReadOnlyContract(t *testing.T) {
-	// A harmless out-of-domain entry identifies the decoded asset even if the
-	// generated tables happen to contain identical normal coordinate values.
+	// A valid lower pruning distance identifies the decoded asset without
+	// excluding any solutions from the search.
 	asset := decodeCoordinateTables(embeddedCoordinates, time.Time{})
 	if asset == nil {
 		t.Fatal("embedded compact asset is invalid")
 	}
-	const marker = ^uint32(0)
-	asset.NearPhase1Keys = append(asset.NearPhase1Keys, marker)
-	asset.NearPhase1Distances = append(asset.NearPhase1Distances, 42)
+	markerIndex := -1
+	for i, distance := range asset.NearPhase1Distances {
+		if distance > 1 {
+			markerIndex = i
+			break
+		}
+	}
+	if markerIndex < 0 {
+		t.Fatal("no distance available for marker")
+	}
+	marker := asset.NearPhase1Keys[markerIndex]
+	asset.NearPhase1Distances[markerIndex] = 1
 	marked := encodeCoordinateTables(asset)
 	if marked == nil {
 		t.Fatal("encode marked asset")
@@ -47,7 +56,7 @@ func TestCacheReadOnlyContract(t *testing.T) {
 			tables = nil
 			beforeLarge := phase1LargeDB.Load()
 			got := solverTables()
-			if got == nil || got.nearPhase1[marker] != 42 {
+			if got == nil || got.nearPhase1[marker] != 1 {
 				t.Fatal("startup did not return the embedded asset")
 			}
 			if phase1LargeDB.Load() != beforeLarge {
@@ -87,7 +96,7 @@ func TestCacheReadOnlyContract(t *testing.T) {
 					t.Fatalf("cache contents: %v", err)
 				}
 				loaded := loadCoordinateTables()
-				if loaded == nil || loaded.NearPhase1Keys[len(loaded.NearPhase1Keys)-1] != marker || loaded.NearPhase1Distances[len(loaded.NearPhase1Distances)-1] != 42 {
+				if loaded == nil || loaded.NearPhase1Keys[markerIndex] != marker || loaded.NearPhase1Distances[markerIndex] != 1 {
 					t.Fatal("cache lost the marked embedded asset")
 				}
 			} else {
