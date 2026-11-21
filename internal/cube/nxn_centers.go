@@ -359,7 +359,9 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 
 	var blockDists [2][]uint8
 	var groupMasks [2][]uint32
+	var groupMoves [2][]centerGroupMove
 	if grouped {
+		groupMoves = t.centerGroupMoves()
 		for orbit, db := range dbs {
 			blockDists[orbit] = db.blockDistances(goals[orbit*len(faces)], allowed)
 			groupMasks[orbit] = db.masks
@@ -392,11 +394,6 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 		return cost
 	}
 	width := buffers.width()
-	if grouped {
-		// The grouping key tracks block membership only. Reserve the wider
-		// beam for the stages that must distinguish individual colors.
-		width /= 2
-	}
 	if buffers.staged {
 		completionScore = func(key [8]uint16) int {
 			return nxnFiveCenterObjective(key, dbs, faces, dists, goals)
@@ -448,7 +445,7 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	clear(seen.tags)
 	startKey, startHash := pack(start)
 	seen.add(startKey, startHash)
-	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected[:width], buffers.offsets
+	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected, buffers.offsets
 	clear(offsets)
 	minWritten, maxWritten := uint16(len(offsets)-1), uint16(0)
 	bestObjective := completionScore(start)
@@ -473,16 +470,20 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 			// fall by at most one turn. Bound the unread coordinates once
 			// per parent, then reject partial scores before more lookups.
 			var lower [4]uint16
-			if grouped && inverseClosed {
+			var parentA, parentB uint32
+			if grouped {
 				// Either orbit can improve by at most one turn, and the
 				// parity penalty can disappear. Later ties lose to the
 				// candidates already retained in generator order.
 				orbitScore := int(prev.score) - int(prev.key[7]>>15)*16
-				if retained >= width && orbitScore-2*16 >= int(threshold) {
+				if inverseClosed && retained >= width && orbitScore-2*16 >= int(threshold) {
 					continue
 				}
-				groupB := groupMasks[1][prev.key[2]] | groupMasks[1][prev.key[3]]
-				lower[0] = centerDistanceLowerBound(blockDists[1][fiveGroupRank(groupB)])
+				parentA = groupMasks[0][prev.key[0]] | groupMasks[0][prev.key[1]]
+				parentB = groupMasks[1][prev.key[2]] | groupMasks[1][prev.key[3]]
+				if inverseClosed {
+					lower[0] = centerDistanceLowerBound(blockDists[1][fiveGroupRank(parentB)])
+				}
 			} else if canBound {
 				sum := uint16(0)
 				for i := 0; i < len(dists)/2; i++ {
@@ -503,18 +504,13 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 					// can only increase the score, so defer its lookups
 					// until the first orbit could enter the stable beam.
 					parity = prev.key[7]>>15 ^ parityFlip[g]
-					k0, k1 := step[0][prev.key[0]], step[1][prev.key[1]]
-					groupA = groupMasks[0][k0] | groupMasks[0][k1]
+					groupA = groupMoves[0][g].apply(parentA)
 					next.score = (uint16(blockDists[0][fiveGroupRank(groupA)]) + parity) * 16
 					if retained >= width && next.score+lower[0] >= threshold {
 						continue
 					}
-					k2, k3 := step[2][prev.key[2]], step[3][prev.key[3]]
-					groupB = groupMasks[1][k2] | groupMasks[1][k3]
+					groupB = groupMoves[1][g].apply(parentB)
 					next.score += uint16(blockDists[1][fiveGroupRank(groupB)]) * 16
-					next.key[0], next.key[1] = k0, k1
-					next.key[2], next.key[3] = k2, k3
-					next.key[7] = parity << 15
 				} else {
 					// Fixed indices avoid repeated bounds checks for
 					// the usual 1, 2, 4 or 8 color coordinates.
@@ -579,6 +575,13 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 				}
 				if seen.contains(key, hash) || !levelSeen.add(key, hash) {
 					continue
+				}
+				if grouped {
+					// Keep individual colors for the completion objective only
+					// after block scoring and deduplication accept this path.
+					next.key[0], next.key[1] = step[0][prev.key[0]], step[1][prev.key[1]]
+					next.key[2], next.key[3] = step[2][prev.key[2]], step[3][prev.key[3]]
+					next.key[7] = parity << 15
 				}
 				candidates = append(candidates, next)
 				if next.score < minWritten {

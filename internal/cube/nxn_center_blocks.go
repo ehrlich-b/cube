@@ -405,6 +405,39 @@ func (db *centerPatterns) groupDistances(goal uint32, allowed []int) []uint8 {
 
 const fiveGroupCoordinates = 735471 // C(24,8)
 
+// Each row gives the image of one byte of an orbit's 24-bit position mask.
+type centerGroupMove [3][256]uint32
+
+func (m *centerGroupMove) apply(mask uint32) uint32 {
+	return m[0][uint8(mask)] | m[1][uint8(mask>>8)] | m[2][uint8(mask>>16)]
+}
+
+func (t *reductionTables) centerGroupMoves() [2][]centerGroupMove {
+	t.groupMovesOnce.Do(func() {
+		for orbit, o := range t.centers {
+			var local [6 * 5 * 5]uint8
+			for i, pos := range o.positions {
+				local[pos] = uint8(i)
+			}
+			moves := make([]centerGroupMove, len(t.perms))
+			for g, perm := range t.perms {
+				for part := range moves[g] {
+					row := &moves[g][part]
+					var destinations [8]uint32
+					for i, pos := range o.positions[8*part : 8*part+8] {
+						destinations[i] = 1 << local[perm[pos]]
+					}
+					for mask := 1; mask < len(row); mask++ {
+						row[mask] = row[mask&(mask-1)] | destinations[bits.TrailingZeros8(uint8(mask))]
+					}
+				}
+			}
+			t.groupMoves[orbit] = moves
+		}
+	})
+	return t.groupMoves
+}
+
 var fiveChoose = func() [25][9]uint32 {
 	var c [25][9]uint32
 	for n := range c {

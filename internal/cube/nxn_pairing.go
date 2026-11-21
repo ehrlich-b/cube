@@ -3,6 +3,7 @@ package cube
 import (
 	"encoding/binary"
 	"fmt"
+	"math/bits"
 	"sync"
 )
 
@@ -85,6 +86,55 @@ func nxnWingByteMatches(p, want [3]uint64) int {
 	// their total fits in a byte, so multiplication cannot mix the counts.
 	unequal := (((a + b + c) >> 5) * 0x0101010101010101) >> 56
 	return 24 - int(unequal)
+}
+
+type wingActionMask struct {
+	word int
+	bits uint64
+}
+
+// An action with positive gain must fix at least one previously wrong wing.
+// Index actions by the position and label of each such potential match.
+type wingActionIndex [24][24][]wingActionMask
+
+func nxnIndexWingActions(actions []wingAction) *wingActionIndex {
+	index := new(wingActionIndex)
+	for id, a := range actions {
+		word, mask := id/64, uint64(1)<<(id%64)
+		for pos := 0; pos < 24; pos++ {
+			want := int(uint8(a.want[pos/8] >> (8 * (pos % 8))))
+			if want == pos {
+				continue
+			}
+			row := index[pos][want]
+			if len(row) > 0 && row[len(row)-1].word == word {
+				row[len(row)-1].bits |= mask
+			} else {
+				index[pos][want] = append(row, wingActionMask{word, mask})
+			}
+		}
+	}
+	return index
+}
+
+func (index *wingActionIndex) candidates(wings [24]uint8, mask []uint64, ids []int) []int {
+	clear(mask)
+	for pos, wing := range wings {
+		if int(wing) != pos {
+			for _, row := range index[pos][wing] {
+				mask[row.word] |= row.bits
+			}
+		}
+	}
+	// Iterate in the original action order to preserve equal-ratio ties.
+	ids = ids[:0]
+	for word, hits := range mask {
+		for hits != 0 {
+			ids = append(ids, word*64+bits.TrailingZeros64(hits))
+			hits &= hits - 1
+		}
+	}
+	return ids
 }
 
 func (a *wingAction) pairedScore(p, mates [24]uint8) int {
@@ -319,6 +369,16 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 		for _, m := range coordinateMoves {
 			outer = append(outer, nxnWingAction(c.Size, o, []Move{m}))
 		}
+		actionIDs := make([]int, len(actions))
+		for i := range actionIDs {
+			actionIDs[i] = i
+		}
+		var candidateIndex *wingActionIndex
+		var candidateMask []uint64
+		if c.Size == 5 {
+			candidateIndex = nxnIndexWingActions(actions)
+			candidateMask = make([]uint64, (len(actions)+63)/64)
+		}
 		for score(state) < 24 {
 			before, bestGain, bestCost := score(state), 0, 1
 			var best []Move
@@ -336,7 +396,10 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 					}
 					pairs = nxnPackWings(paired)
 				}
-				for i := range actions {
+				if candidateIndex != nil {
+					actionIDs = candidateIndex.candidates(pre, candidateMask, actionIDs)
+				}
+				for _, i := range actionIDs {
 					a := &actions[i]
 					matched := 0
 					if natural {

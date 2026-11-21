@@ -33,6 +33,8 @@ type reductionTables struct {
 	perms           []Permutation
 	patternsOnce    sync.Once
 	patterns        []*centerPatterns
+	groupMovesOnce  sync.Once
+	groupMoves      [2][]centerGroupMove
 	blocksOnce      sync.Once
 	blocks          []centerBlockAction
 	blockInfluences [144][6][]uint32
