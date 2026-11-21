@@ -3,7 +3,6 @@
 package cube
 
 import (
-	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -78,13 +77,13 @@ func TestCacheReadOnlyContract(t *testing.T) {
 			if phase1LargeDB.Load() != beforeLarge {
 				t.Fatal("solve initialized optional large tables")
 			}
-			err = saveCoordinateBytes(marked)
+			err = saveCoordinateTables(asset)
 			if scenario == "absent" {
 				if err != nil {
 					t.Fatalf("writable cache: %v", err)
 				}
 				data, err := os.ReadFile(coordinateCachePath())
-				if err != nil || !bytes.Equal(data, marked) {
+				if err != nil || len(data) == 0 {
 					t.Fatalf("cache contents: %v", err)
 				}
 				loaded := loadCoordinateTables()
