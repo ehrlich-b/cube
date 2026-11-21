@@ -416,19 +416,18 @@ var fiveChoose = func() [25][9]uint32 {
 	return c
 }()
 
-var fiveGroupRankTables = func() [9][4096]uint32 {
-	var table [9][4096]uint32
-	for offset := 0; offset <= 8; offset++ {
-		for mask := 1; mask < 4096; mask++ {
-			k := offset + 1
-			v := uint32(0)
-			for m := uint32(mask); m != 0; m &= m - 1 {
-				if k <= 8 {
-					v += fiveChoose[12+bits.TrailingZeros32(m)][k]
-				}
-				k++
-			}
-			table[offset][mask] = v
+var fiveHighRank = func() [4096]uint32 {
+	var table [4096]uint32
+	for mask := 1; mask < len(table); mask++ {
+		// A group always contains eight centers. The upper half therefore
+		// determines how many lower positions precede it in the rank.
+		k := 9 - bits.OnesCount(uint(mask))
+		if k < 1 {
+			continue
+		}
+		for m := uint32(mask); m != 0; m &= m - 1 {
+			table[mask] += fiveChoose[12+bits.TrailingZeros32(m)][k]
+			k++
 		}
 	}
 	return table
@@ -447,9 +446,9 @@ var fiveLowRank = func() [4096]uint32 {
 	return table
 }()
 
+// fiveGroupRank gives the combinadic rank of eight bits in a 24-bit mask.
 func fiveGroupRank(mask uint32) uint32 {
-	low := mask & 4095
-	return fiveLowRank[low] + fiveGroupRankTables[bits.OnesCount32(low)][mask>>12]
+	return fiveLowRank[mask&4095] + fiveHighRank[(mask>>12)&4095]
 }
 
 // Opposite-color membership has C(24,8) states per center orbit. Keep these

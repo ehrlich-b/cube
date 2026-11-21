@@ -358,15 +358,17 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	}
 
 	var blockDists [2][]uint8
+	var groupMasks [2][]uint32
 	if grouped {
 		for orbit, db := range dbs {
 			blockDists[orbit] = db.blockDistances(goals[orbit*len(faces)], allowed)
+			groupMasks[orbit] = db.masks
 		}
 	}
 	score := func(key [8]uint16) uint16 {
 		if grouped {
-			a := dbs[0].masks[key[0]] | dbs[0].masks[key[1]]
-			b := dbs[1].masks[key[2]] | dbs[1].masks[key[3]]
+			a := groupMasks[0][key[0]] | groupMasks[0][key[1]]
+			b := groupMasks[1][key[2]] | groupMasks[1][key[3]]
 			parity := key[7] >> 15
 			return (uint16(blockDists[0][fiveGroupRank(a)]) +
 				uint16(blockDists[1][fiveGroupRank(b)]) + parity) * 16
@@ -409,11 +411,11 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	for _, move := range allowed {
 		allowedTurns[move] = true
 	}
-	canBound := !preferPlacements && !grouped
+	inverseClosed := true
 	var parityFlip [128]uint16
 	for g, move := range allowed {
 		if move%3 != 1 && !allowedTurns[move/3*3+2-move%3] {
-			canBound = false
+			inverseClosed = false
 		}
 		for i := range dists {
 			transitions[g][i] = dbs[i/len(faces)].next[move]
@@ -423,12 +425,13 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 			parityFlip[move] = 1
 		}
 	}
+	canBound := !preferPlacements && !grouped && inverseClosed
 
 	pack := centerPackedKey
 	if grouped {
 		pack = func(key [8]uint16) ([2]uint64, uint64) {
-			a := dbs[0].masks[key[0]] | dbs[0].masks[key[1]]
-			b := dbs[1].masks[key[2]] | dbs[1].masks[key[3]]
+			a := groupMasks[0][key[0]] | groupMasks[0][key[1]]
+			b := groupMasks[1][key[2]] | groupMasks[1][key[3]]
 			return centerPackedGroup(a, b, key[7]>>15)
 		}
 	}
@@ -457,24 +460,33 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 		threshold, retained := uint16(len(offsets)-1), 0
 		for _, parent := range beam {
 			prev := nodes[parent]
+			prevFamily := int(prev.move) / 3
+			if prev.move < 0 {
+				prevFamily = -1
+			}
 			// With inverse-closed generators, a coordinate's distance can
 			// fall by at most one turn. Bound the unread coordinates once
 			// per parent, then reject partial scores before more lookups.
 			var lower [4]uint16
-			if canBound {
+			if grouped && inverseClosed {
+				// Either orbit can improve by at most one turn, and the
+				// parity penalty can disappear. Later ties lose to the
+				// candidates already retained in generator order.
+				orbitScore := int(prev.score) - int(prev.key[7]>>15)*16
+				if retained >= width && orbitScore-2*16 >= int(threshold) {
+					continue
+				}
+				groupB := groupMasks[1][prev.key[2]] | groupMasks[1][prev.key[3]]
+				lower[0] = centerDistanceLowerBound(blockDists[1][fiveGroupRank(groupB)])
+			} else if canBound {
 				sum := uint16(0)
 				for i := 0; i < len(dists)/2; i++ {
-					h := scores[i][prev.key[i]] >> 4
-					if h == 255 {
-						sum += 255 * 16 // An unreachable component stays unreachable.
-					} else if h > 0 {
-						sum += (h - 1) * 16
-					}
+					sum += centerDistanceLowerBound(uint8(scores[i][prev.key[i]] >> 4))
 					lower[i] = sum
 				}
 			}
 			for moveIndex, g := range allowed {
-				if prev.move >= 0 && g/3 == int(prev.move)/3 {
+				if g/3 == prevFamily {
 					continue
 				}
 				next := centerSearchNode{parent: int32(parent), move: int16(g)}
@@ -487,15 +499,17 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 					// until the first orbit could enter the stable beam.
 					parity = prev.key[7]>>15 ^ parityFlip[g]
 					k0, k1 := step[0][prev.key[0]], step[1][prev.key[1]]
-					groupA = dbs[0].masks[k0] | dbs[0].masks[k1]
+					groupA = groupMasks[0][k0] | groupMasks[0][k1]
 					next.score = (uint16(blockDists[0][fiveGroupRank(groupA)]) + parity) * 16
-					if retained >= width && next.score >= threshold {
+					if retained >= width && next.score+lower[0] >= threshold {
 						continue
 					}
 					k2, k3 := step[2][prev.key[2]], step[3][prev.key[3]]
-					groupB = dbs[1].masks[k2] | dbs[1].masks[k3]
+					groupB = groupMasks[1][k2] | groupMasks[1][k3]
 					next.score += uint16(blockDists[1][fiveGroupRank(groupB)]) * 16
-					next.key = [8]uint16{k0, k1, k2, k3, 0, 0, 0, parity << 15}
+					next.key[0], next.key[1] = k0, k1
+					next.key[2], next.key[3] = k2, k3
+					next.key[7] = parity << 15
 				} else {
 					// Fixed indices avoid repeated bounds checks for
 					// the usual 1, 2, 4 or 8 color coordinates.
@@ -611,6 +625,14 @@ centerResult:
 		part[len(part)-1-i] = m
 	}
 	return part
+}
+
+func centerDistanceLowerBound(distance uint8) uint16 {
+	if distance > 0 && distance < 255 {
+		return (uint16(distance) - 1) * 16
+	}
+	// An unreachable component stays unreachable.
+	return uint16(distance) * 16
 }
 
 // Integer scores allow a stable counting selection instead of sorting tens
