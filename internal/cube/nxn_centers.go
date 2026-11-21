@@ -392,6 +392,11 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 		return cost
 	}
 	width := buffers.width()
+	if grouped {
+		// The grouping key tracks block membership only. Reserve the wider
+		// beam for the stages that must distinguish individual colors.
+		width /= 2
+	}
 	if buffers.staged {
 		completionScore = func(key [8]uint16) int {
 			return nxnFiveCenterObjective(key, dbs, faces, dists, goals)
@@ -443,7 +448,7 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	clear(seen.tags)
 	startKey, startHash := pack(start)
 	seen.add(startKey, startHash)
-	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected, buffers.offsets
+	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected[:width], buffers.offsets
 	clear(offsets)
 	minWritten, maxWritten := uint16(len(offsets)-1), uint16(0)
 	bestObjective := completionScore(start)
