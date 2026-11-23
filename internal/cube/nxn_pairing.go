@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/bits"
-	"sync"
 )
 
 type wingAction struct {
@@ -359,11 +358,11 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 		}
 		o.actionsOnce.Do(func() { o.actions = nxnPairingActions(c.Size, o) })
 		actions := o.actions
-		var freeSlices [][]wingAction
+		var five *fiveWingPairing
 		if c.Size == 5 {
-			fiveWingActions.once.Do(func() { fiveWingActions.actions = nxnFiveWidePairingActions(o) })
-			actions = append(append([]wingAction(nil), actions...), fiveWingActions.actions...)
-			freeSlices = nxnFreeSliceGroups(actions)
+			o.fiveOnce.Do(func() { o.fivePairing = nxnFiveWingPairing(o) })
+			five = o.fivePairing
+			actions = five.actions
 		}
 		var outer []wingAction
 		for _, m := range coordinateMoves {
@@ -373,10 +372,11 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 		for i := range actionIDs {
 			actionIDs[i] = i
 		}
-		var candidateIndex *wingActionIndex
+		type insertion struct{ id, matched int }
+		var firstInsertions []insertion
 		var candidateMask []uint64
-		if c.Size == 5 {
-			candidateIndex = nxnIndexWingActions(actions)
+		if five != nil {
+			firstInsertions = make([]insertion, len(five.groups))
 			candidateMask = make([]uint64, (len(actions)+63)/64)
 		}
 		for score(state) < 24 {
@@ -396,8 +396,9 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 					}
 					pairs = nxnPackWings(paired)
 				}
-				if candidateIndex != nil {
-					actionIDs = candidateIndex.candidates(pre, candidateMask, actionIDs)
+				if five != nil {
+					clear(firstInsertions)
+					actionIDs = five.index.candidates(pre, candidateMask, actionIDs)
 				}
 				for _, i := range actionIDs {
 					a := &actions[i]
@@ -412,32 +413,43 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 						bestGain, bestCost, bestState = gain, cost, nxnWingAfter(pre, *a)
 						best = append(append([]Move{}, setup...), a.moves...)
 					}
+					if five != nil && gain > 0 {
+						if group := five.actionGroup[i]; group >= 0 && matched > firstInsertions[group].matched {
+							firstInsertions[group] = insertion{i, matched}
+						}
+					}
+				}
+				if five == nil {
+					return
 				}
 				// Keep the slice open between extractions: adjacent inverse
 				// slice turns cancel, so several wings share the same setup.
-				for _, group := range freeSlices {
-					current := pre
-					var sequence []Move
-					lastMatched := before
-					for step := 0; step < 5; step++ {
+				for groupID, first := range firstInsertions {
+					if first.matched == 0 {
+						continue
+					}
+					// A group's first action is already scored above. The
+					// index includes every positive gain, in generator order.
+					a := &actions[first.id]
+					current := nxnWingAfter(pre, *a)
+					var buffer [19]Move // at most five insertions and two opening/closing turns
+					sequence := append(buffer[:0], a.moves...)
+					opening := (len(a.moves) - 3) / 2
+					lastMatched := first.matched
+					for step := 1; step < 5; step++ {
 						packed := nxnPackWings(current)
 						chosen, matched := -1, lastMatched
-						for id := range group {
-							if value := group[id].fixedScore(packed); value > matched {
+						for _, id := range five.groups[groupID] {
+							if value := actions[id].fixedScore(packed); value > matched {
 								chosen, matched = id, value
 							}
 						}
 						if chosen < 0 {
 							break
 						}
-						a := &group[chosen]
+						a := &actions[chosen]
 						current = nxnWingAfter(current, *a)
-						if step == 0 {
-							sequence = append(sequence, a.moves...)
-						} else {
-							opening := (len(a.moves) - 3) / 2
-							sequence = append(sequence[:len(sequence)-opening], a.moves[opening:]...)
-						}
+						sequence = append(sequence[:len(sequence)-opening], a.moves[opening:]...)
 						gain, cost := matched-before, len(setup)+len(sequence)
 						if gain*bestCost > bestGain*cost {
 							bestGain, bestCost, bestState = gain, cost, current
@@ -446,7 +458,6 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 						lastMatched = matched
 					}
 				}
-
 			}
 			consider(state, nil)
 			for i, a := range outer {
@@ -536,10 +547,10 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 // These actions each restore center colors, but consecutive insertions with
 // the same free slice need only one opening and one closing turn. Group by
 // the physical slice and direction; never cross a playback checkpoint.
-func nxnFreeSliceGroups(actions []wingAction) [][]wingAction {
-	var groups [][]wingAction
+func nxnFreeSliceGroups(actions []wingAction) [][]int {
+	var groups [][]int
 	var slices [][2]Move
-	for _, a := range actions {
+	for id, a := range actions {
 		if len(a.moves) != 5 && len(a.moves) != 7 || a.moves[0].Layer == 0 && !a.moves[0].Wide {
 			continue
 		}
@@ -559,14 +570,31 @@ func nxnFreeSliceGroups(actions []wingAction) [][]wingAction {
 			slices = append(slices, opening)
 			groups = append(groups, nil)
 		}
-		groups[at] = append(groups[at], a)
+		groups[at] = append(groups[at], id)
 	}
 	return groups
 }
 
-var fiveWingActions struct {
-	once    sync.Once
-	actions []wingAction
+type fiveWingPairing struct {
+	actions     []wingAction
+	index       *wingActionIndex
+	groups      [][]int
+	actionGroup []int
+}
+
+func nxnFiveWingPairing(o *reductionOrbit) *fiveWingPairing {
+	actions := append(append([]wingAction(nil), o.actions...), nxnFiveWidePairingActions(o)...)
+	groups := nxnFreeSliceGroups(actions)
+	actionGroup := make([]int, len(actions))
+	for i := range actionGroup {
+		actionGroup[i] = -1
+	}
+	for group, ids := range groups {
+		for _, id := range ids {
+			actionGroup[id] = group
+		}
+	}
+	return &fiveWingPairing{actions, nxnIndexWingActions(actions), groups, actionGroup}
 }
 
 // Wide free slices can transfer several wings together. Their middle layer
@@ -575,6 +603,13 @@ var fiveWingActions struct {
 func nxnFiveWidePairingActions(o *reductionOrbit) []wingAction {
 	var actions []wingAction
 	seen := map[[48]uint8]bool{}
+	home, reduced := NewCube(5), NewCube(3)
+	var midges [24]int
+	for i, pair := range edgeFacelets {
+		for j, p := range pair {
+			midges[2*i+j] = int(p.Face)*25 + p.Row*10 + p.Col*2
+		}
+	}
 
 	var openings [][]Move
 	for axis := Front; axis <= Down; axis++ {
@@ -613,10 +648,14 @@ func nxnFiveWidePairingActions(o *reductionOrbit) []wingAction {
 						if !nxnPreservesCenterColors(5, p) {
 							continue
 						}
-						home := NewCube(5)
-						after := home.clone()
-						_ = nxnApplyMoves(after, moves)
-						targets, err := nxnWingPermutation(home, nxnReducedSeed(after), o)
+						// The composed permutation already contains the
+						// midges. Project their colors without replaying the
+						// sequence or allocating a cube for every action.
+						for _, src := range midges {
+							f, row, col := indexToCoord(p[src], 5)
+							reduced.Faces[f][row/2][col/2] = nxnColor(home, src)
+						}
+						targets, err := nxnWingPermutation(home, reduced, o)
 						if err != nil {
 							continue
 						}

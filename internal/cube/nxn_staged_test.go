@@ -198,7 +198,7 @@ func TestFiveMultiWingActionsReplay(t *testing.T) {
 		t.Fatal("no multi-wing actions generated")
 	}
 	for _, group := range nxnFreeSliceGroups(actions) {
-		a, b := group[0], group[len(group)-1]
+		a, b := actions[group[0]], actions[group[len(group)-1]]
 		opening := (len(a.moves) - 3) / 2
 		moves := append(append([]Move{}, a.moves[:len(a.moves)-opening]...), b.moves[opening:]...)
 		after := c.clone()

@@ -23,6 +23,8 @@ type reductionOrbit struct {
 	costs       []uint8         // immutable costs from the embedded setup trees
 	actionsOnce sync.Once
 	actions     []wingAction
+	fiveOnce    sync.Once
+	fivePairing *fiveWingPairing
 }
 
 type reductionTables struct {
