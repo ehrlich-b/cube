@@ -10,7 +10,11 @@ import (
 // These small, in-memory pattern databases guide searches for opposite center
 // blocks on 4x4/5x5. Once U/D are complete, only outer turns and horizontal
 // slices are allowed. Center cycles finish any remaining bars before pairing.
-const nxnCenterCoordinates = 10626
+const (
+	nxnCenterCoordinates      = 10626
+	centerSearchDepth         = 36
+	centerGroupDistanceWeight = 32
+)
 
 type centerPatterns struct {
 	masks     []uint32
@@ -144,10 +148,10 @@ type centerSearchBuffers struct {
 func (b *centerSearchBuffers) init(allowed int) {
 	width := b.width()
 	if b.nodes == nil {
-		b.nodes = make([]centerSearchNode, 1, 1+width*36)
+		b.nodes = make([]centerSearchNode, 1, 1+width*centerSearchDepth)
 		b.selected = make([]centerSearchNode, width)
 		b.beam = make([]int, 1, width)
-		b.seen = newCenterKeySet(1 + width*36)
+		b.seen = newCenterKeySet(1 + width*centerSearchDepth)
 		b.offsets = make([]int, 8*(255*16+4)+1)
 	}
 	if cap(b.candidates) < width*allowed {
@@ -164,11 +168,17 @@ type centerKeySet struct {
 }
 
 func newCenterKeySet(max int) centerKeySet {
-	size := 1
-	for size < max*2 {
-		size *= 2
-	}
+	size := centerKeySetSize(max)
 	return centerKeySet{make([][2]uint64, size), make([]uint8, size)}
+}
+
+func centerKeySetSize(max int) int {
+	return 1 << bits.Len(uint(2*max-1))
+}
+
+func (s centerKeySet) forEntries(max int) centerKeySet {
+	size := centerKeySetSize(max)
+	return centerKeySet{s.keys[:size], s.tags[:size]}
 }
 
 func centerPackedKey(key [8]uint16) ([2]uint64, uint64) {
@@ -213,10 +223,10 @@ func (s *centerKeySet) add(key [2]uint64, hash uint64) bool {
 
 func nxnCenterBlocks(c *Cube, t *reductionTables) ([]Move, error) {
 	var buffers centerSearchBuffers
-	return nxnCenterBlocksOrdered(c, t, nil, &buffers, false)
+	return nxnCenterBlocksOrdered(c, t, nil, &buffers, false, false)
 }
 
-func nxnCenterBlocksOrdered(c *Cube, t *reductionTables, stages [][]Face, buffers *centerSearchBuffers, lockedUD bool) ([]Move, error) {
+func nxnCenterBlocksOrdered(c *Cube, t *reductionTables, stages [][]Face, buffers *centerSearchBuffers, lockedUD, sideGroupingDone bool) ([]Move, error) {
 	if c.Size >= 6 {
 		return nxnBulkCenters(c, t)
 	}
@@ -246,10 +256,8 @@ func nxnCenterBlocksOrdered(c *Cube, t *reductionTables, stages [][]Face, buffer
 	for _, faces := range stages {
 		allowed := nxnAllowedCenterMoves(t, locked[Down])
 
-		if buffers.staged && len(faces) == 2 {
-			buffers.grouped = true
-			group := nxnSearchCentersWeighted(c, t, patterns, faces, allowed, buffers, false)
-			buffers.grouped = false
+		if buffers.staged && len(faces) == 2 && !sideGroupingDone {
+			group := nxnSearchCenterGroups(c, t, faces, allowed, buffers)
 			if err := nxnApplyMoves(c, group); err != nil {
 				return nil, err
 			}
@@ -275,6 +283,13 @@ func nxnCenterBlocksOrdered(c *Cube, t *reductionTables, stages [][]Face, buffer
 		}
 	}
 	return moves, nil
+}
+
+func nxnSearchCenterGroups(c *Cube, t *reductionTables, faces []Face, allowed []int, buffers *centerSearchBuffers) []Move {
+	buffers.grouped = true
+	moves := nxnSearchCentersWeighted(c, t, t.patterns, faces, allowed, buffers, false)
+	buffers.grouped = false
+	return moves
 }
 
 func nxnAllowedCenterMoves(t *reductionTables, lockedUD bool) []int {
@@ -360,10 +375,12 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	var blockDists [2][]uint8
 	var groupMasks [2][]uint32
 	var groupMoves [2][]centerGroupMove
+	var groupGoals [2]uint32
 	if grouped {
 		groupMoves = t.centerGroupMoves()
 		for orbit, db := range dbs {
-			blockDists[orbit] = db.blockDistances(goals[orbit*len(faces)], allowed)
+			groupGoals[orbit] = goals[orbit*len(faces)]
+			blockDists[orbit] = db.blockDistances(groupGoals[orbit], allowed)
 			groupMasks[orbit] = db.masks
 		}
 	}
@@ -372,8 +389,8 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 			a := groupMasks[0][key[0]] | groupMasks[0][key[1]]
 			b := groupMasks[1][key[2]] | groupMasks[1][key[3]]
 			parity := key[7] >> 15
-			return (uint16(blockDists[0][fiveGroupRank(a)]) +
-				uint16(blockDists[1][fiveGroupRank(b)]) + parity) * 16
+			return centerGroupScore(a, groupGoals[0], blockDists[0]) +
+				centerGroupScore(b, groupGoals[1], blockDists[1]) + parity*centerGroupDistanceWeight
 		}
 		h := uint16(0)
 		for i := range dists {
@@ -394,7 +411,17 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 		return cost
 	}
 	width := buffers.width()
-	if buffers.staged {
+	if grouped {
+		// Group coordinates track membership, while the subsequent split
+		// still needs the wider beam to place individual colors.
+		width /= 2
+	}
+	if requireEven {
+		// After U/D are locked, opposite side groups are complements.
+		// Score an unfinished side grouping by membership as well, so
+		// either side yields the same prefix for the two color orders.
+		completionScore = func(key [8]uint16) int { return int(score(key)) }
+	} else if buffers.staged {
 		completionScore = func(key [8]uint16) int {
 			return nxnFiveCenterObjective(key, dbs, faces, dists, goals)
 		}
@@ -404,7 +431,7 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 		pathCost = 1
 	}
 	startScore := score(start)
-	if startScore == 0 {
+	if startScore == 0 || len(allowed) == 0 {
 		return nil
 	}
 	buffers.init(len(allowed))
@@ -441,15 +468,17 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	nodes[0] = centerSearchNode{key: start, parent: -1, move: -1, score: startScore}
 	beam, best := buffers.beam[:1], 0
 	beam[0] = 0
-	seen, levelSeen := &buffers.seen, &buffers.level
+	// Use only as much of the reused hash storage as this stage needs.
+	seen := buffers.seen.forEntries(1 + width*centerSearchDepth)
+	levelSeen := buffers.level.forEntries(width * len(allowed))
 	clear(seen.tags)
 	startKey, startHash := pack(start)
 	seen.add(startKey, startHash)
-	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected, buffers.offsets
+	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected[:width], buffers.offsets
 	clear(offsets)
 	minWritten, maxWritten := uint16(len(offsets)-1), uint16(0)
 	bestObjective := completionScore(start)
-	for depth := 0; depth < 36 && nodes[best].score != 0; depth++ {
+	for depth := 0; depth < centerSearchDepth && nodes[best].score != 0; depth++ {
 		if finishAware && !buffers.staged && (depth+1)*pathCost >= bestObjective {
 			break
 		}
@@ -475,19 +504,19 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 				// Either orbit can improve by at most one turn, and the
 				// parity penalty can disappear. Later ties lose to the
 				// candidates already retained in generator order.
-				orbitScore := int(prev.score) - int(prev.key[7]>>15)*16
-				if inverseClosed && retained >= width && orbitScore-2*16 >= int(threshold) {
+				orbitDistance := int(prev.score/centerGroupDistanceWeight) - int(prev.key[7]>>15)
+				if inverseClosed && retained >= width && (orbitDistance-2)*centerGroupDistanceWeight >= int(threshold) {
 					continue
 				}
 				parentA = groupMasks[0][prev.key[0]] | groupMasks[0][prev.key[1]]
 				parentB = groupMasks[1][prev.key[2]] | groupMasks[1][prev.key[3]]
 				if inverseClosed {
-					lower[0] = centerDistanceLowerBound(blockDists[1][fiveGroupRank(parentB)])
+					lower[0] = centerGroupDistanceWeight * centerDistanceLowerBound(blockDists[1][fiveGroupRank(parentB)])
 				}
 			} else if canBound {
 				sum := uint16(0)
 				for i := 0; i < len(dists)/2; i++ {
-					sum += centerDistanceLowerBound(uint8(scores[i][prev.key[i]] >> 4))
+					sum += 16 * centerDistanceLowerBound(uint8(scores[i][prev.key[i]]>>4))
 					lower[i] = sum
 				}
 			}
@@ -505,12 +534,12 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 					// until the first orbit could enter the stable beam.
 					parity = prev.key[7]>>15 ^ parityFlip[g]
 					groupA = groupMoves[0][g].apply(parentA)
-					next.score = (uint16(blockDists[0][fiveGroupRank(groupA)]) + parity) * 16
+					next.score = centerGroupScore(groupA, groupGoals[0], blockDists[0]) + parity*centerGroupDistanceWeight
 					if retained >= width && next.score+lower[0] >= threshold {
 						continue
 					}
 					groupB = groupMoves[1][g].apply(parentB)
-					next.score += uint16(blockDists[1][fiveGroupRank(groupB)]) * 16
+					next.score += centerGroupScore(groupB, groupGoals[1], blockDists[1])
 				} else {
 					// Fixed indices avoid repeated bounds checks for
 					// the usual 1, 2, 4 or 8 color coordinates.
@@ -635,12 +664,18 @@ centerResult:
 	return part
 }
 
+func centerGroupScore(mask, goal uint32, distances []uint8) uint16 {
+	// Prefer fewer misplaced centers at equal pattern distance. Both
+	// eight-center orbits together contribute fewer than 32 misplaced pieces.
+	return uint16(distances[fiveGroupRank(mask)])*centerGroupDistanceWeight + uint16(bits.OnesCount32(mask&^goal))
+}
+
 func centerDistanceLowerBound(distance uint8) uint16 {
 	if distance > 0 && distance < 255 {
-		return (uint16(distance) - 1) * 16
+		return uint16(distance) - 1
 	}
 	// An unreachable component stays unreachable.
-	return uint16(distance) * 16
+	return uint16(distance)
 }
 
 // Integer scores allow a stable counting selection instead of sorting tens
@@ -759,7 +794,7 @@ func nxnColorCycles(c *Cube, t *reductionTables, o *reductionOrbit, faces []Face
 func nxnReduceOrdered(c *Cube, t *reductionTables, checkpoint func(string, []Move), initial ...Move) ([]Move, *Cube, error) {
 	var buffers centerSearchBuffers
 	common := c.clone()
-	prefix, err := nxnCenterBlocksOrdered(common, t, [][]Face{{Up, Down}}, &buffers, false)
+	prefix, err := nxnCenterBlocksOrdered(common, t, [][]Face{{Up, Down}}, &buffers, false, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -768,8 +803,17 @@ func nxnReduceOrdered(c *Cube, t *reductionTables, checkpoint func(string, []Mov
 		{{Front, Back}, {Front, Back, Left, Right}},
 		{{Up}, {Up, Down}, {Left}, {Left, Right}, {Left, Right, Front, Back}},
 	}
-	if c.Size == 5 {
+	shareSideBlocks := c.Size == 5
+	if shareSideBlocks {
 		orders = orders[:2]
+		// With U/D locked, each movable center on the sides belongs to
+		// either L/R or F/B. Placing either group places its complement
+		// too, before the two orders split the groups into individual bars.
+		block := nxnSearchCenterGroups(common, t, []Face{Left, Right}, nxnAllowedCenterMoves(t, true), &buffers)
+		if err := nxnApplyMoves(common, block); err != nil {
+			return nil, nil, err
+		}
+		prefix = append(prefix, block...)
 	}
 	var best []Move
 	var bestCube, bestReduced *Cube
@@ -780,7 +824,7 @@ func nxnReduceOrdered(c *Cube, t *reductionTables, checkpoint func(string, []Mov
 		if i == 2 {
 			work, centers = c.clone(), nil
 		}
-		part, err := nxnCenterBlocksOrdered(work, t, order, &buffers, i != 2)
+		part, err := nxnCenterBlocksOrdered(work, t, order, &buffers, i != 2, shareSideBlocks)
 		if err != nil {
 			return nil, nil, err
 		}

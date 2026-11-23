@@ -54,13 +54,20 @@ func TestNxNReductionRanksEmittedStages(t *testing.T) {
 				// The prefix is solved separately in the first two orders.
 				var centers []Move
 				if i < 2 {
-					centers, err = nxnCenterBlocksOrdered(work, tables, order[:1], &buffers, false)
+					centers, err = nxnCenterBlocksOrdered(work, tables, order[:1], &buffers, false, false)
 					if err != nil {
 						t.Fatal(err)
 					}
 					order = order[1:]
 				}
-				part, err := nxnCenterBlocksOrdered(work, tables, order, &buffers, i != 2)
+				if n == 5 {
+					group := nxnSearchCenterGroups(work, tables, []Face{Left, Right}, nxnAllowedCenterMoves(tables, true), &buffers)
+					if err := work.ApplyMoves(group); err != nil {
+						t.Fatal(err)
+					}
+					centers = append(centers, group...)
+				}
+				part, err := nxnCenterBlocksOrdered(work, tables, order, &buffers, i != 2, n == 5)
 				if err != nil {
 					t.Fatal(err)
 				}
