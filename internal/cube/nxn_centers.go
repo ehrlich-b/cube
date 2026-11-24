@@ -140,6 +140,7 @@ type centerSearchBuffers struct {
 	nodes, candidates, selected []centerSearchNode
 	beam                        []int
 	seen, level                 centerKeySet
+	groupSeen, groupLevel       centerGroupKeySet
 	offsets                     []int
 	staged                      bool
 	grouped                     bool
@@ -151,12 +152,21 @@ func (b *centerSearchBuffers) init(allowed int) {
 		b.nodes = make([]centerSearchNode, 1, 1+width*centerSearchDepth)
 		b.selected = make([]centerSearchNode, width)
 		b.beam = make([]int, 1, width)
-		b.seen = newCenterKeySet(1 + width*centerSearchDepth)
 		b.offsets = make([]int, 8*(255*16+4)+1)
 	}
 	if cap(b.candidates) < width*allowed {
 		b.candidates = make([]centerSearchNode, 0, width*allowed)
-		b.level = newCenterKeySet(width * allowed)
+	}
+	if b.grouped {
+		b.groupSeen = b.groupSeen.reserve(1 + width/2*centerSearchDepth)
+		b.groupLevel = b.groupLevel.reserve(width / 2 * allowed)
+	} else {
+		if len(b.seen.tags) == 0 {
+			b.seen = newCenterKeySet(1 + width*centerSearchDepth)
+		}
+		if len(b.level.tags) < centerKeySetSize(width*allowed) {
+			b.level = newCenterKeySet(width * allowed)
+		}
 	}
 }
 
@@ -189,11 +199,32 @@ func centerPackedKey(key [8]uint16) ([2]uint64, uint64) {
 	return [2]uint64{a, b}, h ^ h>>32
 }
 
-func centerPackedGroup(a, b uint32, parity uint16) ([2]uint64, uint64) {
-	key := uint64(a) | uint64(b)<<24 | uint64(parity)<<63
+// Two 24-bit masks and a parity bit fit into one cell, including a nonzero
+// marker. A probe can check for a match and for an empty slot in one load.
+type centerGroupKeySet []uint64
+
+func (s centerGroupKeySet) reserve(max int) centerGroupKeySet {
+	size := centerKeySetSize(max)
+	if cap(s) < size {
+		return make(centerGroupKeySet, size)
+	}
+	return s[:size]
+}
+
+func centerPackedGroup(a, b uint32, parity uint16) (uint64, uint64) {
+	key := uint64(a) | uint64(b)<<24 | uint64(parity)<<48 | 1<<49
 	hash := key * 0xbf58476d1ce4e5b9
 	hash = (hash ^ hash>>32) * 0x94d049bb133111eb
-	return [2]uint64{key, 0}, hash ^ hash>>32
+	return key, hash ^ hash>>32
+}
+
+func (s centerGroupKeySet) slot(key, hash uint64) int {
+	mask := len(s) - 1
+	at := int(hash) & mask
+	for s[at] != 0 && s[at] != key {
+		at = (at + 1) & mask
+	}
+	return at
 }
 
 func (s *centerKeySet) slot(key [2]uint64, hash uint64) int {
@@ -456,24 +487,26 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	}
 	canBound := !preferPlacements && !grouped && inverseClosed
 
-	pack := centerPackedKey
-	if grouped {
-		pack = func(key [8]uint16) ([2]uint64, uint64) {
-			a := groupMasks[0][key[0]] | groupMasks[0][key[1]]
-			b := groupMasks[1][key[2]] | groupMasks[1][key[3]]
-			return centerPackedGroup(a, b, key[7]>>15)
-		}
-	}
 	nodes := buffers.nodes[:1]
 	nodes[0] = centerSearchNode{key: start, parent: -1, move: -1, score: startScore}
 	beam, best := buffers.beam[:1], 0
 	beam[0] = 0
 	// Use only as much of the reused hash storage as this stage needs.
-	seen := buffers.seen.forEntries(1 + width*centerSearchDepth)
-	levelSeen := buffers.level.forEntries(width * len(allowed))
-	clear(seen.tags)
-	startKey, startHash := pack(start)
-	seen.add(startKey, startHash)
+	var seen, levelSeen centerKeySet
+	groupSeen, groupLevel := buffers.groupSeen, buffers.groupLevel
+	if grouped {
+		clear(groupSeen)
+		a := groupMasks[0][start[0]] | groupMasks[0][start[1]]
+		b := groupMasks[1][start[2]] | groupMasks[1][start[3]]
+		key, hash := centerPackedGroup(a, b, start[7]>>15)
+		groupSeen[groupSeen.slot(key, hash)] = key
+	} else {
+		seen = buffers.seen.forEntries(1 + width*centerSearchDepth)
+		levelSeen = buffers.level.forEntries(width * len(allowed))
+		clear(seen.tags)
+		key, hash := centerPackedKey(start)
+		seen.add(key, hash)
+	}
 	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected[:width], buffers.offsets
 	clear(offsets)
 	minWritten, maxWritten := uint16(len(offsets)-1), uint16(0)
@@ -483,7 +516,11 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 			break
 		}
 		candidates := candidateBuffer[:0]
-		clear(levelSeen.tags)
+		if grouped {
+			clear(groupLevel)
+		} else {
+			clear(levelSeen.tags)
+		}
 		if minWritten <= maxWritten {
 			clear(offsets[minWritten : maxWritten+1])
 		}
@@ -595,22 +632,29 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 				if retained >= width && next.score >= threshold {
 					continue
 				}
-				var key [2]uint64
-				var hash uint64
 				if grouped {
-					key, hash = centerPackedGroup(groupA, groupB, parity)
-				} else {
-					key, hash = centerPackedKey(next.key)
-				}
-				if seen.contains(key, hash) || !levelSeen.add(key, hash) {
-					continue
-				}
-				if grouped {
+					if groupA == parentA && groupB == parentB && parity == prev.key[7]>>15 {
+						continue
+					}
+					key, hash := centerPackedGroup(groupA, groupB, parity)
+					slot := groupLevel.slot(key, hash)
+					if groupLevel[slot] != 0 {
+						continue
+					}
+					groupLevel[slot] = key
+					if groupSeen[groupSeen.slot(key, hash)] != 0 {
+						continue
+					}
 					// Keep individual colors for the completion objective only
 					// after block scoring and deduplication accept this path.
 					next.key[0], next.key[1] = step[0][prev.key[0]], step[1][prev.key[1]]
 					next.key[2], next.key[3] = step[2][prev.key[2]], step[3][prev.key[3]]
 					next.key[7] = parity << 15
+				} else {
+					key, hash := centerPackedKey(next.key)
+					if !levelSeen.add(key, hash) || seen.contains(key, hash) {
+						continue
+					}
 				}
 				candidates = append(candidates, next)
 				if next.score < minWritten {
@@ -636,8 +680,15 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 		candidates = nxnCenterBeamInto(candidates, selected, offsets)
 		beam = beam[:0]
 		for _, next := range candidates {
-			key, hash := pack(next.key)
-			seen.add(key, hash)
+			if grouped {
+				a := groupMasks[0][next.key[0]] | groupMasks[0][next.key[1]]
+				b := groupMasks[1][next.key[2]] | groupMasks[1][next.key[3]]
+				key, hash := centerPackedGroup(a, b, next.key[7]>>15)
+				groupSeen[groupSeen.slot(key, hash)] = key
+			} else {
+				key, hash := centerPackedKey(next.key)
+				seen.add(key, hash)
+			}
 			id := len(nodes)
 			nodes = append(nodes, next)
 			beam = append(beam, id)
