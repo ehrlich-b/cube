@@ -29,6 +29,7 @@ type coordinateTables struct {
 	searchTwistFlip                                                             [][2048]uint8
 	searchTwistSlice                                                            [][495]uint8
 	searchFlipSlice                                                             [][2048]uint8
+	searchSym1Twist, searchSym1Flip, searchSym1Delta                            []uint16
 }
 
 var tablesLock = make(chan struct{}, 1)

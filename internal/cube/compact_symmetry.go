@@ -133,10 +133,9 @@ func (t *coordinateTables) flipSliceBound(eo, sl int) int {
 	return nibbleDistance(t.FlipSlice, code/16*2048+int(flip))
 }
 
-// Expand the most frequently probed pair by raw twist and flip. The two
-// twist/flip checks can then share one table without another symmetry lookup.
-// The other pairs keep their smaller symmetry-reduced rows. Order the
-// transitions by candidate bit so rejected moves need no rank conversion.
+// Expand the projections into raw coordinate rows for the search. The two
+// twist/flip checks share one table. Order transitions by candidate bit so
+// rejected moves need no rank conversion.
 func (t *coordinateTables) preparePhase1Search(deadline time.Time) bool {
 	if tableDeadlineExceeded(deadline) {
 		return false
@@ -155,16 +154,37 @@ func (t *coordinateTables) preparePhase1Search(deadline time.Time) bool {
 			t.searchTwistFlip[twist][flip] = uint8(nibbleDistance(t.TwistFlip, row+int(canonical)))
 		}
 	}
-	t.searchTwistSlice = make([][495]uint8, len(t.TwistRepresentatives))
-	for row := range t.searchTwistSlice {
-		for i := range t.searchTwistSlice[row] {
-			t.searchTwistSlice[row][i] = uint8(nibbleDistance(t.TwistSlice, row*495+i))
+	// Expand the two remaining projections in raw coordinates so a probe
+	// doesn't need a dependent symmetry lookup for each pair.
+	t.searchTwistSlice = make([][495]uint8, len(t.TwistSym))
+	t.searchSym1Twist = make([]uint16, len(t.TwistSym))
+	for twist, code := range t.TwistSym {
+		if twist&31 == 0 && tableDeadlineExceeded(deadline) {
+			return false
+		}
+		base, sym := int(code>>4)*495, int(code&15)
+		t.searchSym1Twist[twist] = t.SymTwist[twist*16+1]
+		for slice := range t.searchTwistSlice[twist] {
+			canonical := t.SymSlice[slice*16+sym]
+			t.searchTwistSlice[twist][slice] = uint8(nibbleDistance(t.TwistSlice, base+int(canonical)))
 		}
 	}
-	t.searchFlipSlice = make([][2048]uint8, len(t.FlipSlice)*2/2048)
-	for row := range t.searchFlipSlice {
-		for i := range t.searchFlipSlice[row] {
-			t.searchFlipSlice[row][i] = uint8(nibbleDistance(t.FlipSlice, row*2048+i))
+	t.searchSym1Flip = make([]uint16, len(t.SymFlip)/16)
+	for i := range t.searchSym1Flip {
+		t.searchSym1Flip[i] = t.SymFlip[i*16+1]
+	}
+	t.searchFlipSlice = make([][2048]uint8, len(t.SliceSym))
+	t.searchSym1Delta = make([]uint16, len(t.SliceSym))
+	for slice, code := range t.SliceSym {
+		if slice&31 == 0 && tableDeadlineExceeded(deadline) {
+			return false
+		}
+		base, sym := int(code>>4)*2048, int(code&15)
+		delta := t.SymFlipDelta[slice*16+sym]
+		t.searchSym1Delta[slice] = t.SymFlipDelta[slice*16+1]
+		for flip := range t.searchFlipSlice[slice] {
+			canonical := t.SymFlip[flip*16+sym] ^ delta
+			t.searchFlipSlice[slice][flip] = uint8(nibbleDistance(t.FlipSlice, base+int(canonical)))
 		}
 	}
 	return !tableDeadlineExceeded(deadline)
@@ -173,21 +193,15 @@ func (t *coordinateTables) preparePhase1Search(deadline time.Time) bool {
 // Return the first bound above left, or any value at most left if the child
 // fits. The order matters because a stronger bound can skip sibling turns.
 func (t *coordinateTables) phase1RemainingBound(co, eo, sl, left int) int {
-	flip := (*[16]uint16)(t.SymFlip[eo*16:])
-	delta := (*[16]uint16)(t.SymFlipDelta[sl*16:])
-	h := t.searchTwistFlip[t.SymTwist[co*16+1]][flip[1]^delta[1]]
+	h := t.searchTwistFlip[t.searchSym1Twist[co]][t.searchSym1Flip[eo]^t.searchSym1Delta[sl]]
 	if int(h) > left {
 		return int(h)
 	}
-	code := t.TwistSym[co]
-	slice := (*[16]uint16)(t.SymSlice[sl*16:])
-	h = t.searchTwistSlice[code>>4][slice[code&15]]
+	h = t.searchTwistSlice[co][sl]
 	if int(h) > left {
 		return int(h)
 	}
-	code = t.SliceSym[sl]
-	sym := code & 15
-	return int(t.searchFlipSlice[code>>4][flip[sym]^delta[sym]])
+	return int(t.searchFlipSlice[sl][eo])
 }
 
 func maxSliceClass(codes []uint16) uint16 {
