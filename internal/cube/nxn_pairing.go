@@ -384,6 +384,11 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 			var best []Move
 			var bestState [24]uint8
 			consider := func(pre [24]uint8, setup []Move) {
+				// Every insertion costs at least five turns, and a longer
+				// sequence cannot beat an earlier equal gain-to-cost ratio.
+				if (24-before)*bestCost <= bestGain*(len(setup)+5) {
+					return
+				}
 				packed := nxnPackWings(pre)
 				var pairs [3]uint64
 				if natural {
@@ -437,6 +442,9 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 					opening := (len(a.moves) - 3) / 2
 					lastMatched := first.matched
 					for step := 1; step < 5; step++ {
+						if (24-before)*bestCost <= bestGain*(len(setup)+len(sequence)+3) {
+							break
+						}
 						packed := nxnPackWings(current)
 						chosen, matched := -1, lastMatched
 						for _, id := range five.groups[groupID] {
@@ -464,7 +472,9 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 				pre := nxnWingAfter(state, a)
 				consider(pre, a.moves)
 				for j, b := range outer {
-					if i/3 == j/3 {
+					// Opposite faces commute. The first order has identical
+					// wing and reference permutations at the same cost.
+					if i/3 == j/3 || j < i && nxnAxis(a.moves[0].Face) == nxnAxis(b.moves[0].Face) {
 						continue
 					}
 					consider(nxnWingAfter(pre, b), []Move{a.moves[0], b.moves[0]})
@@ -479,7 +489,14 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 						}
 						next := state
 						next[b], next[d], next[a] = state[a], state[b], state[d]
-						gain := score(next) - before
+						gain := 0
+						if natural {
+							gain = score(next) - before
+						} else {
+							// A pure cycle changes only these three fixed-wing tests.
+							gain = nxnFixedWingMatch(next[a], a) + nxnFixedWingMatch(next[b], b) + nxnFixedWingMatch(next[d], d) -
+								nxnFixedWingMatch(state[a], a) - nxnFixedWingMatch(state[b], b) - nxnFixedWingMatch(state[d], d)
+						}
 						if gain <= 0 {
 							continue
 						}
@@ -544,6 +561,13 @@ func nxnPairWings(c *Cube, t *reductionTables, checkpoint func(string, []Move)) 
 	return moves, reduced, nil
 }
 
+func nxnFixedWingMatch(label uint8, at int) int {
+	if int(label) == at {
+		return 1
+	}
+	return 0
+}
+
 // These actions each restore center colors, but consecutive insertions with
 // the same free slice need only one opening and one closing turn. Group by
 // the physical slice and direction; never cross a playback checkpoint.
@@ -603,12 +627,27 @@ func nxnFiveWingPairing(o *reductionOrbit) *fiveWingPairing {
 func nxnFiveWidePairingActions(o *reductionOrbit) []wingAction {
 	var actions []wingAction
 	seen := map[[48]uint8]bool{}
-	home, reduced := NewCube(5), NewCube(3)
-	var midges [24]int
-	for i, pair := range edgeFacelets {
-		for j, p := range pair {
-			midges[2*i+j] = int(p.Face)*25 + p.Row*10 + p.Col*2
+	const faceSize = 25
+	var centers []int
+	for pos := 0; pos < 6*faceSize; pos++ {
+		face, row, col := indexToCoord(pos, 5)
+		if !isBoundaryCell(face, row, col, 5) {
+			centers = append(centers, pos)
 		}
+	}
+	var midges [24]int
+	var wingSlots, midgeSlots [6 * faceSize]uint8
+	for i, pos := range o.positions {
+		face, row, col := indexToCoord(pos, 5)
+		if row != 0 && row != 4 {
+			row = 2
+		}
+		if col != 0 && col != 4 {
+			col = 2
+		}
+		midge := int(face)*faceSize + row*5 + col
+		midges[i] = midge
+		wingSlots[pos], midgeSlots[midge] = uint8(i), uint8(i)
 	}
 
 	var openings [][]Move
@@ -629,8 +668,14 @@ func nxnFiveWidePairingActions(o *reductionOrbit) []wingAction {
 			}
 		}
 	}
+	extractions := make(map[[2]Move]Permutation)
 	for _, opening := range openings {
 		axis := opening[0].Face
+		open := nxnPermutation(5, opening)
+		var close [6 * faceSize]int
+		for src, dst := range open {
+			close[dst] = src
+		}
 		for face := Front; face <= Down; face++ {
 			if nxnAxis(face) == nxnAxis(axis) {
 				continue
@@ -640,35 +685,36 @@ func nxnFiveWidePairingActions(o *reductionOrbit) []wingAction {
 					if nxnAxis(b) != nxnAxis(axis) {
 						continue
 					}
+				turns:
 					for _, turn := range faceMoves(b) {
-						moves := append(append([]Move{}, opening...), a, turn)
-						moves = append(moves, nxnInverse([]Move{a})...)
-						moves = append(moves, nxnInverse(opening)...)
-						p := nxnPermutation(5, moves)
-						if !nxnPreservesCenterColors(5, p) {
-							continue
+						pair := [2]Move{a, turn}
+						extraction := extractions[pair]
+						if extraction == nil {
+							moves := nxnAppendInverse([]Move{a, turn}, []Move{a})
+							extraction = nxnPermutation(5, moves)
+							extractions[pair] = extraction
 						}
-						// The composed permutation already contains the
-						// midges. Project their colors without replaying the
-						// sequence or allocating a cube for every action.
-						for _, src := range midges {
-							f, row, col := indexToCoord(p[src], 5)
-							reduced.Faces[f][row/2][col/2] = nxnColor(home, src)
+						// Conjugate the shared extraction by the opening. Only
+						// centers, wings and the matching midges matter here.
+						for _, src := range centers {
+							if close[extraction[open[src]]]/faceSize != src/faceSize {
+								continue turns
+							}
 						}
-						targets, err := nxnWingPermutation(home, reduced, o)
-						if err != nil {
-							continue
+						var action wingAction
+						for i, src := range o.positions {
+							action.full[i] = wingSlots[close[extraction[open[src]]]]
+							action.outer[i] = midgeSlots[close[extraction[open[midges[i]]]]]
 						}
-						action := nxnWingActionFromPerm(o, moves, p, p)
-						for i, id := range targets {
-							action.outer[i] = uint8(id)
-						}
-						action.prepare(o.mate)
 						var key [48]uint8
 						copy(key[:24], action.full[:])
 						copy(key[24:], action.outer[:])
 						if !seen[key] {
 							seen[key] = true
+							moves := append(make([]Move, 0, 2*len(opening)+3), opening...)
+							moves = nxnAppendInverse(append(moves, a, turn), []Move{a})
+							action.moves = nxnAppendInverse(moves, opening)
+							action.prepare(o.mate)
 							actions = append(actions, action)
 						}
 					}

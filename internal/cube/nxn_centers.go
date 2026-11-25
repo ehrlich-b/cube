@@ -136,37 +136,155 @@ type centerSearchNode struct {
 	score  uint16 // at most 8*(255*16 + 4)
 }
 
-type centerSearchBuffers struct {
-	nodes, candidates, selected []centerSearchNode
-	beam                        []int
-	seen, level                 centerKeySet
-	groupSeen, groupLevel       centerGroupKeySet
-	offsets                     []int
-	staged                      bool
-	grouped                     bool
+// Buckets retain only paths. Coordinates are reconstructed when a path is
+// considered for the next beam.
+type centerCandidate struct {
+	parent int32
+	next   int32
+	move   int16
 }
 
-func (b *centerSearchBuffers) init(allowed int) {
-	width := b.width()
+type centerScoreBucket struct {
+	first, last int32
+}
+
+type centerSearchBuffers struct {
+	nodes      []centerSearchNode
+	candidates []centerCandidate
+	beam       [2][]int
+	seen       centerKeySet
+	groupSeen  centerGroupKeySet
+	groupRows  [2]centerGroupRows
+	colorRows  [8]centerColorRows
+	buckets    []centerScoreBucket
+	staged     bool
+	grouped    bool
+}
+
+// A beam contains many combinations of the same single-orbit masks. Reuse
+// each orbit's successors across those combinations. Cache rows may be evicted
+// without affecting the coordinates, scores or generator order.
+type centerGroupRows struct {
+	keys    []uint32
+	data    []uint16
+	classes []centerGroupMoveClasses
+}
+
+type centerGroupMoveClasses struct {
+	better, worse, changed uint64
+}
+
+func (r *centerGroupRows) reset(moves int) {
+	const rows = 8192
+	if len(r.keys) == 0 {
+		r.keys = make([]uint32, rows)
+		r.classes = make([]centerGroupMoveClasses, rows)
+	}
+	clear(r.keys)
+	if cap(r.data) < rows*moves {
+		r.data = make([]uint16, rows*moves)
+	}
+	r.data = r.data[:rows*moves]
+}
+
+func (r *centerGroupRows) successors(mask, goal uint32, allowed []int, moves []centerGroupMove, distances []uint8) ([]uint16, centerGroupMoveClasses) {
+	slot := int((mask * 0x9e3779b9) >> 19)
+	row := r.data[slot*len(allowed) : (slot+1)*len(allowed)]
+	if r.keys[slot] != mask {
+		var classes centerGroupMoveClasses
+		parentDistance := distances[fiveGroupRank(mask)]
+		for i, move := range allowed {
+			next := moves[move].apply(mask)
+			distance := distances[fiveGroupRank(next)]
+			row[i] = uint16(distance)*centerGroupDistanceWeight + uint16(bits.OnesCount32(next&^goal))
+			if distance < parentDistance {
+				classes.better |= 1 << i
+			} else if distance > parentDistance {
+				classes.worse |= 1 << i
+			}
+			if next != mask {
+				classes.changed |= 1 << i
+			}
+		}
+		r.keys[slot] = mask
+		r.classes[slot] = classes
+	}
+	return row, r.classes[slot]
+}
+
+// In an inverse-closed move set, each orbit's distance changes by at most
+// one. A parity or placement penalty can only increase the child score.
+func (a centerGroupMoveClasses) within(b centerGroupMoveClasses, delta int) uint64 {
+	switch delta {
+	case -2:
+		return a.better & b.better
+	case -1:
+		return a.better&^b.worse | b.better&^a.worse
+	case 0:
+		return ^(a.worse&^b.better | b.worse&^a.better)
+	case 1:
+		return ^(a.worse & b.worse)
+	default:
+		return ^uint64(0)
+	}
+}
+
+// A color's transition and resulting score depend on its coordinate alone.
+// Build only rows reached by the beam and keep each parent's turns contiguous.
+type centerColorRows struct {
+	index   []uint16
+	changed []uint64
+	data    []uint16
+}
+
+func (r *centerColorRows) reset(moves int) {
+	if r.index == nil {
+		r.index = make([]uint16, nxnCenterCoordinates)
+		r.changed = make([]uint64, nxnCenterCoordinates)
+	}
+	clear(r.index)
+	r.data = r.data[:0]
+	r.data = append(r.data, make([]uint16, moves)...)
+}
+
+func (r *centerColorRows) successors(key uint16, allowed []int, moves [][]uint16, scores []uint16) ([]uint16, uint64) {
+	count := len(allowed)
+	at := int(r.index[key]) * count
+	if at == 0 {
+		at = len(r.data)
+		r.data = append(r.data, make([]uint16, count)...)
+		r.index[key] = uint16(at / count)
+		var changed uint64
+		for i, move := range allowed {
+			next := moves[move][key]
+			r.data[at+i] = scores[next]
+			if next != key {
+				changed |= 1 << i
+			}
+		}
+		r.changed[key] = changed
+	}
+	return r.data[at : at+count], r.changed[key]
+}
+
+func (b *centerSearchBuffers) init(width, allowed int) {
 	if b.nodes == nil {
+		width := b.width()
 		b.nodes = make([]centerSearchNode, 1, 1+width*centerSearchDepth)
-		b.selected = make([]centerSearchNode, width)
-		b.beam = make([]int, 1, width)
-		b.offsets = make([]int, 8*(255*16+4)+1)
+		b.beam[0] = make([]int, 1, width)
+		b.beam[1] = make([]int, 0, width)
+		b.buckets = make([]centerScoreBucket, 8*(255*16+4)+1)
 	}
 	if cap(b.candidates) < width*allowed {
-		b.candidates = make([]centerSearchNode, 0, width*allowed)
+		b.candidates = make([]centerCandidate, 1, 1+width*allowed)
 	}
 	if b.grouped {
-		b.groupSeen = b.groupSeen.reserve(1 + width/2*centerSearchDepth)
-		b.groupLevel = b.groupLevel.reserve(width / 2 * allowed)
-	} else {
-		if len(b.seen.tags) == 0 {
-			b.seen = newCenterKeySet(1 + width*centerSearchDepth)
+		b.groupSeen = b.groupSeen.reserve(1 + width*centerSearchDepth)
+		for i := range b.groupRows {
+			b.groupRows[i].reset(allowed)
 		}
-		if len(b.level.tags) < centerKeySetSize(width*allowed) {
-			b.level = newCenterKeySet(width * allowed)
-		}
+	} else if len(b.seen.tags) == 0 {
+		b.seen = newCenterKeySet(1 + width*centerSearchDepth)
 	}
 }
 
@@ -237,10 +355,6 @@ func (s *centerKeySet) slot(key [2]uint64, hash uint64) int {
 		at = (at + 1) & (len(s.keys) - 1)
 	}
 	return at
-}
-
-func (s *centerKeySet) contains(key [2]uint64, hash uint64) bool {
-	return s.tags[s.slot(key, hash)] != 0
 }
 
 func (s *centerKeySet) add(key [2]uint64, hash uint64) bool {
@@ -465,35 +579,43 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 	if startScore == 0 || len(allowed) == 0 {
 		return nil
 	}
-	buffers.init(len(allowed))
-	transitions := make([][8][]uint16, len(allowed))
-	var allowedTurns [128]bool
-	for _, move := range allowed {
-		allowedTurns[move] = true
-	}
-	inverseClosed := true
-	var parityFlip [128]uint16
-	for g, move := range allowed {
-		if move%3 != 1 && !allowedTurns[move/3*3+2-move%3] {
-			inverseClosed = false
-		}
+	buffers.init(width, len(allowed))
+	var colorMoves [8][][]uint16
+	if !grouped {
 		for i := range dists {
-			transitions[g][i] = dbs[i/len(faces)].next[move]
+			colorMoves[i] = dbs[i/len(faces)].next
+			buffers.colorRows[i].reset(len(allowed))
 		}
+	}
+	// The 4x4/5x5 reduction tables have at most 63 generators.
+	allMoves := uint64(1)<<len(allowed) - 1
+	var familyMoves [21]uint64
+	var parityFlips uint64
+	var moveParity [63]uint16
+	var allowedTurns [63]bool
+	for i, move := range allowed {
+		familyMoves[move/3] |= 1 << i
+		allowedTurns[move] = true
 		m := t.moves[move]
 		if requireEven && !m.Double && (m.Wide || m.Layer == 1 || m.Layer == 3) {
-			parityFlip[move] = 1
+			parityFlips |= 1 << i
+			moveParity[move] = 1
 		}
 	}
-	canBound := !preferPlacements && !grouped && inverseClosed
+	inverseClosed := true
+	for _, move := range allowed {
+		if move%3 != 1 && !allowedTurns[move/3*3+2-move%3] {
+			inverseClosed = false
+			break
+		}
+	}
 
 	nodes := buffers.nodes[:1]
 	nodes[0] = centerSearchNode{key: start, parent: -1, move: -1, score: startScore}
-	beam, best := buffers.beam[:1], 0
+	beam, nextBeam, best := buffers.beam[0][:1], buffers.beam[1], 0
 	beam[0] = 0
-	// Use only as much of the reused hash storage as this stage needs.
-	var seen, levelSeen centerKeySet
-	groupSeen, groupLevel := buffers.groupSeen, buffers.groupLevel
+	var seen centerKeySet
+	groupSeen := buffers.groupSeen
 	if grouped {
 		clear(groupSeen)
 		a := groupMasks[0][start[0]] | groupMasks[0][start[1]]
@@ -502,204 +624,168 @@ func nxnSearchCentersWeighted(c *Cube, t *reductionTables, dbs []*centerPatterns
 		groupSeen[groupSeen.slot(key, hash)] = key
 	} else {
 		seen = buffers.seen.forEntries(1 + width*centerSearchDepth)
-		levelSeen = buffers.level.forEntries(width * len(allowed))
 		clear(seen.tags)
 		key, hash := centerPackedKey(start)
 		seen.add(key, hash)
 	}
-	candidateBuffer, selected, offsets := buffers.candidates, buffers.selected[:width], buffers.offsets
-	clear(offsets)
-	minWritten, maxWritten := uint16(len(offsets)-1), uint16(0)
+	candidateBuffer, buckets := buffers.candidates, buffers.buckets
+	clear(buckets)
 	bestObjective := completionScore(start)
 	for depth := 0; depth < centerSearchDepth && nodes[best].score != 0; depth++ {
 		if finishAware && !buffers.staged && (depth+1)*pathCost >= bestObjective {
 			break
 		}
-		candidates := candidateBuffer[:0]
-		if grouped {
-			clear(groupLevel)
-		} else {
-			clear(levelSeen.tags)
+		nextBeam = nextBeam[:0]
+		maxScoreLimit := uint16(len(buckets) - 1)
+		floor, cutoff := uint16(0), maxScoreLimit
+		if len(beam) == width {
+			// A full beam usually fills again near the previous cutoff. If
+			// it doesn't, scan the higher score range in generator order.
+			cutoff = min(maxScoreLimit, nodes[beam[len(beam)-1]].score+8)
 		}
-		if minWritten <= maxWritten {
-			clear(offsets[minWritten : maxWritten+1])
-		}
-		minWritten, maxWritten = uint16(len(offsets)-1), 0
-		threshold, retained := uint16(len(offsets)-1), 0
-		for _, parent := range beam {
-			prev := nodes[parent]
-			prevFamily := int(prev.move) / 3
-			if prev.move < 0 {
-				prevFamily = -1
-			}
-			// With inverse-closed generators, a coordinate's distance can
-			// fall by at most one turn. Bound the unread coordinates once
-			// per parent, then reject partial scores before more lookups.
-			var lower [4]uint16
-			var parentA, parentB uint32
-			if grouped {
-				// Either orbit can improve by at most one turn, and the
-				// parity penalty can disappear. Later ties lose to the
-				// candidates already retained in generator order.
-				orbitDistance := int(prev.score/centerGroupDistanceWeight) - int(prev.key[7]>>15)
-				if inverseClosed && retained >= width && (orbitDistance-2)*centerGroupDistanceWeight >= int(threshold) {
-					continue
+		for {
+			candidates := candidateBuffer[:1]
+			minScore, maxScore := uint16(len(buckets)-1), uint16(0)
+			for _, parent := range beam {
+				prev := nodes[parent]
+				moves := allMoves
+				if prev.move >= 0 {
+					moves &^= familyMoves[prev.move/3]
 				}
-				parentA = groupMasks[0][prev.key[0]] | groupMasks[0][prev.key[1]]
-				parentB = groupMasks[1][prev.key[2]] | groupMasks[1][prev.key[3]]
-				if inverseClosed {
-					lower[0] = centerGroupDistanceWeight * centerDistanceLowerBound(blockDists[1][fiveGroupRank(parentB)])
-				}
-			} else if canBound {
-				sum := uint16(0)
-				for i := 0; i < len(dists)/2; i++ {
-					sum += 16 * centerDistanceLowerBound(uint8(scores[i][prev.key[i]]>>4))
-					lower[i] = sum
-				}
-			}
-			for moveIndex, g := range allowed {
-				if g/3 == prevFamily {
-					continue
-				}
-				next := centerSearchNode{parent: int32(parent), move: int16(g)}
-				step := &transitions[moveIndex]
-				var groupA, groupB uint32
-				var parity uint16
+				var rowA, rowB []uint16
+				var rows [8][]uint16
+				parentParity := prev.key[7] >> 15
 				if grouped {
-					// Score block membership directly. The second orbit
-					// can only increase the score, so defer its lookups
-					// until the first orbit could enter the stable beam.
-					parity = prev.key[7]>>15 ^ parityFlip[g]
-					groupA = groupMoves[0][g].apply(parentA)
-					next.score = centerGroupScore(groupA, groupGoals[0], blockDists[0]) + parity*centerGroupDistanceWeight
-					if retained >= width && next.score+lower[0] >= threshold {
+					delta := int(cutoff/centerGroupDistanceWeight) - int(prev.score/centerGroupDistanceWeight) + int(parentParity)
+					if inverseClosed && delta < -2 {
 						continue
 					}
-					groupB = groupMoves[1][g].apply(parentB)
-					next.score += centerGroupScore(groupB, groupGoals[1], blockDists[1])
+					parentA := groupMasks[0][prev.key[0]] | groupMasks[0][prev.key[1]]
+					parentB := groupMasks[1][prev.key[2]] | groupMasks[1][prev.key[3]]
+					var classesA, classesB centerGroupMoveClasses
+					rowA, classesA = buffers.groupRows[0].successors(parentA, groupGoals[0], allowed, groupMoves[0], blockDists[0])
+					rowB, classesB = buffers.groupRows[1].successors(parentB, groupGoals[1], allowed, groupMoves[1], blockDists[1])
+					moves &= classesA.changed | classesB.changed | parityFlips
+					if inverseClosed {
+						moves &= classesA.within(classesB, delta)
+					}
 				} else {
-					// Fixed indices avoid repeated bounds checks for
-					// the usual 1, 2, 4 or 8 color coordinates.
-					switch len(dists) {
-					case 8:
-						k4, k5 := step[4][prev.key[4]], step[5][prev.key[5]]
-						k6, k7 := step[6][prev.key[6]], step[7][prev.key[7]]
-						next.key[4], next.key[5], next.key[6], next.key[7] = k4, k5, k6, k7
-						next.score += scores[4][k4] + scores[5][k5] + scores[6][k6] + scores[7][k7]
-						if retained >= width && next.score+lower[3] >= threshold {
+					var changed uint64
+					for i := range dists {
+						row, changes := buffers.colorRows[i].successors(prev.key[i], allowed, colorMoves[i], scores[i])
+						rows[i] = row
+						changed |= changes
+					}
+					moves &= changed
+				}
+				for moves != 0 {
+					moveIndex := bits.TrailingZeros64(moves)
+					moves &= moves - 1
+					g := allowed[moveIndex]
+					var score uint16
+					if grouped {
+						parity := parentParity ^ uint16(parityFlips>>moveIndex&1)
+						score = rowA[moveIndex] + rowB[moveIndex] + parity*centerGroupDistanceWeight
+					} else {
+						switch len(dists) {
+						case 8:
+							score += rows[4][moveIndex] + rows[5][moveIndex] + rows[6][moveIndex] + rows[7][moveIndex]
+							fallthrough
+						case 4:
+							score += rows[2][moveIndex] + rows[3][moveIndex]
+							fallthrough
+						case 2:
+							score += rows[1][moveIndex]
+							fallthrough
+						case 1:
+							score += rows[0][moveIndex]
+						default:
+							for i := range dists {
+								score += rows[i][moveIndex]
+							}
+						}
+					}
+					// A zero score has one coordinate key. Its first generated
+					// path is also the first goal selected by stable beam ordering.
+					if score == 0 {
+						if buffers.staged || !finishAware || (depth+1)*pathCost <= bestObjective {
+							best = len(nodes)
+							nodes = append(nodes, centerSearchNode{parent: int32(parent), move: int16(g)})
+						}
+						goto centerResult
+					}
+					if score < floor || score > cutoff {
+						continue
+					}
+					bucket := &buckets[score]
+					index := int32(len(candidates))
+					if bucket.first == 0 {
+						bucket.first = index
+					} else {
+						candidates[bucket.last].next = index
+					}
+					bucket.last = index
+					candidates = append(candidates, centerCandidate{parent: int32(parent), move: int16(g)})
+					minScore = min(minScore, score)
+					maxScore = max(maxScore, score)
+				}
+			}
+			// Traverse scores in ascending order and ties in generator order.
+			// Only nodes that enter the beam join the historical set, so a
+			// single exact insertion rejects both past states and level ties.
+			for score := minScore; score <= maxScore && len(nextBeam) < width; score++ {
+				for index := buckets[score].first; index != 0 && len(nextBeam) < width; index = candidates[index].next {
+					candidate := candidates[index]
+					next := centerSearchNode{parent: candidate.parent, move: candidate.move, score: score}
+					prev := nodes[next.parent].key
+					move := int(next.move)
+					if grouped {
+						parity := prev[7]>>15 ^ moveParity[move]
+						a := groupMoves[0][move].apply(groupMasks[0][prev[0]] | groupMasks[0][prev[1]])
+						b := groupMoves[1][move].apply(groupMasks[1][prev[2]] | groupMasks[1][prev[3]])
+						key, hash := centerPackedGroup(a, b, parity)
+						slot := groupSeen.slot(key, hash)
+						if groupSeen[slot] != 0 {
 							continue
 						}
-						fallthrough
-					case 4:
-						k2, k3 := step[2][prev.key[2]], step[3][prev.key[3]]
-						next.key[2], next.key[3] = k2, k3
-						next.score += scores[2][k2] + scores[3][k3]
-						if retained >= width && next.score+lower[1] >= threshold {
-							continue
+						groupSeen[slot] = key
+						next.key = [8]uint16{
+							dbs[0].next[move][prev[0]], dbs[0].next[move][prev[1]],
+							dbs[1].next[move][prev[2]], dbs[1].next[move][prev[3]], 0, 0, 0, parity << 15,
 						}
-						fallthrough
-					case 2:
-						k1 := step[1][prev.key[1]]
-						next.key[1] = k1
-						next.score += scores[1][k1]
-						if retained >= width && next.score+lower[0] >= threshold {
-							continue
-						}
-						fallthrough
-					case 1:
-						k0 := step[0][prev.key[0]]
-						next.key[0] = k0
-						next.score += scores[0][k0]
-					default:
+					} else {
 						for i := range dists {
-							next.key[i] = step[i][prev.key[i]]
-							next.score += scores[i][next.key[i]]
+							next.key[i] = colorMoves[i][move][prev[i]]
+						}
+						key, hash := centerPackedKey(next.key)
+						if !seen.add(key, hash) {
+							continue
 						}
 					}
-				}
-				// A zero score has one coordinate key. Its first generated
-				// path is also the first goal selected by stable beam ordering.
-				if next.score == 0 {
-					if buffers.staged || !finishAware || (depth+1)*pathCost <= bestObjective {
-						best = len(nodes)
-						nodes = append(nodes, next)
+					id := len(nodes)
+					nodes = append(nodes, next)
+					nextBeam = append(nextBeam, id)
+					if finishAware {
+						objective := completionScore(next.key) + (depth+1)*pathCost
+						if objective < bestObjective {
+							best, bestObjective = id, objective
+						}
+					} else if next.score < nodes[best].score {
+						best = id
 					}
-					goto centerResult
-				}
-				// A coordinate's score is independent of its path. Once a
-				// stable top-width prefix exists, later equal/worse scores
-				// cannot enter it, so they need neither hashing nor storage.
-				if retained >= width && next.score >= threshold {
-					continue
-				}
-				if grouped {
-					if groupA == parentA && groupB == parentB && parity == prev.key[7]>>15 {
-						continue
-					}
-					key, hash := centerPackedGroup(groupA, groupB, parity)
-					slot := groupLevel.slot(key, hash)
-					if groupLevel[slot] != 0 {
-						continue
-					}
-					groupLevel[slot] = key
-					if groupSeen[groupSeen.slot(key, hash)] != 0 {
-						continue
-					}
-					// Keep individual colors for the completion objective only
-					// after block scoring and deduplication accept this path.
-					next.key[0], next.key[1] = step[0][prev.key[0]], step[1][prev.key[1]]
-					next.key[2], next.key[3] = step[2][prev.key[2]], step[3][prev.key[3]]
-					next.key[7] = parity << 15
-				} else {
-					key, hash := centerPackedKey(next.key)
-					if !levelSeen.add(key, hash) || seen.contains(key, hash) {
-						continue
-					}
-				}
-				candidates = append(candidates, next)
-				if next.score < minWritten {
-					minWritten = next.score
-				}
-				if next.score > maxWritten {
-					maxWritten = next.score
-				}
-				offsets[next.score]++
-				retained++
-				if len(candidates) == width {
-					threshold = maxWritten
-				}
-				for retained-offsets[threshold] >= width {
-					retained -= offsets[threshold]
-					threshold--
 				}
 			}
+			if minScore <= maxScore {
+				clear(buckets[minScore : maxScore+1])
+			}
+			if len(nextBeam) == width || cutoff == maxScoreLimit {
+				break
+			}
+			floor, cutoff = cutoff+1, maxScoreLimit
 		}
-		if len(candidates) == 0 {
+		beam, nextBeam = nextBeam, beam
+		if len(beam) == 0 {
 			break
-		}
-		candidates = nxnCenterBeamInto(candidates, selected, offsets)
-		beam = beam[:0]
-		for _, next := range candidates {
-			if grouped {
-				a := groupMasks[0][next.key[0]] | groupMasks[0][next.key[1]]
-				b := groupMasks[1][next.key[2]] | groupMasks[1][next.key[3]]
-				key, hash := centerPackedGroup(a, b, next.key[7]>>15)
-				groupSeen[groupSeen.slot(key, hash)] = key
-			} else {
-				key, hash := centerPackedKey(next.key)
-				seen.add(key, hash)
-			}
-			id := len(nodes)
-			nodes = append(nodes, next)
-			beam = append(beam, id)
-			if finishAware {
-				objective := completionScore(next.key) + (depth+1)*pathCost
-				if objective < bestObjective {
-					best, bestObjective = id, objective
-				}
-			} else if next.score < nodes[best].score {
-				best = id
-			}
 		}
 	}
 centerResult:
@@ -719,50 +805,6 @@ func centerGroupScore(mask, goal uint32, distances []uint8) uint16 {
 	// Prefer fewer misplaced centers at equal pattern distance. Both
 	// eight-center orbits together contribute fewer than 32 misplaced pieces.
 	return uint16(distances[fiveGroupRank(mask)])*centerGroupDistanceWeight + uint16(bits.OnesCount32(mask&^goal))
-}
-
-func centerDistanceLowerBound(distance uint8) uint16 {
-	if distance > 0 && distance < 255 {
-		return uint16(distance) - 1
-	}
-	// An unreachable component stays unreachable.
-	return uint16(distance)
-}
-
-// Integer scores allow a stable counting selection instead of sorting tens
-// of thousands of nodes at every depth. Ties retain generator order, so this
-// chooses exactly the same beam as a stable comparison sort.
-func nxnCenterBeamInto(candidates, selected []centerSearchNode, offsets []int) []centerSearchNode {
-	lo, hi := candidates[0].score, candidates[0].score
-	for _, node := range candidates {
-		if node.score < lo {
-			lo = node.score
-		}
-		if node.score > hi {
-			hi = node.score
-		}
-	}
-	counts := offsets[lo : hi+1]
-	clear(counts)
-	for _, node := range candidates {
-		counts[node.score-lo]++
-	}
-	total := 0
-	for score, count := range counts {
-		counts[score] = total
-		total += count
-	}
-	if len(candidates) < len(selected) {
-		selected = selected[:len(candidates)]
-	}
-	for _, node := range candidates {
-		at := counts[node.score-lo]
-		counts[node.score-lo]++
-		if at < len(selected) {
-			selected[at] = node
-		}
-	}
-	return selected
 }
 
 // Centers are colors, not labeled pieces. Choose cycles by the number of
