@@ -12,17 +12,19 @@ import (
 	"time"
 )
 
-// The 2x2 keeps the exact synthetic-3x3 search and move order. Its short
-// searches otherwise spend most of a fresh process inflating the compact
-// asset. An optional stored-block gzip cache trades disk space for loading
-// time without adding another embedded asset or changing other sizes' loads.
+// Reuse the validated flat 3x3 cache when it is already available. The
+// stored-block gzip cache still speeds up cold processes without a flat file.
 func nxnTwoByTwoTables() {
 	tablesLock <- struct{}{}
 	if tables != nil {
 		<-tablesLock
 		return
 	}
-	if cached := loadTwoByTwoTables(); cached != nil {
+	cached := loadCoordinateTables()
+	if cached == nil {
+		cached = loadTwoByTwoTables()
+	}
+	if cached != nil {
 		tables = cached
 		<-tablesLock
 		return

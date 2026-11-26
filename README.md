@@ -133,7 +133,7 @@ The embedded asset and native cache files have the following on-disk sizes:
 |---|---:|---|
 | `coordinates-v5.bin.gz` | 3,337,787 | Embedded fallback asset for Kociemba and coordinate search |
 | `coordinates-flat-v1.bin` | 4,495,608 | Native compact tables for ordinary Kociemba and coordinate search |
-| `coordinates-2x2-v1.bin` | 5,538,536 | Optional native 2×2 cache of the same tables with stored gzip blocks, generated on first 2×2 use |
+| `coordinates-2x2-v1.bin` | 5,538,536 | Optional native 2×2 cache of the same tables with stored gzip blocks, used when the flat cache is unavailable |
 | `edges-v1.bin` | 14,256,064 | Four-edge databases for CFOP and exact-state search, generated on first use |
 | `phase1-sym8-v1.bin` | 147,502,144 | Optional large phase-one table, explicitly built with `cube tables build --large` |
 | `optimal-v1.bin` | 134,568,064 | Full-corner and two six-edge databases, generated lazily for deep `--optimal` search |
@@ -379,14 +379,15 @@ playback, run `python3 test/reduction_demo.py --size 5 --interactive`; see the
 [solving guide](examples/solving.md) for reference comparison and controls.
 
 Profiling 100 cold 2×2 loads found 89% of sampled CPU in coordinate decoding,
-including 68% in gzip inflation and 17% in gob decoding. The native 2×2 now
-persists an optional 5.54 MB cache using stored gzip blocks, bound to the exact
+including 68% in gzip inflation and 17% in gob decoding. The native 2×2 can
+persist an optional 5.54 MB cache using stored gzip blocks, bound to the exact
 embedded asset and checked by the same checksum, fingerprint and dimension
 validation. This preserves every table and the search order; all 1,000 seeded
 answers matched the previous executable move for move. Fresh 2×2 processes
 measured **147.37 / 363.01 ms** before and **56.63 / 119.07 ms** after.
-The first 2×2 use creates this cache; unavailable or corrupt caches fall back
-to the compact asset. An empty-cache first solve took **247.44 ms**, with
+Native 2×2 uses the validated flat cache when present and the optional 2×2
+cache otherwise. A first solve with no usable cache loads the compact asset.
+An earlier empty-cache first solve took **247.44 ms**, with
 **8,876,323 total cache bytes**. Interleaved old/new runs found no material
 change on sizes 4–7 (6×6/7×7 differed by less than 2%). WASM retains its
 existing loading path and embedded size.

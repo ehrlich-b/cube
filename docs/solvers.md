@@ -319,11 +319,12 @@ solution has been found at expiry, it continues until a verified solution
 within `max(20, TargetLength)` face turns is available. A slow host cannot turn
 budget expiry into a reduction failure; the search order and length bound stay
 unchanged. The browser shows elapsed progress and allows cancellation.
-Native 2×2 solves cache those exact coordinate tables with stored gzip blocks,
-avoiding the repeated compact-asset inflation that dominated cold profiles.
-The optional 5.54 MB cache preserves table values and search order; missing or
-corrupt caches use the compact asset, and WASM keeps its existing loading path.
-Fresh cached 2×2 mean/max improved from **147.37 / 363.01 ms** to
+Native 2×2 first loads the validated flat coordinate cache when available.
+The optional 5.54 MB stored-block gzip cache preserves the same table values
+and search order. When neither cache is usable, native solves load the compact
+asset. WASM keeps its existing loading path.
+In the earlier stored-block comparison, fresh cached 2×2 mean/max improved
+from **147.37 / 363.01 ms** to
 **56.63 / 119.07 ms** on the 200-case independent oracle. Its mean latency guard
 allows **max(120 ms, 75% of an interleaved compact 3×3 reference mean)** to
 account for machine contention, in addition to the unchanged 5% move-count guard.

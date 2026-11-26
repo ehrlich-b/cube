@@ -46,6 +46,24 @@ func TestTwoByTwoCachePreservesEveryCoordinate(t *testing.T) {
 	}
 }
 
+func TestTwoByTwoReusesExistingFlatCache(t *testing.T) {
+	want := solverTables()
+	t.Setenv("CUBE_CACHE_DIR", t.TempDir())
+	if err := saveCoordinateTables(want); err != nil {
+		t.Fatal(err)
+	}
+	tables = nil
+	t.Cleanup(func() { tables = want })
+
+	nxnTwoByTwoTables()
+	if !reflect.DeepEqual(tables, want) {
+		t.Fatal("flat cache changed coordinate transitions or pruning distances")
+	}
+	if _, err := os.Stat(twoByTwoCachePath()); !os.IsNotExist(err) {
+		t.Fatalf("expected no additional 2x2 cache: %v", err)
+	}
+}
+
 func TestTwoByTwoCacheRejectsNonRegularAndOversizedFiles(t *testing.T) {
 	t.Setenv("CUBE_CACHE_DIR", t.TempDir())
 	if err := os.Mkdir(twoByTwoCachePath(), 0700); err != nil {
