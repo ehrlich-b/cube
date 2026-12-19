@@ -75,7 +75,7 @@ export function topView(stickers, kind) {
   for (const { p, n, face } of stickers) if (p[1] === 1) {
     const [x, y, w, h] = square(p, n), corner = p[0] !== 0 && p[2] !== 0;
     // Four-look steps care about edges or corners only.
-    const color = kind === 'edges' && corner ? (n[1] ? '#eceef0' : '') : kind === 'corners' && !corner && !n[1] ? '#dfe3e6' : kind !== 'PLL' && kind !== 'corners' && face !== 'U' ? (n[1] ? '#c9cdd1' : '') : COLORS[face];
+    const color = kind === 'edges' && corner ? (n[1] ? '#eceef0' : '') : kind === 'corners' && !corner && !n[1] ? '#dfe3e6' : kind !== 'PLL' && kind !== 'flat' && kind !== 'corners' && face !== 'U' ? (n[1] ? '#c9cdd1' : '') : COLORS[face];
     if (color) out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.5" fill="${color}"/>`;
   }
   if (kind === 'PLL' || kind === 'corners') out += arrows(stickers, kind === 'corners');

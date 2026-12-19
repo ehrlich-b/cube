@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { cases } from '../library-data.js';
+import { fixtures } from './finder-fixtures.mjs';
 import { apply, finish, invert, isOriented, parse, scramble, solved, TOP, yellows } from '../library-cube.js';
 import { exportPages, readRuntimeAssets } from '../build-pages.mjs';
 
@@ -68,14 +69,19 @@ try {
 
     // Matching a real cube: every case is found from its yellow stickers, from any side.
     await page.locator('#search').fill(''); await page.locator('#tap-open').click();
-    const sides = id => { const start = apply(solved(), invert(parse(cases.find(c => c.id === id).moves))); return TOP.map(turn => yellows(apply(start, turn))); };
-    for (const [id, title] of [['OLL-27', 'OLL 27'], ['OLL-2', 'OLL 2'], ['OLL-57', 'OLL 57']]) for (const look of sides(id)) {
-      for (const [place, sticker] of [...look].entries()) await page.locator(`[data-at="${place}-${sticker}"]`).press('Enter');
-      assert.equal(await count(), 1, `${id} from its stickers`); assert.equal(await cards.first().locator('strong').textContent(), title);
-      assert.match(await page.locator('#tap-result').textContent(), new RegExp(`^It's ${title}`)); if (id === 'OLL-57') await fits('match');
-      await page.locator('#tap-clear').click();
+    for (const { id, marks } of fixtures.filter(f => ['OLL-27', 'OLL-2', 'OLL-57'].includes(f.id))) {
+      for (const piece of [6, 7, 8, 11, 13, 16]) await page.locator(`#tile-${marks[piece]}`).press('Enter');
+      await page.locator('#case-name').waitFor();
+      assert.equal(await page.locator('#case-name').textContent(), id.replace('-', ' '));
+      await page.goBack();
+      await page.locator('#board').waitFor();
+      assert.equal(await page.locator('#pictures a').count(), 1, `${id} from its stickers`);
+      assert.equal(await page.locator('#pictures strong').textContent(), id.replace('-', ' '));
+      if (id === 'OLL-57') await fits('match');
+      await page.locator('#clear').click();
     }
-    assert.equal(await count(), 57); await page.locator('#tap-open').click(); await page.locator('.tabs [data-set=all]').click(); assert.equal(await count(), 78);
+    assert.equal(await page.locator('#total').textContent(), '57 matches');
+    await page.locator('header .brand').click(); await page.locator('.tabs [data-set=all]').click(); assert.equal(await count(), 78);
 
     // A case page: play it, step it, choose layers, keep a favorite.
     await page.locator('#search').fill('t perm'); await page.locator('#search').press('Enter');

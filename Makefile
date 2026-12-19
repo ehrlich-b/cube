@@ -276,6 +276,12 @@ test-web-smoke-css: web-browser-build
 test-explorer-gpu: web-browser-pages
 	node web/test/explorer-gpu.mjs
 
+# Exercise last-layer entry on the exported site, without a network server.
+.PHONY: test-finder
+test-finder: web-pages
+	node web/test/finder.mjs
+	node web/test/finder-browser.mjs
+
 # Engine-verified last-layer catalog and its bounded browser fragment.
 .PHONY: test-library
 test-library: web-pages

@@ -20,11 +20,7 @@ h2 { font-size: 18px; margin: 28px 0 10px; }
 .tabs button[aria-pressed=true] { background: var(--ink); color: #fff; }
 .plain { min-height: 46px; padding: 0 16px; border: 1px solid #aeb5ba; border-radius: 8px; background: var(--card); cursor: pointer; }
 .plain[aria-expanded=true] { background: var(--ink); color: #fff; }
-#tap { display: flex; gap: 24px; align-items: center; margin-top: 16px; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
-#tap p { margin: 0 0 12px; max-width: 46ch; }
-#tap-result { font-weight: 600; }
-#tap-cube { width: 208px; flex: none; }
-#tap-cube rect { cursor: pointer; }
+#tap-open { display: grid; place-items: center; min-height: 48px; padding: 0 18px; background: var(--pick); color: white; text-decoration: none; font-weight: 600; border-radius: 8px; }
 #note { color: var(--soft); margin: 16px 0 0; max-width: 70ch; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -94,6 +90,10 @@ details { margin: 14px 0; color: var(--soft); max-width: 70ch; } summary { curso
   .case-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; } .watch { position: static; padding: 14px; }
   #cube { height: 250px; } .tabs { flex: 1 1 100%; } .tabs button { flex: 1; padding: 0 6px; } #tap-open { flex: 1; }
   .cards { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; } .cards a { padding: 10px; } .cards > li > a > code { display: none; }
-  #tap { flex-direction: column; align-items: flex-start; gap: 14px; padding: 14px; } #tap-cube { width: 232px; align-self: center; }
 }
 @media (max-width: 480px) { #ways .way { flex-direction: column; align-items: flex-start; gap: 2px; } }
+
+.matched #case-picture { width:42% }
+#clue { color:var(--ink); font-weight:600 }
+#rotate { display:block; margin:14px auto }
+@media(max-width:900px) { .matched #step-cases { display:none } }

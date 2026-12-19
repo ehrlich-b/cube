@@ -1,5 +1,7 @@
-import { apply, COLORS, cycles, finish, invert, isOriented, parse, PLACES, Player, scramble, solved, TOP, topView, yellows } from './library-cube.js';
+import { apply, cycles, finish, invert, isOriented, parse, PLACES, Player, scramble, solved, TOP, topView, yellows } from './library-cube.js';
 import { cases as library } from './library-data.js';
+import { finder, clue } from './library-finder.js';
+import { view } from './library-pattern.js';
 import { files } from './library-ways.js';
 
 const $ = id => document.getElementById(id);
@@ -11,6 +13,8 @@ const SHAPES = [
 ];
 const SWAPS = [['Edges only', ['Ua', 'Ub', 'H', 'Z']], ['Corners only', ['Aa', 'Ab', 'E']],
   ['Two neighboring corners trade places', ['T', 'Ja', 'Jb', 'Ra', 'Rb', 'F', 'Ga', 'Gb', 'Gc', 'Gd']], ['Two opposite corners trade places', ['Y', 'V', 'Na', 'Nb']]];
+const groups = { OLL: SHAPES.map(([name, keys]) => [name, keys.map(key => `OLL-${key}`)]),
+  PLL: SWAPS.map(([name, keys]) => [name, keys.map(key => `PLL-${key}`)]) };
 // Four-look steps: what to call the case there, which pieces matter, and when else it applies.
 const FOUR = { 'OLL-2': ['Dot', 'edges', 'no edge is yellow on top'], 'OLL-45': ['Line', 'edges', 'the yellow edges make a line'], 'OLL-44': ['L shape', 'edges', 'the yellow edges make an L'],
   'PLL-T': ['One matching side', 'corners', 'one side has two matching corners'], 'PLL-Y': ['No matching side', 'corners', 'no side has two matching corners'] };
@@ -64,7 +68,7 @@ function waysOf(c) {
 
 // The list of cases.
 let set = 'all';
-const tapped = new Map();
+
 function card(c, four) {
   const link = make('a', { href: `#${c.id}` }), picture = make('span'), title = make('strong', {}, four?.[0] ?? c.title);
   picture.innerHTML = topView(c.start, four?.[1] ?? c.kind);
@@ -73,10 +77,6 @@ function card(c, four) {
   if (c.nick && !four) link.append(make('span', { textContent: c.nick }));
   link.append(make('code', { textContent: written(chosen(c)) }));
   return make('li', {}, link);
-}
-function fits(c) {
-  if (asked && !asked(c)) return false;
-  return !tapped.size || c.looks.some(look => [...tapped].every(([place, sticker]) => look[place] === String(sticker)));
 }
 /** What the search box asks for: a number, a PLL letter, moves, or part of a name. */
 function question(text) {
@@ -91,16 +91,13 @@ function question(text) {
   }
   return c => c.words.split(' ').some(w => w.includes(word)) || squash(`${c.title} ${c.nick}`).includes(word);
 }
-let asked;
 function browse() {
-  asked = question($('search').value);
-  const narrowed = !!$('search').value.trim() || tapped.size > 0, show = narrowed ? 'all' : set;
-  const groups = show === 'first' ? FIRST.map(([name, ids]) => [name, ids]) : [
-    ...(show !== 'OLL' ? SWAPS.map(([name, keys]) => [name, keys.map(key => `PLL-${key}`)]) : []),
-    ...(show !== 'PLL' ? SHAPES.map(([name, keys]) => [name, keys.map(key => `OLL-${key}`)]) : [])];
+  const asked = question($('search').value);
+  const narrowed = !!$('search').value.trim(), show = narrowed ? 'all' : set;
+  const lists = show === 'first' ? FIRST : groups[show] ?? [...groups.PLL, ...groups.OLL];
   let total = 0; const nodes = [];
-  for (const [name, ids] of groups) {
-    const matching = ids.map(id => byId.get(id)).filter(fits);
+  for (const [name, ids] of lists) {
+    const matching = ids.map(id => byId.get(id)).filter(c => !asked || asked(c));
     if (!matching.length) continue;
     total += matching.length;
     nodes.push(make('h2', { textContent: name }), make('ul', { className: 'cards' }, ...matching.map(c => card(c, show === 'first' ? FOUR[c.id] : undefined))));
@@ -108,51 +105,18 @@ function browse() {
   $('groups').replaceChildren(...nodes); $('none').hidden = total > 0;
   const known = cases.filter(c => memory.known.has(c.id)).length;
   $('note').textContent = narrowed ? `${total} of 78 cases` : NOTES[set] + (known ? ` You know ${known} of 78.` : '');
-  for (const tab of document.querySelectorAll('.tabs button')) tab.setAttribute('aria-pressed', String(tab.dataset.set === show));
-  if (!$('tap').hidden) showTap(total);
-}
-
-// Matching a real cube: tap the yellow stickers.
-function showTap(total) {
-  const size = 124, cell = 28, rects = [];
-  const add = (x, y, w, h, place, sticker) => {
-    const on = place < 0 || tapped.get(place) === sticker, known = tapped.has(place);
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    for (const [key, value] of Object.entries({ x, y, width: w, height: h, rx: 3, fill: on ? COLORS.U : known ? '#8f959b' : '#dfe3e6', stroke: on ? '#8a7300' : '#aab1b6' })) rect.setAttribute(key, value);
-    if (place >= 0) {
-      rect.setAttribute('role', 'button'); rect.setAttribute('tabindex', '0'); rect.setAttribute('aria-pressed', String(on)); rect.dataset.at = `${place}-${sticker}`;
-      const row = ['back', 'middle', 'front'][PLACES[place].p[2] + 1], column = ['left', 'middle', 'right'][PLACES[place].p[0] + 1];
-      rect.setAttribute('aria-label', `${row} ${column}, ${sticker ? 'side' : 'top'} ${sticker > 1 ? 'second ' : ''}yellow`);
-    }
-    rects.push(rect);
-  };
-  add(size / 2 - cell / 2 + 1, size / 2 - cell / 2 + 1, cell - 2, cell - 2, -1, 0);
-  PLACES.forEach(({ p, sides }, place) => sides.forEach((n, sticker) => {
-    const x = size / 2 + p[0] * cell - cell / 2 + 1, y = size / 2 + p[2] * cell - cell / 2 + 1, w = cell - 2;
-    if (n[1]) add(x, y, w, w, place, sticker);
-    else if (n[0]) add(n[0] > 0 ? size - 18 : 2, y, 16, w, place, sticker);
-    else add(x, n[2] > 0 ? size - 18 : 2, w, 16, place, sticker);
-  }));
-  const focus = document.activeElement?.dataset?.at, svg = $('tap-cube');
-  svg.setAttribute('viewBox', `0 0 ${size} ${size}`); svg.replaceChildren(...rects);
-  if (focus) svg.querySelector(`[data-at="${focus}"]`)?.focus();
-  const only = total === 1 ? cases.find(fits) : undefined;
-  $('tap-result').textContent = !tapped.size ? '' : tapped.size === 8 && [...tapped.values()].every(s => s === 0) ? 'All yellow: you need a PLL. Compare the side colors with the arrows below.'
-    : only ? `It's ${only.title}${only.nick ? `, ${only.nick}` : ''}.` : total ? `${total} cases left` : 'No case looks like that. Check a sticker.';
-}
-function tap(target) {
-  const at = target.dataset?.at; if (!at) return;
-  const [place, sticker] = at.split('-').map(Number);
-  if (tapped.get(place) === sticker) tapped.delete(place); else tapped.set(place, sticker);
-  browse();
+  for (const tab of document.querySelectorAll('button[data-set]')) tab.setAttribute('aria-pressed', String(tab.dataset.set === show));
 }
 
 // One case.
 let open, ways = [], shownWay, off = new Set(), limit = 30, player;
 const used = text => [...new Set(parse(text).map(move => move.name[0]).filter(letter => WORDS[letter]))];
+// Each saved way starts in the standard grip. Only its displayed
+// alignment changes when the finder turns the picture.
+const alignment = way => TOP[((way.b ?? 0) + 4 - (open.turn ?? 0)) % 4];
 function play(way, start = false) {
   shownWay = way;
-  const before = TOP[way.b ?? 0], main = parse(way.m), middle = apply(open.start, [...before, ...main]);
+  const before = alignment(way), main = parse(way.m), middle = apply(open.start, [...before, ...main]);
   const after = open.kind === 'PLL' ? finish(middle) ?? [] : [], all = [...before, ...main, ...after];
   player.load(open.start, all, open.kind);
   $('moves').replaceChildren(...all.map((move, i) => {
@@ -163,6 +127,7 @@ function play(way, start = false) {
   if (start) player.toggle();
 }
 function marks() {
+  if (open.setup) $('case-picture').innerHTML = topView(player.state, player.index && open.kind === 'PLL' ? 'flat' : open.kind);
   [...$('moves').children].forEach((button, i) => { button.classList.toggle('done', i < player.index); if (i === player.index) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current'); });
   $('play').textContent = player.playing ? 'Pause' : player.index === player.moves.length && player.index ? 'Again' : 'Play';
   $('previous').disabled = player.index === 0; $('next').disabled = player.index === player.moves.length;
@@ -180,7 +145,7 @@ function listWays() {
   matching.sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0) || (order === 'n' ? a.n - b.n || a.e - b.e : a.e - b.e));
   $('count').textContent = `${matching.length.toLocaleString()} ${matching.length === 1 ? 'way' : 'ways'}`;
   $('ways').replaceChildren(...matching.slice(0, limit).map(way => {
-    const moves = make('code'); if (way.b) moves.append(make('i', { textContent: `(${TOP[way.b][0].name}) `, title: 'First turn the top to line it up' })); moves.append(way.m);
+    const moves = make('code'), first = alignment(way)[0]; if (first) moves.append(make('i', { textContent: `(${first.name}) `, title: 'First turn the top to line it up' })); moves.append(way.m);
     const row = make('li', {}, make('button', { className: 'way', onclick: () => { play(way, true); if (matchMedia('(max-width: 860px)').matches) $('case').scrollIntoView(); } }, moves, make('span', { textContent: `${way.common ? 'Common · ' : ''}${way.n} turns` })));
     const picked = mine ? mine === way.m : !!way.common;
     const pick = make('button', { className: 'mine', textContent: picked ? 'My way' : 'Use this', onclick: () => {
@@ -191,6 +156,7 @@ function listWays() {
     return row;
   }));
   $('more').hidden = matching.length <= limit;
+  if (matching.length > limit) $('more').textContent = `+${matching.length - limit} more`;
   // The rebuilt buttons keep the keyboard's place.
   if (layer) [...$('layers').children].find(button => button.textContent === layer)?.focus();
   if (row) [...$('ways').children].find(li => li.dataset.way === row)?.querySelector(`.${kind}`)?.focus();
@@ -210,9 +176,21 @@ function about(c) {
 async function showCase(c) {
   open = c; off = new Set(); limit = 30;
   $('case-name').textContent = c.title; $('case-about').textContent = about(c) + (FOUR[c.id] ? ` With the first 16, use it whenever ${FOUR[c.id][2]}.` : ''); $('case-picture').innerHTML = topView(c.start, c.kind);
-  $('setup').textContent = `Hold a solved cube with yellow on top and blue in front, then do ${spell(invert(c.steps))}`;
-  $('learned').checked = memory.known.has(c.id); $('drill-this').href = `#practice-${c.id}`; $('back').href = `#${set}`;
-  const group = [...SWAPS.flatMap(([, keys]) => keys.map(key => `PLL-${key}`)), ...SHAPES.flatMap(([, keys]) => keys.map(key => `OLL-${key}`))], at = group.indexOf(c.id);
+  const found = !!c.setup;
+  $('case').classList.toggle('matched', found);
+  $('cube').hidden = found;
+  $('rotate').hidden = $('clue').hidden = !found;
+  $('clue').textContent = found ? clue(c) : '';
+  $('rotate').onclick = () => {
+    const turned = view(c, (c.turn + 1) % 4, c.shift);
+    history.replaceState(null, '', '#' + turned.route);
+    void showCase(turned);
+  };
+  $('setup').textContent = `Hold a solved cube with yellow on top and blue in front, then do ${spell(c.setup ?? invert(c.steps))}`;
+  $('learned').checked = memory.known.has(c.id); $('drill-this').href = `#practice-${c.route ?? c.id}`;
+  $('back').href = found ? '#finder' : `#${set}`;
+  $('back').textContent = found ? '← Back to finder' : 'All cases';
+  const group = [...groups.PLL, ...groups.OLL].flatMap(([, ids]) => ids), at = group.indexOf(c.id);
   $('step-cases').replaceChildren(...[[group[at - 1], 'Previous'], [group[at + 1], 'Next']].filter(([id]) => id).map(([id, word]) => make('a', { href: `#${id}`, textContent: `${word}: ${byId.get(id).title}` })));
   const common = { m: spell(c.steps), l: used(spell(c.steps)).join(''), n: c.steps.filter(move => !/[xyz]/.test(move.name)).length, e: 0, common: true };
   player ??= new Player($('cube'), marks);
@@ -241,6 +219,11 @@ async function deal() {
   const weights = pool.map(c => pool.length > 1 && c === drill?.c ? 0 : memory.stuck.has(c.id) ? 5 : recent(c).length ? Math.min(4, mean(recent(c)) / usual) : 2);
   let at = 0; for (let left = Math.random() * weights.reduce((sum, w) => sum + w); at < pool.length - 1 && (left -= weights[at]) >= 0;) at++;
   const c = pool[at], mine = drill = { c, phase: 'ready', at: performance.now() }; $('drill-moves').textContent = '';
+  if (drillOnly?.setup) {
+    drill.moves = c.setup;
+    showDrill();
+    return;
+  }
   let moves = c.steps;
   try { const plain = (await waysOf(c)).filter(way => /^[RUFLDB'2 ]+$/.test(way.m) && way.n <= 16); moves = parse(plain[Math.floor(Math.random() * plain.length)].m); } catch { /* The common moves will do. */ }
   if (drill !== mine) return;
@@ -259,7 +242,7 @@ function showDrill() {
   if (done) {
     const past = memory.times[c.id], words = make('p');
     words.textContent = ms ? past.count > 1 ? `Best ${seconds(past.best)}, last five average ${seconds(mean(recent(c)))}.` : 'Your first time on this one.' : "It will come back soon.";
-    answer.push(make('div', {}, make('strong', { textContent: c.title + (c.nick ? `, ${c.nick}` : '') }), make('code', { textContent: written(wayFrom(c, apply(solved(), moves))) }), words, make('a', { href: `#${c.id}`, textContent: 'Watch it' })));
+    answer.push(make('div', {}, make('strong', { textContent: c.title + (c.nick ? `, ${c.nick}` : '') }), make('code', { textContent: written(wayFrom(c, apply(solved(), moves))) }), words, make('a', { href: `#${c.route ?? c.id}`, textContent: 'Watch it' })));
   }
   $('drill-answer').replaceChildren(...answer);
   const practiced = cases.filter(c => recent(c).length).sort((a, b) => mean(recent(b)) - mean(recent(a)));
@@ -280,24 +263,25 @@ function drillGo() {
   showDrill();
 }
 
+let showFinder;
 function route() {
-  const key = decodeURIComponent(location.hash.slice(1)), c = byId.get(key), practicing = /^practice(-|$)/.test(key);
-  for (const id of ['browse', 'learn', 'practice', 'case']) $(id).hidden = id !== (c ? 'case' : practicing ? 'practice' : key === 'learn' ? 'learn' : 'browse');
+  const key = location.hash.slice(1), practicing = /^practice(-|$)/.test(key);
+  const [id, angle] = key.replace(/^practice-/, '').split('@'), base = byId.get(id);
+  const c = base && /^[0-3]{2}$/.test(angle) ? view(base, Number(angle[0]), Number(angle[1])) : base;
+  const page = practicing ? 'practice' : c ? 'case' : ['learn', 'finder'].includes(key) ? key : 'browse';
+  for (const main of document.querySelectorAll('main')) main.hidden = main.id !== page;
   player?.stop(); drill = undefined;
-  if (c) void showCase(c);
-  else if (practicing) { drillOnly = byId.get(key.slice(9)); void deal(); }
+  if (page === 'finder') (showFinder ??= finder(cases, groups, $, make))();
+  else if (practicing) { drillOnly = c; void deal(); }
+  else if (c) { void showCase(c); if (c.setup) $('case-name').focus(); }
   else if (key === 'learn') $('path-first').replaceChildren(...FIRST.flatMap(([name, ids]) => [make('h3', { textContent: name }), make('ul', { className: 'cards' }, ...ids.map(id => card(byId.get(id), FOUR[id])))]));
   else { if (NOTES[key]) set = key; browse(); }
-  document.title = c ? `${c.title}${c.nick ? ` (${c.nick})` : ''}: ways to solve it` : practicing ? 'Practice cube algorithms' : key === 'learn' ? 'Learn to solve a cube' : 'Cube algorithms: PLL and OLL';
-  scrollTo(0, 0);
+  document.title = page === 'finder' ? 'Find my case' : practicing ? 'Practice cube algorithms' : c ? `${c.title}${c.nick ? ` (${c.nick})` : ''}: ways to solve it` : key === 'learn' ? 'Learn to solve a cube' : 'Cube algorithms: PLL and OLL';
+  if (page !== 'finder' || !history.state?.focus) scrollTo(0, 0);
 }
 $('search').addEventListener('input', browse);
 $('search').addEventListener('keydown', event => { if (event.key === 'Enter') document.querySelector('#groups a')?.click(); });
-for (const tab of document.querySelectorAll('.tabs button')) tab.onclick = () => { $('search').value = ''; tapped.clear(); location.hash = tab.dataset.set; set = tab.dataset.set; browse(); };
-$('tap-open').onclick = () => { $('tap').hidden = !$('tap').hidden; $('tap-open').setAttribute('aria-expanded', String(!$('tap').hidden)); if ($('tap').hidden) tapped.clear(); browse(); };
-$('tap-clear').onclick = () => { tapped.clear(); browse(); };
-$('tap-cube').addEventListener('click', event => tap(event.target));
-$('tap-cube').addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); tap(event.target); } });
+for (const tab of document.querySelectorAll('button[data-set]')) tab.onclick = () => { $('search').value = ''; location.hash = tab.dataset.set; set = tab.dataset.set; browse(); };
 $('play').onclick = () => player.toggle(); $('previous').onclick = () => player.step(-1); $('next').onclick = () => player.step(1);
 $('pace').oninput = () => { player.pace = [900, 560, 330, 190, 100][$('pace').value - 1]; };
 $('order').onchange = () => { limit = 30; listWays(); }; $('more').onclick = () => { limit += 60; listWays(); };
@@ -313,7 +297,7 @@ addEventListener('keydown', event => {
   if (!$('case').hidden) { event.preventDefault(); player.toggle(); }
 });
 // A link to a list shows that whole list. The browser's Back button keeps the search.
-addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (NOTES[link?.hash.slice(1)]) { $('search').value = ''; tapped.clear(); if (link.hash === location.hash) browse(); } });
+addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (NOTES[link?.hash.slice(1)]) { $('search').value = ''; if (link.hash === location.hash) browse(); } });
 // Another tab saved something.
 addEventListener('storage', () => { memory.load(); if (!$('browse').hidden) browse(); else if (!$('case').hidden) { $('learned').checked = memory.known.has(open.id); listWays(); } else if (drill?.moves) showDrill(); });
 addEventListener('hashchange', route);

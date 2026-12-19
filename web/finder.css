@@ -1,0 +1,63 @@
+#finder { display:grid; grid-template-columns:440px 1fr; gap:40px; align-items:start; padding-top:32px; scroll-margin-top:80px }
+.finder-input { border:1px solid var(--line); background:white; border-radius:16px; padding:22px }
+.finder-input p { color:var(--soft); margin:6px 0 16px; font-size:15px }
+#finder button { cursor:pointer; touch-action:manipulation }
+#finder button:disabled { cursor:default }
+#modes button { flex:1; font-weight:600 }
+#guide { margin:12px 0; min-height:24px }
+#board { width:min(100%, 326px); aspect-ratio:1; display:grid; grid-template: .8fr repeat(3,1fr) .8fr / .8fr repeat(3,1fr) .8fr; gap:4px; margin:auto; position:relative }
+#board::before { content:""; position:absolute; inset:15%; border-radius:14px; background:#232b35 }
+#board button { position:relative; padding:0; border:0; border-radius:8px; background:#dce2e9 }
+#board .side { border:1px solid #a9b3bf; background:#edf0f4 }
+#board button:enabled:hover { filter:brightness(.93) }
+#board button:focus-visible { z-index:1 }
+#board .current::after { content:""; display:block; margin:auto; width:18px; height:18px; border-radius:50%; border:5px solid #123e9b; box-shadow:0 0 0 3px white }
+#board .wrong { box-shadow:inset 0 0 0 5px #9f1742, inset 0 0 0 7px white }
+.front { margin:6px auto; text-align:center; font-size:14px; color:var(--soft) }
+#shortcuts { margin-top:14px; font-size:14px }
+#shapes, #palette, .edits { display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:10px }
+#shapes button, #palette button { background:white; border:1px solid #a9b3bf; border-radius:7px; min-width:44px; min-height:44px }
+#shapes button { display:grid; grid-template-columns:repeat(3,1fr); padding:5px; width:44px; gap:2px }
+#shapes i { background:#dce2e9; border-radius:1px }
+#shapes i.yellow { background:#ffd91a; border:1px solid #b28f00 }
+#shapes button[aria-pressed=true] { background:#17263c }
+#palette button { flex:1; padding:6px; font-size:14px }
+#palette button::before { content:""; display:block; height:24px; margin-bottom:4px; border-radius:4px; background:var(--swatch) }
+.edits button { background:none; border:0; color:var(--pick); min-height:44px; flex:1 }
+.edits button:disabled { color:var(--soft) }
+.match-head { display:flex; align-items:center; justify-content:space-between }
+.match-head select { max-width:52%; min-height:44px; padding:0 8px; background:white; border:1px solid #a9b3bf; border-radius:8px }
+.match-head h2 { scroll-margin-top:24px; font-size:22px; margin:0 }
+#pictures h3 { font-size:16px; margin:16px 0 8px }
+#pictures .cards { grid-template-columns:repeat(auto-fill,minmax(120px,1fr)) }
+#pictures a { font-size:14px }
+#pictures svg { width:88px }
+#pictures span { color:var(--soft) }
+#expand { margin-top:16px; width:100%; color:var(--pick) }
+#repair:not(:empty) { background:#ffebd8; padding:16px; border-radius:8px; margin:10px 0 }
+#repair button { min-height:44px; display:block; margin-top:8px; border:0; background:#222; color:white; border-radius:8px; padding:6px 12px }
+#jump { display:none }
+#finder :focus-visible { outline-offset:1px }
+#finder .tabs :focus-visible { outline-offset:-4px; outline-color:#6594ff }
+@media(max-width:900px) {
+  #finder { grid-template-columns:100%; max-width:540px; gap:18px; padding-top:14px }
+  .finder-input { padding:14px }
+  #board { width:min(100%,288px) }
+  #finder .edits { margin-top:4px }
+  #finder #jump { display:block; float:right; background:none; border:0; color:var(--pick); min-height:44px; margin-top:-5px }
+  #finder h1 { font-size:25px }
+  .finder-input p { font-size:14px; margin-bottom:10px }
+  .matches { padding-bottom:90px }
+  #shapes { max-width:210px; margin-inline:auto }
+  #shortcuts { text-align:center }
+  #pictures .cards { grid-template-columns:repeat(auto-fill,minmax(100px,1fr)) }
+  #pictures svg { max-width:100% }
+}
+
+@media(max-width:365px) {
+  .finder-input { padding:10px }
+  #jump { font-size:14px }
+  #finder h1 { font-size:22px }
+  #modes button { font-size:14px }
+  #board { gap:3px }
+}
