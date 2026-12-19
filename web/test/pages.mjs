@@ -68,25 +68,30 @@ function checkPaths(files) {
 }
 
 function sizes(files, optimized) {
-  const result = { total: { raw: 0, gzip: 0, brotli: 0 }, initial: { raw: 0, gzip: 0, brotli: 0 }, lazy: { raw: 0, gzip: 0, brotli: 0 }, lazyAssets: {} };
+  const result = { total: { raw: 0, gzip: 0, brotli: 0 }, initial: { raw: 0, gzip: 0, brotli: 0 }, lazy: { raw: 0, gzip: 0, brotli: 0 }, cases: { raw: 0, gzip: 0, brotli: 0 }, algorithms: { raw: 0, gzip: 0, brotli: 0 }, lazyAssets: {} };
+  // The algorithm page is a page of its own: the solver loads none of it, and it fetches one case file at a time.
+  const caseFile = name => /^(?:PLL|OLL)-\w+\.[a-f0-9]{16}\.json$/.test(name);
   for (const [name, body] of files) {
     if (name === ".nojekyll") continue;
     const size = { raw: body.length, gzip: gzipSync(body, { level: 9 }).length,
       brotli: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
     for (const kind of Object.keys(size)) {
       result.total[kind] += size[kind];
-      result[name.endsWith(".gz") ? "lazy" : "initial"][kind] += size[kind];
+      result[name.endsWith(".gz") ? "lazy" : caseFile(name) ? "cases" : /^library[-.\/]/.test(name) ? "algorithms" : "initial"][kind] += size[kind];
     }
     if (name.endsWith(".gz")) result.lazyAssets[name.replace(/\.[a-f0-9]{16}(?=\.)/, "")] = size;
     if (name.endsWith(".wasm")) result.wasm = size;
+    if (caseFile(name)) assert.ok(size.raw < 60_000 && size.gzip < 15_000, `${name} stays small enough to open quickly: ${JSON.stringify(size)}`);
   }
-  console.log(`Pages size totals: ${JSON.stringify({ initial: result.initial, lazy: result.lazy, total: result.total })}`);
-  assert.ok(result.initial.raw < (optimized ? 4_800_000 : 5_150_000), "Initial Pages bytes stay within the optimized/portable build budget");
+  console.log(`Pages size totals: ${JSON.stringify({ initial: result.initial, lazy: result.lazy, algorithms: result.algorithms, cases: result.cases, total: result.total })}`);
+  assert.ok(result.initial.raw < (optimized ? 4_775_000 : 5_125_000), "Initial Pages bytes stay within the optimized/portable build budget");
   assert.ok(result.initial.gzip < 1_500_000, "Initial Pages gzip stays under 1.5 MB");
   assert.ok(result.initial.brotli < 1_150_000, "Initial Pages Brotli stays under 1.15 MB");
   assert.ok(result.wasm.raw < (optimized ? 4_700_000 : 5_050_000), "WASM stays within the optimized/portable build budget");
   assert.ok(result.lazy.raw < 4_600_000, "All lazy solver assets stay under 4.6 MB");
-  assert.ok(result.total.raw < (optimized ? 9_400_000 : 9_750_000), "Total Pages artifact stays within its build budget");
+  assert.ok(result.algorithms.raw < 60_000, "The algorithm page's own files stay under 60 KB");
+  assert.ok(result.cases.raw < 2_600_000, "All 78 case files stay under 2.6 MB");
+  assert.ok(result.total.raw - result.cases.raw < (optimized ? 9_400_000 : 9_750_000), "Total Pages artifact stays within its build budget");
   return result;
 }
 
