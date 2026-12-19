@@ -77,7 +77,7 @@ function sizes(files, optimized) {
       brotli: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
     for (const kind of Object.keys(size)) {
       result.total[kind] += size[kind];
-      result[name.endsWith(".gz") ? "lazy" : caseFile(name) ? "cases" : /^library[-.\/]/.test(name) ? "algorithms" : "initial"][kind] += size[kind];
+      result[name.endsWith(".gz") ? "lazy" : caseFile(name) ? "cases" : /^(?:library|finder)[-.\/]/.test(name) ? "algorithms" : "initial"][kind] += size[kind];
     }
     if (name.endsWith(".gz")) result.lazyAssets[name.replace(/\.[a-f0-9]{16}(?=\.)/, "")] = size;
     if (name.endsWith(".wasm")) result.wasm = size;
@@ -89,7 +89,7 @@ function sizes(files, optimized) {
   assert.ok(result.initial.brotli < 1_150_000, "Initial Pages Brotli stays under 1.15 MB");
   assert.ok(result.wasm.raw < (optimized ? 4_700_000 : 5_050_000), "WASM stays within the optimized/portable build budget");
   assert.ok(result.lazy.raw < 4_600_000, "All lazy solver assets stay under 4.6 MB");
-  assert.ok(result.algorithms.raw < 60_000, "The algorithm page's own files stay under 60 KB");
+  assert.ok(result.algorithms.raw < 65_000, "The algorithm page's own files stay under 65 KB, the finder's included");
   assert.ok(result.cases.raw < 2_600_000, "All 78 case files stay under 2.6 MB");
   assert.ok(result.total.raw - result.cases.raw < (optimized ? 9_400_000 : 9_750_000), "Total Pages artifact stays within its build budget");
   return result;

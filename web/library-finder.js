@@ -36,7 +36,7 @@ function pictures(kind, found, groups) {
 
 export function finder(cases, groups, $, make) {
   const catalog = {}, cells = new Map(), shortcuts = new Map();
-  const blank = kind => ({ kind, marks: {}, active: 0, shape: '' });
+  const blank = kind => ({ kind, marks: {}, active: 0, shape: '', only: '' });
   let state = blank('OLL'), undo = [], limit = 12;
   const pressed = (button, on) => button.setAttribute('aria-pressed', String(on));
   function change(next, open = true) {
@@ -115,9 +115,10 @@ export function finder(cases, groups, $, make) {
   };
 
   function render(open = false) {
-    const { kind, marks, active, front, shape } = state, pll = kind === 'PLL';
+    const { kind, marks, active, front, shape, only } = state, pll = kind === 'PLL';
     const views = catalog[pll ? front ?? 'F' : kind] ??= patterns(cases, kind, front);
-    const { cases: found, matches, nearest, errors } = match(views, marks);
+    // A chosen picture names the case. Its angle still has to match the cube.
+    const { cases: found, matches, nearest, errors } = match(only ? views.filter(v => v.id === only) : views, marks);
     const invalid = !matches.length;
     const available = pictures(kind, found, groups).filter(([name, list]) => list.length || name === shape);
     const selected = available.filter(([name]) => !shape || name === shape);
@@ -132,7 +133,7 @@ export function finder(cases, groups, $, make) {
     }
     for (const b of $('modes').children) pressed(b, b.dataset.kind === kind);
     $('undo').disabled = !undo.length;
-    $('clear').disabled = !shape && !front && !Object.keys(marks).length;
+    $('clear').disabled = !shape && !only && !front && !Object.keys(marks).length;
     $('shortcuts').hidden = pll;
     $('palette').hidden = !pll;
     $('center').hidden = !pll;
@@ -149,7 +150,7 @@ export function finder(cases, groups, $, make) {
       cell.disabled = fixed || pll && !front;
       const face = fixed || !pll && marks[key] === i ? 'U' : pll && marks[i];
       cell.style.backgroundColor = COLORS[face] || (marks[key] ? '#a1abb7' : '');
-      cell.className = [side && 'side', pll && active === i && 'current', invalid && errors[0] === key && (pll || face) && 'wrong'].filter(Boolean).join(' ');
+      cell.className = [side && 'side', pll && active === i && 'current', invalid && !only && errors[0] === key && (pll || face) && 'wrong'].filter(Boolean).join(' ');
       cell.setAttribute('aria-label', position(i) + (pll ? ', ' + (colors[face] || (fixed ? 'yellow' : 'unmarked')) : ', yellow'));
       pressed(cell, pll ? active === i : !!face);
     }
@@ -166,7 +167,9 @@ export function finder(cases, groups, $, make) {
     }
     $('guide').hidden = !ids.size;
     $('repair').replaceChildren();
-    if (invalid) {
+    if (invalid && only) {
+      $('repair').append(`${nearest.title} never looks like that.`, make('button', { textContent: 'Show all cases', onclick: () => change({ ...state, only: '' }) }));
+    } else if (invalid) {
       const key = errors[0], value = nearest.marks[key];
       const fix = pll ? `Try ${colors[value].toLowerCase()} on the ${position(key)}` : `Move yellow to the ${position(value)}`;
       $('repair').append('That pattern is impossible. Check the outlined sticker.', make('button', { textContent: fix, onclick: () => change({ ...state, marks: { ...marks, [key]: value } }) }));
@@ -175,10 +178,12 @@ export function finder(cases, groups, $, make) {
     } else if (!found.size) {
       $('repair').textContent = pll ? 'The sides are solid. Turn the top until the colors line up.' : 'The top is yellow. Choose “Top is all yellow” to match the sides.';
     }
-    renderPictures(available, ambiguous ? [['Choose the picture that fits', choices]] : selected, ids.size);
+    renderPictures(available, ambiguous ? [['Choose the picture that looks like your cube', choices]] : selected, ids.size, ambiguous ? [] : matches);
   }
 
-  function renderPictures(available, selected, total) {
+  // One name can fit several angles, and the moves only work from yours.
+  // Such a card leads to its angles. The angles themselves are all shown.
+  function renderPictures(available, selected, total, matches) {
     const { kind, shape } = state;
     const select = $('shape');
     // A rim alone cannot determine the final turn. Wait for the center
@@ -193,13 +198,19 @@ export function finder(cases, groups, $, make) {
     $('jump').hidden = !total || needsCenter;
     $('pictures').replaceChildren();
     if (needsCenter) return;
-    let left = limit;
+    let left = matches.length ? limit : Infinity;
     for (const [name, list] of selected) {
       if (left <= 0 || !list.length) break;
       const cards = list.slice(0, left).map(v => {
         const picture = make('span', { innerHTML: topView(v.start, kind) });
         const link = make('a', { href: '#' + v.route }, picture, make('strong', { textContent: v.title }));
         if (v.nick) link.append(make('span', { textContent: v.nick }));
+        if (matches.filter(m => m.id === v.id).length > 1) link.onclick = event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          change({ ...state, only: v.id, shape: '' });
+          $('jump').onclick();
+        };
         return make('li', {}, link);
       });
       $('pictures').append(make('h3', { textContent: name }), make('ul', { className: 'cards' }, ...cards));

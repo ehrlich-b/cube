@@ -4,7 +4,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { apply, invert, isOriented, isSolved, parse } from '../library-cube.js';
+import { isDeepStrictEqual } from 'node:util';
+import { apply, invert, isOriented, isSolved, parse, solved, TOP } from '../library-cube.js';
+import { cases } from '../library-data.js';
+import { pattern, patterns } from '../library-pattern.js';
 import { enteredCube, fixtures } from './finder-fixtures.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -196,7 +199,59 @@ async function journey(width) {
   await at('#board').waitFor();
   await activate('#clear');
   await activate('#palette button:first-child');
+  // A picture names the case but not how your cube is turned, so its angles
+  // come next. This T perm also has the top a quarter turn off.
+  const rimOf = root => root.locator('rect').evaluateAll(rects => Object.fromEntries(rects.map(rect => {
+    const { x, y, width, height } = rect.getBBox();
+    return [Math.round((x + width / 2) / 24) + 5 * Math.round((y + height / 2) / 24), { '#2468e0': 'F', '#1fa452': 'B', '#d8303a': 'R', '#ff8420': 'L' }[rect.getAttribute('fill')]];
+  }).filter(([, face]) => face)));
+  const pickLike = async stickers => {
+    const cards = at('#pictures a');
+    for (let i = 0; i < await cards.count(); i++) if (isDeepStrictEqual(await rimOf(cards.nth(i)), pattern(stickers, 'PLL'))) return activate(`#pictures a[href="${await cards.nth(i).getAttribute('href')}"]`);
+    assert.fail('No picture looks like the cube');
+  };
+  const shifted = apply(solved(), [...TOP[1], ...invert(parse(cases.find(c => c.id === 'PLL-T').moves))]);
+  await activate('#expand');
+  await activate('#pictures a[href^="#PLL-T@"]');
+  assert.equal(page.url(), finder);
+  assert.equal(await at('#pictures a').count(), 16);
+  assert.ok(await at('#expand').isHidden());
+  assert.match(await at('#pictures h3').textContent(), /looks like your cube/);
+  await shot('angles');
+  await pickLike(shifted);
+  await at('#case-name').waitFor();
+  assert.equal(await at('#case-name').textContent(), 'T perm');
+  assert.ok(isSolved(apply(shifted, await moves())), 'the chosen T perm picture solves a cube with the top turned');
+  // Back returns to the angles. Colors narrow them, or rule the case out.
+  await page.goBack();
+  await at('#board').waitFor();
+  assert.equal(await at('#pictures a').count(), 16);
+  await activate('#tile-21');
+  await activate(`#palette button:nth-child(${'FRBL'.indexOf(pattern(shifted, 'PLL')[21]) + 1})`);
+  const fewer = await at('#pictures a').count();
+  assert.ok(fewer > 1 && fewer < 16, String(fewer));
+  await activate('#undo');
+  const angles = patterns([{ id: 'PLL-T', kind: 'PLL', steps: parse(cases.find(c => c.id === 'PLL-T').moves) }], 'PLL', 'F').filter(v => v.id);
+  const pairs = [...'FRBL'].flatMap(a => [...'FRBL'].map(b => [a, b]));
+  const never = pairs.find(([a, b]) => !angles.some(v => v.marks[21] === a && v.marks[22] === b));
+  for (const face of never) await activate(`#palette button:nth-child(${'FRBL'.indexOf(face) + 1})`);
+  assert.match(await at('#repair').textContent(), /T perm never looks like that/);
+  assert.equal(await at('#board .wrong').count(), 0);
+  await activate('#clear');
+  // The same for a turned Sune.
+  await activate('[data-kind=OLL]');
+  await at('#shape').selectOption({ label: 'Yellow cross on top' });
+  await activate('#pictures a[href^="#OLL-27@"]');
+  assert.equal(await at('#pictures a').count(), 4);
+  await activate('#pictures a[href="#OLL-27@10"]');
+  await at('#case-name').waitFor();
+  assert.ok(isOriented(apply(enteredCube(target), await moves())), 'the chosen OLL 27 picture orients a turned cube');
+  await page.goBack();
+  await at('#board').waitFor();
+  await activate('[data-kind=PLL]');
+  await activate('#palette button:first-child');
   await activate('#pictures a[href^="#PLL-Ua@"]');
+  await activate('#pictures li:first-child a');
   await at('#ways li:nth-child(3)').waitFor();
   const picture = await at('#case-picture').innerHTML();
   await activate('#rotate');
@@ -209,7 +264,7 @@ async function journey(width) {
   await activate('#tap-open');
   await at('#board').waitFor();
   await page.close();
-  console.log(`PASS ${width}px ${width < 900 ? 'touch' : 'keyboard only'}: shape filter, OLL 28 angle, red-front T perm, corrections, practice, back, picture, library and home links`);
+  console.log(`PASS ${width}px ${width < 900 ? 'touch' : 'keyboard only'}: shape filter, OLL 28 angle, red-front T perm, pictures of turned cubes, corrections, practice, back, picture, library and home links`);
 }
 
 async function measure(page, fixture, trial, alternate) {
