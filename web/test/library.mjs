@@ -50,7 +50,7 @@ try {
     for (const route of ['library', 'library/', 'library/index.html']) {
       const response = await fetch(`${origin}${route}`); assert.equal(response.status, 200); assert.match(response.headers.get('content-type'), /^text\/html\b/);
     }
-    const page = await browser.newPage({ viewport: { width, height: 900 } }), errors = [];
+    const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage(), errors = [];
     page.on('pageerror', error => errors.push(String(error))); page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
     const fits = async name => { assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} ${name}: no sideways scrolling`); await page.screenshot({ path: path.join(evidence, `library-${width}-${name}.png`) }); };
     const cards = page.locator('#groups .cards a'), count = () => cards.count();
@@ -99,6 +99,7 @@ try {
     assert.ok(await page.locator('#learned').isChecked()); assert.equal(await page.locator('#ways .mine[aria-pressed=true]').count(), 1);
     await page.locator('#back').click(); assert.ok((await page.locator('a[href="#PLL-T"]').textContent()).endsWith(favorite)); assert.match(await page.locator('#note').textContent(), /You know 1 of 78/);
 
+    await page.locator('#search').fill('t perm'); await page.locator('header a').first().click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
     // A link to a list shows the whole list, whatever was searched before.
     await page.locator('#search').fill('t perm'); await cards.first().click(); await page.locator('#back').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
 
@@ -106,14 +107,22 @@ try {
     await page.locator('header a', { hasText: 'Practice' }).click(); await page.locator('[data-drill=OLL]').click();
     for (let round = 0; round < 3; round++) {
       await page.waitForFunction(() => document.querySelector('#drill-moves').textContent); const mixed = apply(solved(), parse(await page.locator('#drill-moves').textContent())); if (!round) await fits('practice');
-      await page.locator('#drill-go').click(); await page.waitForTimeout(120); if (round === 2) await page.locator('#drill-help').click(); else await page.keyboard.press('Space');
+      await page.waitForTimeout(450); await page.keyboard.press('Space'); await page.waitForTimeout(80); await page.keyboard.press('Space'); assert.equal(await page.locator('#drill-go').textContent(), 'Stop', 'a double press is one press'); await page.waitForTimeout(450); if (round === 2) await page.locator('#drill-help').click(); else await page.keyboard.press('Space');
       const name = (await page.locator('#drill-answer strong').textContent()).split(',')[0], known = cases.find(c => c.id === name.replace(' ', '-'));
-      assert.ok(TOP.some(turn => isOriented(apply(apply(mixed, turn), parse(known.moves)))), `${name} is what the scramble made`); assert.equal((await page.locator('#drill-time').textContent()) !== '', round < 2);
-      if (round === 1) await fits('practice-done'); await page.locator('#drill-go').click();
+      assert.ok(TOP.some(turn => isOriented(apply(apply(mixed, turn), parse(known.moves)))), `${name} is what the scramble made`);
+      const [, turn, shown] = /^(?:\((.*?)\) )?(.*)$/.exec(await page.locator('#drill-answer code').textContent()); assert.ok(isOriented(apply(mixed, parse(`${turn ?? ''} ${shown}`))), `${name}: the moves shown solve the cube in hand`);
+      assert.equal((await page.locator('#drill-time').textContent()) !== '', round < 2);
+      if (round === 1) await fits('practice-done'); await page.waitForTimeout(450); await page.locator('#drill-go').click();
     }
     assert.ok(await page.locator('#drill-times tbody tr').count() >= 1);
+    // A best time outlives the last five, and two tabs don't undo each other.
+    await page.evaluate(() => localStorage.setItem('cube-algs', JSON.stringify({ times: { 'PLL-T': { last: [5000, 5000, 5000, 5000, 5000], best: 900, count: 50 } } })));
+    await page.goto(`${origin}library/#practice-PLL-T`); await page.reload(); await page.waitForFunction(() => document.querySelector('#drill-moves').textContent); await page.waitForTimeout(450); await page.locator('#drill-go').click(); await page.waitForTimeout(950); await page.locator('#drill-go').click();
+    assert.match(await page.locator('#drill-times tbody tr').textContent(), /^T perm.*0\.9051$/);
+    const other = await page.context().newPage(); await other.goto(`${origin}library/#PLL-Y`); await page.goto(`${origin}library/#PLL-T`); await page.locator('#learned').check();
+    await other.locator('#learned').check(); await other.close(); assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('cube-algs')).known), ['PLL-T', 'PLL-Y']); await page.reload();
     await page.goto(`${origin}library/#PLL-T`); await page.locator('#drill-this').click(); await page.locator('#drill-title', { hasText: 'Practice: T perm' }).waitFor();
-    for (const junk of ['{"picks":null}', '{"known":5,"times":[1]}', 'null', '{"picks":{"PLL-T":{"m":"junk!"}},"times":{"PLL-T":["a"]}}', '{']) {
+    for (const junk of ['{"picks":null}', '{"known":5,"times":[1]}', 'null', '{"picks":{"PLL-T":{"m":"junk!"}},"times":{"PLL-T":["a"],"PLL-Y":{"last":[1]}}}', '{']) {
       await page.evaluate(text => localStorage.setItem('cube-algs', text), junk); await page.goto(`${origin}library/#all`); await page.reload(); await cards.first().waitFor(); assert.equal(await count(), 78, junk);
     }
 

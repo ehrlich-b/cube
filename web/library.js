@@ -1,4 +1,4 @@
-import { apply, COLORS, cycles, finish, invert, parse, PLACES, Player, scramble, solved, TOP, topView, yellows } from './library-cube.js';
+import { apply, COLORS, cycles, finish, invert, isOriented, parse, PLACES, Player, scramble, solved, TOP, topView, yellows } from './library-cube.js';
 import { cases as library } from './library-data.js';
 import { files } from './library-ways.js';
 
@@ -36,15 +36,23 @@ const cases = library.map(({ id, name, moves }) => {
 });
 const byId = new Map(cases.map(c => [c.id, c]));
 
-/** Your picks and the cases you know, kept in this browser. */
-const memory = (() => {
-  let saved; try { saved = JSON.parse(localStorage.getItem('cube-algs')); } catch { /* Start empty. */ }
-  const entries = (value, good) => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([, v]) => good(v))), ids = value => new Set(Array.isArray(value) ? value : []);
-  const picks = entries(saved?.picks, way => /^[RUFLDBMSErlfudxyz'2 ]+$/.test(way?.m) && (way.b === undefined || TOP[way.b])), times = entries(saved?.times, list => Array.isArray(list) && list.length && list.every(Number.isFinite));
-  return { picks, known: ids(saved?.known), times, stuck: ids(saved?.stuck), drill: saved?.drill, save() {
-    try { localStorage.setItem('cube-algs', JSON.stringify({ picks, known: [...this.known], times, stuck: [...this.stuck], drill: this.drill })); } catch { /* Private windows may refuse. */ }
-  } };
-})();
+/** Your picks, times and the cases you know, kept in this browser. */
+const memory = {
+  load() {
+    if (this.refused) return;
+    let saved; try { saved = JSON.parse(localStorage.getItem('cube-algs')); } catch { /* Start empty. */ }
+    const entries = (value, good) => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([, v]) => good(v))), ids = value => new Set(Array.isArray(value) ? value : []);
+    this.picks = entries(saved?.picks, way => /^[RUFLDBMSErlfudxyz'2 ]+$/.test(way?.m) && (way.b === undefined || TOP[way.b]));
+    this.times = entries(saved?.times, t => Array.isArray(t?.last) && t.last.length && [...t.last, t.best, t.count].every(Number.isFinite));
+    this.known = ids(saved?.known); this.stuck = ids(saved?.stuck); this.drill = saved?.drill;
+  },
+  /** Another open tab may have saved since, so change what is stored now. */
+  change(edit) {
+    this.load(); edit(this);
+    try { localStorage.setItem('cube-algs', JSON.stringify({ picks: this.picks, known: [...this.known], times: this.times, stuck: [...this.stuck], drill: this.drill })); } catch { this.refused = true; /* Private windows may refuse. */ }
+  },
+};
+memory.load();
 const chosen = c => memory.picks[c.id] ?? { m: spell(c.steps) };
 const written = way => `${way.b ? `(${TOP[way.b][0].name}) ` : ''}${way.m}`;
 
@@ -176,8 +184,7 @@ function listWays() {
     const row = make('li', {}, make('button', { className: 'way', onclick: () => { play(way, true); if (matchMedia('(max-width: 860px)').matches) $('case').scrollIntoView(); } }, moves, make('span', { textContent: `${way.common ? 'Common · ' : ''}${way.n} turns` })));
     const picked = mine ? mine === way.m : !!way.common;
     const pick = make('button', { className: 'mine', textContent: picked ? 'My way' : 'Use this', onclick: () => {
-      if (way.common) delete memory.picks[open.id]; else memory.picks[open.id] = { m: way.m, ...(way.b ? { b: way.b } : {}) };
-      memory.save(); play(way);
+      memory.change(({ picks }) => { if (way.common) delete picks[open.id]; else picks[open.id] = { m: way.m, ...(way.b ? { b: way.b } : {}) }; }); play(way);
     } });
     pick.setAttribute('aria-pressed', String(picked)); row.append(pick);
     row.dataset.way = written(way); if (way.m === shownWay?.m) row.dataset.shown = '';
@@ -219,7 +226,12 @@ async function showCase(c) {
 
 // Practice: a fresh scramble to a case you don't get told, against the clock.
 const SETS = { known: () => cases.filter(c => memory.known.has(c.id)), first: () => FIRST.flatMap(([, ids]) => ids.map(id => byId.get(id))), PLL: () => cases.filter(c => c.kind === 'PLL'), OLL: () => cases.filter(c => c.kind === 'OLL') };
-const seconds = ms => (ms / 1000).toFixed(2), mean = list => list.reduce((sum, ms) => sum + ms, 0) / list.length, recent = c => (memory.times[c.id] ?? []).slice(-5);
+const seconds = ms => (ms / 1000).toFixed(2), mean = list => list.reduce((sum, ms) => sum + ms, 0) / list.length, recent = c => memory.times[c.id]?.last ?? [];
+/** Your way for this case, with the turn of the top it needs on the cube as you hold it. */
+function wayFrom(c, stickers) {
+  const { m } = chosen(c), b = TOP.findIndex(turn => { const after = apply(apply(stickers, turn), parse(m)); return c.kind === 'PLL' ? finish(after) : isOriented(after); });
+  return { m, b: Math.max(0, b) };
+}
 let drill, drillOnly;
 async function deal() {
   const set = SETS[memory.drill] && SETS[memory.drill]().length ? memory.drill : SETS.known().length > 1 ? 'known' : 'first', pool = drillOnly ? [drillOnly] : SETS[set]();
@@ -228,7 +240,7 @@ async function deal() {
   const timed = pool.filter(c => recent(c).length), usual = timed.length ? mean(timed.map(c => mean(recent(c)))) : 1;
   const weights = pool.map(c => pool.length > 1 && c === drill?.c ? 0 : memory.stuck.has(c.id) ? 5 : recent(c).length ? Math.min(4, mean(recent(c)) / usual) : 2);
   let at = 0; for (let left = Math.random() * weights.reduce((sum, w) => sum + w); at < pool.length - 1 && (left -= weights[at]) >= 0;) at++;
-  const c = pool[at], mine = drill = { c, phase: 'ready' }; $('drill-moves').textContent = '';
+  const c = pool[at], mine = drill = { c, phase: 'ready', at: performance.now() }; $('drill-moves').textContent = '';
   let moves = c.steps;
   try { const plain = (await waysOf(c)).filter(way => /^[RUFLDB'2 ]+$/.test(way.m) && way.n <= 16); moves = parse(plain[Math.floor(Math.random() * plain.length)].m); } catch { /* The common moves will do. */ }
   if (drill !== mine) return;
@@ -245,22 +257,27 @@ function showDrill() {
   const picture = make('span'), answer = [];
   if (done || drill.peek && phase === 'ready') { picture.innerHTML = topView(apply(solved(), moves), c.kind); answer.push(picture); }
   if (done) {
-    const past = memory.times[c.id] ?? [], words = make('p');
-    words.textContent = ms ? past.length > 1 ? `Best ${seconds(Math.min(...past))}, last five average ${seconds(mean(recent(c)))}.` : 'Your first time on this one.' : "It will come back soon.";
-    answer.push(make('div', {}, make('strong', { textContent: c.title + (c.nick ? `, ${c.nick}` : '') }), make('code', { textContent: written(chosen(c)) }), words, make('a', { href: `#${c.id}`, textContent: 'Watch it' })));
+    const past = memory.times[c.id], words = make('p');
+    words.textContent = ms ? past.count > 1 ? `Best ${seconds(past.best)}, last five average ${seconds(mean(recent(c)))}.` : 'Your first time on this one.' : "It will come back soon.";
+    answer.push(make('div', {}, make('strong', { textContent: c.title + (c.nick ? `, ${c.nick}` : '') }), make('code', { textContent: written(wayFrom(c, apply(solved(), moves))) }), words, make('a', { href: `#${c.id}`, textContent: 'Watch it' })));
   }
   $('drill-answer').replaceChildren(...answer);
-  const practiced = cases.filter(c => memory.times[c.id]?.length).sort((a, b) => mean(recent(b)) - mean(recent(a)));
+  const practiced = cases.filter(c => recent(c).length).sort((a, b) => mean(recent(b)) - mean(recent(a)));
   $('drill-times').hidden = !practiced.length;
-  $('drill-times').querySelector('tbody').replaceChildren(...practiced.map(c => make('tr', {}, make('td', {}, make('a', { href: `#${c.id}`, textContent: c.title })), ...[seconds(mean(recent(c))), seconds(Math.min(...memory.times[c.id])), memory.times[c.id].length].map(value => make('td', { textContent: value })))));
+  $('drill-times').querySelector('tbody').replaceChildren(...practiced.map(c => make('tr', {}, make('td', {}, make('a', { href: `#${c.id}`, textContent: c.title })), ...[seconds(mean(recent(c))), seconds(memory.times[c.id].best), memory.times[c.id].count].map(value => make('td', { textContent: value })))));
 }
 function tick() { if (drill?.phase !== 'running') return; $('drill-time').textContent = seconds(performance.now() - drill.started); requestAnimationFrame(tick); }
 function drillGo() {
-  if (!drill?.moves) return;
+  if (!drill?.moves || performance.now() - drill.at < 400) return; // The second half of a double press.
+  drill.at = performance.now();
   if (drill.phase === 'done') return void deal();
   if (drill.phase === 'ready') { drill.phase = 'running'; showDrill(); drill.started = performance.now(); tick(); return; }
   drill.ms = performance.now() - drill.started; drill.phase = 'done'; const { id } = drill.c;
-  memory.times[id] = [...memory.times[id] ?? [], Math.round(drill.ms)].slice(-50); memory.stuck.delete(id); memory.save(); showDrill();
+  memory.change(({ times, stuck }) => {
+    const ms = Math.round(drill.ms), { last = [], best = ms, count = 0 } = times[id] ?? {};
+    times[id] = { last: [...last, ms].slice(-5), best: Math.min(best, ms), count: count + 1 }; stuck.delete(id);
+  });
+  showDrill();
 }
 
 function route() {
@@ -284,10 +301,10 @@ $('tap-cube').addEventListener('keydown', event => { if (event.key === 'Enter' |
 $('play').onclick = () => player.toggle(); $('previous').onclick = () => player.step(-1); $('next').onclick = () => player.step(1);
 $('pace').oninput = () => { player.pace = [900, 560, 330, 190, 100][$('pace').value - 1]; };
 $('order').onchange = () => { limit = 30; listWays(); }; $('more').onclick = () => { limit += 60; listWays(); };
-$('learned').onchange = () => { if ($('learned').checked) memory.known.add(open.id); else memory.known.delete(open.id); memory.save(); };
-for (const button of document.querySelectorAll('[data-drill]')) button.onclick = () => { memory.drill = button.dataset.drill; memory.save(); drill = undefined; void deal(); };
+$('learned').onchange = () => memory.change(({ known }) => { if ($('learned').checked) known.add(open.id); else known.delete(open.id); });
+for (const button of document.querySelectorAll('[data-drill]')) button.onclick = () => { memory.change(saved => { saved.drill = button.dataset.drill; }); drill = undefined; $('drill-go').focus(); void deal(); };
 $('drill-go').onclick = drillGo;
-$('drill-help').onclick = () => { if (!drill?.moves) return; if (drill.phase === 'ready') drill.peek = !drill.peek; else { drill.phase = 'done'; memory.stuck.add(drill.c.id); memory.save(); } showDrill(); };
+$('drill-help').onclick = () => { if (!drill?.moves) return; if (drill.phase === 'ready') drill.peek = !drill.peek; else { drill.phase = 'done'; memory.change(({ stuck }) => stuck.add(drill.c.id)); } showDrill(); $('drill-go').focus(); }; // Space then works the clock.
 addEventListener('keydown', event => {
   if (event.target.closest?.('input, select')) return;
   if (!$('case').hidden && event.key === 'ArrowRight') player.step(1); else if (!$('case').hidden && event.key === 'ArrowLeft') player.step(-1);
@@ -296,6 +313,8 @@ addEventListener('keydown', event => {
   if (!$('case').hidden) { event.preventDefault(); player.toggle(); }
 });
 // A link to a list shows that whole list. The browser's Back button keeps the search.
-addEventListener('click', event => { if (NOTES[event.target.closest?.('a[href^="#"]')?.hash.slice(1)]) { $('search').value = ''; tapped.clear(); } });
+addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (NOTES[link?.hash.slice(1)]) { $('search').value = ''; tapped.clear(); if (link.hash === location.hash) browse(); } });
+// Another tab saved something.
+addEventListener('storage', () => { memory.load(); if (!$('browse').hidden) browse(); else if (!$('case').hidden) { $('learned').checked = memory.known.has(open.id); listWays(); } else if (drill?.moves) showDrill(); });
 addEventListener('hashchange', route);
 route();
