@@ -9,7 +9,7 @@ import { PuzzleAdapter, practiceMix } from './puzzle-adapter.js';
 import { examples, timings, machine } from './showcase-data.js';
 // Existing shared links belonged to the explorer; keep their complete fragment.
 function openSessionLink() {
-  if (!location.hash || ['#library', '#engine-showcase'].includes(location.hash) || new URLSearchParams(location.hash.slice(1)).has('demo') || new URLSearchParams(location.hash.slice(1)).has('demo-local')) return;
+  if (!location.hash || ['#library', '#engine-showcase', '#walkthrough'].includes(location.hash) || new URLSearchParams(location.hash.slice(1)).has('demo') || new URLSearchParams(location.hash.slice(1)).has('demo-local')) return;
   const explorer = new URL(document.querySelector('.explore').href);
   explorer.hash = location.hash;
   location.replace(explorer.href);

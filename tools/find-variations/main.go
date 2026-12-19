@@ -5,7 +5,7 @@
 // puts the first two layers. Two halves that agree make a sequence that leaves
 // those layers solved, which is exactly what a last-layer algorithm does.
 //
-// Run it from the repository root: go run ./tools/find-variations (three minutes).
+// Run it from the repository root: go run ./tools/find-variations (five minutes).
 package main
 
 import (
@@ -17,7 +17,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/ehrlich-b/cube/internal/cube"
 )
@@ -245,7 +244,7 @@ func name(s state, side int) (oll, pll string) {
 		from := (i + 2*side) % 8
 		y[i], p[i] = yellow[from], piece[from]
 		if y[i] > 0 { // A side direction turns with the cube.
-			y[i] = (y[i]-1+side)%4 + 1
+			y[i] = (y[i]-1-side+4)%4 + 1
 		}
 	}
 	best := p
@@ -316,6 +315,72 @@ func ease(word []turn) float64 {
 	return total
 }
 
+// usual lists algorithms cubers already know. They belong in the list even when
+// they are too long to search for or the estimate ranks others first.
+const usual = `
+R U R' U' R' F R2 U' R' U' R U R' F'
+F R U' R' U' R U R' F' R U R' U' R' F R F'
+R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R
+R U R' F' R U R' U' R' F R2 U' R'
+R' U L' U2 R U' R' U2 R L
+R U' R' U' R U R D R' U' R D' R' U2 R'
+R2 F R U R U' R' F' R U2 R' U2 R
+R' U2 R U2 R' F R U R' U' R' F' R2
+R2 U R' U R' U' R U' R2 D U' R' U R D'
+R' U' R U D' R2 U R' U R U' R U' R2 D
+R2 U' R U' R U R' U R2 D' U R U' R' D
+R U R' U' D R2 U' R U' R' U R' U R2 D'
+R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'
+r' D' F r U' r' F' D r2 U r' U' r' F r F'
+R' U R U' R' F' U' F R U R' F R' F' R U' R
+R' U R' U' R D' R' D R' U D' R2 U' R2 D R2
+R U' R U R' D R D' R U' D R2 U R2 D' R2
+M2 U M2 U2 M2 U M2
+M2 U M U2 M' U M2
+M2 U' M U2 M' U' M2
+R U' R U R U R U' R' U' R2
+R2 U R U R' U' R' U' R' U R'
+M' U M2 U M2 U M' U2 M2
+R U R' U R U2 R'
+R U2 R' U' R U' R'
+R U2 R' U' R U R' U' R U' R'
+R U2 R2 U' R2 U' R2 U2 R
+R2 D' R U2 R' D R U2 R
+r U R' U' r' F R F'
+F' r U R' U' r' F R
+R U R' U' R' F R F'
+F R U R' U' F'
+f R U R' U' f'
+F R U R' U' F' f R U R' U' f'
+r' U2 R U R' U r
+r U2 R' U' R U' r'
+r U R' U R U2 r'
+r' U' R U' R' U2 r
+F R U' R' U' R U R' F'
+R U2 R2 F R F' R U2 R'
+R U R' U' M' U R U' r'
+F U R U' R' F'
+R' U' F' U F R
+R' U' R' F R F' U R
+F R U R' U' R U R' U' F'
+F' L' U' L U L' U' L U F
+R U2 R2 F R F' U2 R' F R F'
+M U R U R' U' M2 U R U' r'
+R U R2 U' R' F R U R U' F'
+F R U R' U' R F' r U R' U' r'
+R U R' U R U' R' U' R' F R F'
+r' U' r R' U' R U r' U r
+r U r' R U R' U' r U' r'
+r U r' U R U' R' U R U' R' r U' r'
+r' U' r U' R' U R U' R' U R r' U r
+r' U r2 U' r2 U' r2 U r'
+r U' r2 U r2 U r2 U' r
+R U R' U' R U' R' F' U' F R U R'
+F U R U2 R' U' R U2 R' U' F'
+R' F R U R' F' R F U' F'
+F R' F' R U R U' R'
+`
+
 type Found struct {
 	Moves  string
 	Before int // quarter turns of the top before you start
@@ -347,10 +412,35 @@ func main() {
 		}
 	}
 	plain, _ := name(solved, 0)
-	fmt.Fprintln(os.Stderr, "known looks: PLL", len(pllCase), "OLL", len(ollCase))
+	if len(pllCase) != 71 || len(ollCase) != 215 { // Every way the last layer can look, finished ones aside.
+		panic(fmt.Sprint("looks: PLL ", len(pllCase), " OLL ", len(ollCase)))
+	}
+
+	// solves reports the case that a sequence solves, and how it is held.
+	solves := func(word []turn) (at int, ok bool) {
+		oll, pll := name(solved.run(inverse(word)), 0)
+		if oll == plain {
+			at, ok = pllCase[pll]
+		} else {
+			at, ok = ollCase[oll]
+		}
+		return at, ok
+	}
+	found := func(word []turn, at int) Found {
+		names, used := make([]string, len(word)), ""
+		for i, t := range word {
+			names[i] = t.name
+		}
+		for _, l := range "RUFLDBMSErlfud" {
+			if slices.ContainsFunc(word, func(t turn) bool { return rune(t.layer) == l }) {
+				used += string(l)
+			}
+		}
+		return Found{strings.Join(names, " "), at % 4, used, len(word), float64(int(ease(word)*10+.5)) / 10}
+	}
 
 	sets := []set{
-		{"RU", 10, 20}, {"RUF", 8, 16}, {"RUD", 8, 16}, {"RUL", 8, 16}, {"RUB", 8, 15}, {"RFD", 8, 15}, {"RUM", 8, 16}, {"MU", 10, 18},
+		{"RU", 10, 20}, {"RUF", 9, 18}, {"RUD", 9, 18}, {"RUL", 8, 16}, {"RUB", 8, 15}, {"RFD", 8, 15}, {"RUM", 8, 16}, {"MU", 10, 18},
 		{"RUr", 8, 15}, {"rU", 10, 18}, {"RUf", 8, 15}, {"RUS", 8, 15}, {"RUd", 8, 15}, {"RUu", 8, 15}, {"LUF", 8, 14}, {"LU", 10, 18},
 		{"RUFD", 7, 14}, {"RUFL", 7, 14}, {"RUFB", 7, 14}, {"RUFr", 7, 14}, {"RUFM", 7, 14}, {"RUFS", 7, 13}, {"RUFf", 7, 13}, {"RUDL", 7, 14}, {"RFBD", 7, 13}, {"LUFr", 7, 13}, {"LUFB", 7, 13}, {"RUMD", 7, 13},
 		{"RUFLDB", 6, 12},
@@ -359,7 +449,6 @@ func main() {
 	for i := range best {
 		best[i] = map[string]Found{}
 	}
-	var lock sync.Mutex
 	for _, set := range sets {
 		var turns []turn
 		for i := range set.letters {
@@ -402,42 +491,29 @@ func main() {
 			slices.Reverse(w)
 			return w
 		}
-		found := 0
+		count := 0
 		keep := func(w []int) {
 			if len(w) == 0 || len(w) > set.total || turns[w[0]].layer == 'U' || turns[w[len(w)-1]].layer == 'U' {
 				return // A first or last turn of the top isn't part of the algorithm.
 			}
+			if a, b := turns[w[0]], turns[w[len(w)-1]]; a.layer == 'D' && b.layer == 'D' && a.quarter+b.quarter == 4 {
+				return // Turning the bottom and back again adds nothing.
+			}
 			word := make([]turn, len(w))
-			names := make([]string, len(w))
 			used := map[byte]bool{}
 			for i, t := range w {
-				word[i], names[i], used[turns[t].layer] = turns[t], turns[t].name, true
+				word[i], used[turns[t].layer] = turns[t], true
 			}
 			if len(used) != len(set.letters) && set.letters != "RUFLDB" {
 				return // A smaller set owns it.
 			}
-			s := solved.run(inverse(word))
-			oll, pll := name(s, 0)
-			at, ok := 0, false
-			if oll == plain {
-				at, ok = pllCase[pll]
-			} else {
-				at, ok = ollCase[oll]
-			}
+			at, ok := solves(word)
 			if !ok {
 				return
 			}
-			found++
-			key := strings.Join(names, " ")
-			spelled := make([]byte, 0, 6)
-			for _, l := range []byte("RUFLDBMSErlfud") {
-				if used[l] {
-					spelled = append(spelled, l)
-				}
-			}
-			lock.Lock()
-			best[at/4][key] = Found{key, at % 4, string(spelled), len(w), float64(int(ease(word)*10+.5)) / 10}
-			lock.Unlock()
+			count++
+			f := found(word, at)
+			best[at/4][f.Moves] = f
 		}
 		home := solved.key()
 		for _, e := range table {
@@ -468,12 +544,18 @@ func main() {
 					for x, y := 0, len(second)-1; x < y; x, y = x+1, y-1 {
 						second[x], second[y] = second[y], second[x]
 					}
-					ok := true
 					for k, t := range second {
 						second[k] = t/3*3 + 2 - t%3
-						if k > 0 && !follows(second[k-1], second[k]) {
-							ok = false
+					}
+					// Undoing a half reverses parallel turns such as R L. Put them back in order.
+					ok := true
+					for k := 1; k < len(second); k++ {
+						for m := k; m > 0 && turns[second[m]].axis == turns[second[m-1]].axis && second[m] < second[m-1]; m-- {
+							second[m], second[m-1] = second[m-1], second[m]
 						}
+					}
+					for k := 1; k < len(second); k++ {
+						ok = ok && follows(second[k-1], second[k])
 					}
 					if ok && follows(first[len(first)-1], second[0]) {
 						keep(append(slices.Clone(first), second...))
@@ -488,12 +570,27 @@ func main() {
 				best[i] = trim(best[i], 400)
 			}
 		}
-		fmt.Fprintln(os.Stderr, set.letters, "halves", len(table), "algorithms", found)
+		fmt.Fprintln(os.Stderr, set.letters, "halves", len(table), "algorithms", count)
+	}
+	for i := range best {
+		best[i] = trim(best[i], 24)
+	}
+	for _, moves := range strings.Split(strings.TrimSpace(usual), "\n") {
+		word := parse(moves)
+		if s := solved.run(word); s.key() != solved.key() {
+			panic("breaks the first two layers: " + moves)
+		}
+		at, ok := solves(word)
+		if !ok {
+			panic("solves no case: " + moves)
+		}
+		f := found(word, at)
+		best[at/4][f.Moves] = f
 	}
 	var index bytes.Buffer
 	index.WriteString("// Generated by go run ./tools/find-variations.\nexport const files = {\n")
 	for i, c := range cases {
-		list := slices.Collect(maps.Values(trim(best[i], 24)))
+		list := slices.Collect(maps.Values(best[i]))
 		slices.SortFunc(list, easiest)
 		var out bytes.Buffer
 		for i, f := range list {

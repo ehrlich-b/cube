@@ -1,4 +1,4 @@
-import { apply, COLORS, cycles, finish, invert, parse, PLACES, Player, solved, TOP, topView, yellows } from './library-cube.js';
+import { apply, COLORS, cycles, finish, invert, parse, PLACES, Player, scramble, solved, TOP, topView, yellows } from './library-cube.js';
 import { cases as library } from './library-data.js';
 import { files } from './library-ways.js';
 
@@ -7,11 +7,13 @@ const make = (tag, props = {}, ...children) => { const node = Object.assign(docu
 const SHAPES = [
   ['Yellow cross on top', [21, 22, 23, 24, 25, 26, 27]], ['T shapes', [33, 45]], ['Squares', [5, 6]], ['C shapes', [34, 46]], ['W shapes', [36, 38]],
   ['Corners done', [28, 57]], ['P shapes', [31, 32, 43, 44]], ['Lines', [51, 52, 55, 56]], ['Fish', [9, 10, 35, 37]], ['Knight moves', [13, 14, 15, 16]],
-  ['Awkward shapes', [29, 30, 41, 42]], ['L shapes', [47, 48, 49, 50, 53, 54]], ['Small lightning', [7, 8, 11, 12]], ['Big lightning', [39, 40]], ['Only the center', [1, 2, 3, 4, 17, 18, 19, 20]],
+  ['Awkward shapes', [29, 30, 41, 42]], ['L shapes', [47, 48, 49, 50, 53, 54]], ['Small lightning', [7, 8, 11, 12]], ['Big lightning', [39, 40]], ['No yellow edges', [1, 2, 3, 4, 17, 18, 19, 20]],
 ];
 const SWAPS = [['Edges only', ['Ua', 'Ub', 'H', 'Z']], ['Corners only', ['Aa', 'Ab', 'E']],
   ['Two neighboring corners trade places', ['T', 'Ja', 'Jb', 'Ra', 'Rb', 'F', 'Ga', 'Gb', 'Gc', 'Gd']], ['Two opposite corners trade places', ['Y', 'V', 'Na', 'Nb']]];
-const EDGES = { 'OLL-2': 'Dot', 'OLL-45': 'Line', 'OLL-44': 'L shape' };
+// Four-look steps: what to call the case there, which pieces matter, and when else it applies.
+const FOUR = { 'OLL-2': ['Dot', 'edges', 'no edge is yellow on top'], 'OLL-45': ['Line', 'edges', 'the yellow edges make a line'], 'OLL-44': ['L shape', 'edges', 'the yellow edges make an L'],
+  'PLL-T': ['One matching side', 'corners', 'one side has two matching corners'], 'PLL-Y': ['No matching side', 'corners', 'no side has two matching corners'] };
 const FIRST = [['1. Yellow edges', ['OLL-2', 'OLL-45', 'OLL-44']], ['2. Yellow corners', ['OLL-21', 'OLL-22', 'OLL-23', 'OLL-24', 'OLL-25', 'OLL-26', 'OLL-27']],
   ['3. Corners home', ['PLL-T', 'PLL-Y']], ['4. Edges home', ['PLL-Ua', 'PLL-Ub', 'PLL-H', 'PLL-Z']]];
 const NOTES = {
@@ -36,32 +38,54 @@ const byId = new Map(cases.map(c => [c.id, c]));
 
 /** Your picks and the cases you know, kept in this browser. */
 const memory = (() => {
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('cube-algs')) ?? {}; } catch { /* Start empty. */ }
-  const { picks = {}, known = [] } = saved;
-  return { picks, known: new Set(known), save() { try { localStorage.setItem('cube-algs', JSON.stringify({ picks, known: [...this.known] })); } catch { /* Private windows may refuse. */ } } };
+  let saved; try { saved = JSON.parse(localStorage.getItem('cube-algs')); } catch { /* Start empty. */ }
+  const entries = (value, good) => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([, v]) => good(v))), ids = value => new Set(Array.isArray(value) ? value : []);
+  const picks = entries(saved?.picks, way => /^[RUFLDBMSErlfudxyz'2 ]+$/.test(way?.m) && (way.b === undefined || TOP[way.b])), times = entries(saved?.times, list => Array.isArray(list) && list.length && list.every(Number.isFinite));
+  return { picks, known: ids(saved?.known), times, stuck: ids(saved?.stuck), drill: saved?.drill, save() {
+    try { localStorage.setItem('cube-algs', JSON.stringify({ picks, known: [...this.known], times, stuck: [...this.stuck], drill: this.drill })); } catch { /* Private windows may refuse. */ }
+  } };
 })();
 const chosen = c => memory.picks[c.id] ?? { m: spell(c.steps) };
 const written = way => `${way.b ? `(${TOP[way.b][0].name}) ` : ''}${way.m}`;
 
+const loaded = new Map();
+function waysOf(c) {
+  if (!loaded.has(c.id)) loaded.set(c.id, fetch(files[c.id]).then(reply => reply.json()).then(list => list.map(([m, b, n, e]) => ({ m, b, n, e, l: used(m).join('') }))).catch(error => { loaded.delete(c.id); throw error; }));
+  return loaded.get(c.id);
+}
+
 // The list of cases.
 let set = 'all';
 const tapped = new Map();
-function card(c, edges = false) {
-  const link = make('a', { href: `#${c.id}` }), picture = make('span'), title = make('strong', {}, edges ? EDGES[c.id] : c.title);
-  picture.innerHTML = topView(c.start, edges ? 'edges' : c.kind);
+function card(c, four) {
+  const link = make('a', { href: `#${c.id}` }), picture = make('span'), title = make('strong', {}, four?.[0] ?? c.title);
+  picture.innerHTML = topView(c.start, four?.[1] ?? c.kind);
   if (memory.known.has(c.id)) title.append(make('span', { className: 'known', textContent: 'Known' }));
   link.append(picture, title);
-  if (c.nick && !edges) link.append(make('span', { textContent: c.nick }));
+  if (c.nick && !four) link.append(make('span', { textContent: c.nick }));
   link.append(make('code', { textContent: written(chosen(c)) }));
   return make('li', {}, link);
 }
 function fits(c) {
-  const query = $('search').value.trim(), word = squash(query);
-  if (/^\d+$/.test(query)) { if (c.kind !== 'OLL' || c.key !== String(Number(query))) return false; }
-  else if (word && !c.words.split(' ').some(w => w.includes(word)) && !spell(c.steps).startsWith(query.replace(/’/g, "'")) && !squash(`perm ${c.key}`).startsWith(word)) return false;
+  if (asked && !asked(c)) return false;
   return !tapped.size || c.looks.some(look => [...tapped].every(([place, sticker]) => look[place] === String(sticker)));
 }
+/** What the search box asks for: a number, a PLL letter, moves, or part of a name. */
+function question(text) {
+  const query = text.trim().replace(/[’‘′`]/g, "'").replace(/[()[\]]/g, ' ').replace(/([RUFLDB])w/g, (_, letter) => letter.toLowerCase()).trim(), word = squash(query);
+  if (!word) return undefined;
+  const number = /^(?:oll)?0*(\d+)$/.exec(word)?.[1], letter = /^(?:pll)?([a-z]{1,2}?)(?:perm|permutation)?s?$/.exec(word)?.[1];
+  if (number) return c => c.kind === 'OLL' && c.key === number;
+  if (letter && cases.some(c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter))) return c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter);
+  if (/^(\s*[RUFLDBMSErlfudxyz]['2]*)+$/.test(query)) {
+    const starts = moves => { const typed = moves.match(/[a-zA-Z]['2]*/g).join(' '); return c => spell(c.steps).startsWith(typed) || chosen(c).m.startsWith(typed); };
+    return [query, query.toUpperCase()].map(starts).find(test => cases.some(test)) ?? starts(query);
+  }
+  return c => c.words.split(' ').some(w => w.includes(word)) || squash(`${c.title} ${c.nick}`).includes(word);
+}
+let asked;
 function browse() {
+  asked = question($('search').value);
   const narrowed = !!$('search').value.trim() || tapped.size > 0, show = narrowed ? 'all' : set;
   const groups = show === 'first' ? FIRST.map(([name, ids]) => [name, ids]) : [
     ...(show !== 'OLL' ? SWAPS.map(([name, keys]) => [name, keys.map(key => `PLL-${key}`)]) : []),
@@ -71,7 +95,7 @@ function browse() {
     const matching = ids.map(id => byId.get(id)).filter(fits);
     if (!matching.length) continue;
     total += matching.length;
-    nodes.push(make('h2', { textContent: name }), make('ul', { className: 'cards' }, ...matching.map(c => card(c, name === FIRST[0][0]))));
+    nodes.push(make('h2', { textContent: name }), make('ul', { className: 'cards' }, ...matching.map(c => card(c, show === 'first' ? FOUR[c.id] : undefined))));
   }
   $('groups').replaceChildren(...nodes); $('none').hidden = total > 0;
   const known = cases.filter(c => memory.known.has(c.id)).length;
@@ -136,6 +160,7 @@ function marks() {
   $('previous').disabled = player.index === 0; $('next').disabled = player.index === player.moves.length;
 }
 function listWays() {
+  const at = document.activeElement, layer = at.closest?.('#layers') && at.textContent, row = at.closest?.('#ways li')?.dataset.way, kind = at.className;
   const letters = Object.keys(WORDS).filter(letter => ways.some(way => way.l.includes(letter)));
   $('layers').replaceChildren(...letters.map(letter => {
     const button = make('button', { textContent: letter, title: `${WORDS[letter]} layer${letter === letter.toLowerCase() ? 's' : ''}`, onclick: () => { if (off.has(letter)) off.delete(letter); else off.add(letter); limit = 30; listWays(); } });
@@ -155,10 +180,13 @@ function listWays() {
       memory.save(); play(way);
     } });
     pick.setAttribute('aria-pressed', String(picked)); row.append(pick);
-    if (way.m === shownWay?.m) row.dataset.shown = '';
+    row.dataset.way = written(way); if (way.m === shownWay?.m) row.dataset.shown = '';
     return row;
   }));
   $('more').hidden = matching.length <= limit;
+  // The rebuilt buttons keep the keyboard's place.
+  if (layer) [...$('layers').children].find(button => button.textContent === layer)?.focus();
+  if (row) [...$('ways').children].find(li => li.dataset.way === row)?.querySelector(`.${kind}`)?.focus();
 }
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 function about(c) {
@@ -174,29 +202,76 @@ function about(c) {
 }
 async function showCase(c) {
   open = c; off = new Set(); limit = 30;
-  $('case-name').textContent = c.title; $('case-about').textContent = about(c); $('case-picture').innerHTML = topView(c.start, c.kind);
+  $('case-name').textContent = c.title; $('case-about').textContent = about(c) + (FOUR[c.id] ? ` With the first 16, use it whenever ${FOUR[c.id][2]}.` : ''); $('case-picture').innerHTML = topView(c.start, c.kind);
   $('setup').textContent = `Hold a solved cube with yellow on top and blue in front, then do ${spell(invert(c.steps))}`;
-  $('learned').checked = memory.known.has(c.id); $('back').href = `#${set}`;
+  $('learned').checked = memory.known.has(c.id); $('drill-this').href = `#practice-${c.id}`; $('back').href = `#${set}`;
   const group = [...SWAPS.flatMap(([, keys]) => keys.map(key => `PLL-${key}`)), ...SHAPES.flatMap(([, keys]) => keys.map(key => `OLL-${key}`))], at = group.indexOf(c.id);
   $('step-cases').replaceChildren(...[[group[at - 1], 'Previous'], [group[at + 1], 'Next']].filter(([id]) => id).map(([id, word]) => make('a', { href: `#${id}`, textContent: `${word}: ${byId.get(id).title}` })));
   const common = { m: spell(c.steps), l: used(spell(c.steps)).join(''), n: c.steps.filter(move => !/[xyz]/.test(move.name)).length, e: 0, common: true };
   player ??= new Player($('cube'), marks);
   ways = [common]; play(memory.picks[c.id] ?? common);
   try {
-    const found = (await (await fetch(files[c.id])).json()).map(([m, b, n, e]) => ({ m, b, n, e, l: used(m).join('') }));
+    const found = await waysOf(c);
     if (open !== c) return;
     ways = [common, ...found.filter(way => way.m !== common.m)]; listWays();
   } catch { if (open === c) $('count').textContent = 'The other ways could not load. Reload to try again.'; }
 }
 
+// Practice: a fresh scramble to a case you don't get told, against the clock.
+const SETS = { known: () => cases.filter(c => memory.known.has(c.id)), first: () => FIRST.flatMap(([, ids]) => ids.map(id => byId.get(id))), PLL: () => cases.filter(c => c.kind === 'PLL'), OLL: () => cases.filter(c => c.kind === 'OLL') };
+const seconds = ms => (ms / 1000).toFixed(2), mean = list => list.reduce((sum, ms) => sum + ms, 0) / list.length, recent = c => (memory.times[c.id] ?? []).slice(-5);
+let drill, drillOnly;
+async function deal() {
+  const set = SETS[memory.drill] && SETS[memory.drill]().length ? memory.drill : SETS.known().length > 1 ? 'known' : 'first', pool = drillOnly ? [drillOnly] : SETS[set]();
+  for (const button of document.querySelectorAll('[data-drill]')) { button.setAttribute('aria-pressed', String(button.dataset.drill === set)); button.disabled = !SETS[button.dataset.drill]().length; }
+  // New cases, slow ones and the ones you got stuck on come up more often.
+  const timed = pool.filter(c => recent(c).length), usual = timed.length ? mean(timed.map(c => mean(recent(c)))) : 1;
+  const weights = pool.map(c => pool.length > 1 && c === drill?.c ? 0 : memory.stuck.has(c.id) ? 5 : recent(c).length ? Math.min(4, mean(recent(c)) / usual) : 2);
+  let at = 0; for (let left = Math.random() * weights.reduce((sum, w) => sum + w); at < pool.length - 1 && (left -= weights[at]) >= 0;) at++;
+  const c = pool[at], mine = drill = { c, phase: 'ready' }; $('drill-moves').textContent = '';
+  let moves = c.steps;
+  try { const plain = (await waysOf(c)).filter(way => /^[RUFLDB'2 ]+$/.test(way.m) && way.n <= 16); moves = parse(plain[Math.floor(Math.random() * plain.length)].m); } catch { /* The common moves will do. */ }
+  if (drill !== mine) return;
+  drill.moves = scramble(moves, Math.floor(Math.random() * 4), Math.floor(Math.random() * 4)); showDrill();
+}
+function showDrill() {
+  const { c, phase, moves, ms } = drill, done = phase === 'done';
+  $('drill-title').textContent = drillOnly ? `Practice: ${drillOnly.title}` : 'Practice'; $('drill-sets').hidden = !!drillOnly;
+  $('drill-say').textContent = done ? '' : phase === 'ready' ? 'Hold a solved cube with yellow on top and blue in front. Do these turns, then start the clock and fix the top layer.' : c.kind === 'PLL' ? 'Solve it, then stop the clock.' : 'Make the top all yellow, then stop the clock.';
+  $('drill-moves').textContent = phase === 'ready' ? spell(moves) : '';
+  $('drill-time').textContent = done ? ms ? seconds(ms) : '' : phase === 'ready' ? '' : '0.00';
+  $('drill-go').textContent = done ? 'Next' : phase === 'ready' ? 'Start' : 'Stop';
+  $('drill-help').textContent = phase === 'ready' ? drill.peek ? 'Hide the picture' : 'Show the picture' : "I'm stuck"; $('drill-help').hidden = done;
+  const picture = make('span'), answer = [];
+  if (done || drill.peek && phase === 'ready') { picture.innerHTML = topView(apply(solved(), moves), c.kind); answer.push(picture); }
+  if (done) {
+    const past = memory.times[c.id] ?? [], words = make('p');
+    words.textContent = ms ? past.length > 1 ? `Best ${seconds(Math.min(...past))}, last five average ${seconds(mean(recent(c)))}.` : 'Your first time on this one.' : "It will come back soon.";
+    answer.push(make('div', {}, make('strong', { textContent: c.title + (c.nick ? `, ${c.nick}` : '') }), make('code', { textContent: written(chosen(c)) }), words, make('a', { href: `#${c.id}`, textContent: 'Watch it' })));
+  }
+  $('drill-answer').replaceChildren(...answer);
+  const practiced = cases.filter(c => memory.times[c.id]?.length).sort((a, b) => mean(recent(b)) - mean(recent(a)));
+  $('drill-times').hidden = !practiced.length;
+  $('drill-times').querySelector('tbody').replaceChildren(...practiced.map(c => make('tr', {}, make('td', {}, make('a', { href: `#${c.id}`, textContent: c.title })), ...[seconds(mean(recent(c))), seconds(Math.min(...memory.times[c.id])), memory.times[c.id].length].map(value => make('td', { textContent: value })))));
+}
+function tick() { if (drill?.phase !== 'running') return; $('drill-time').textContent = seconds(performance.now() - drill.started); requestAnimationFrame(tick); }
+function drillGo() {
+  if (!drill?.moves) return;
+  if (drill.phase === 'done') return void deal();
+  if (drill.phase === 'ready') { drill.phase = 'running'; showDrill(); drill.started = performance.now(); tick(); return; }
+  drill.ms = performance.now() - drill.started; drill.phase = 'done'; const { id } = drill.c;
+  memory.times[id] = [...memory.times[id] ?? [], Math.round(drill.ms)].slice(-50); memory.stuck.delete(id); memory.save(); showDrill();
+}
+
 function route() {
-  const key = decodeURIComponent(location.hash.slice(1)), c = byId.get(key);
-  for (const id of ['browse', 'learn', 'case']) $(id).hidden = id !== (c ? 'case' : key === 'learn' ? 'learn' : 'browse');
-  player?.stop();
+  const key = decodeURIComponent(location.hash.slice(1)), c = byId.get(key), practicing = /^practice(-|$)/.test(key);
+  for (const id of ['browse', 'learn', 'practice', 'case']) $(id).hidden = id !== (c ? 'case' : practicing ? 'practice' : key === 'learn' ? 'learn' : 'browse');
+  player?.stop(); drill = undefined;
   if (c) void showCase(c);
-  else if (key === 'learn') $('path-first').replaceChildren(...FIRST.flatMap(([name, ids]) => [make('h3', { textContent: name }), make('ul', { className: 'cards' }, ...ids.map(id => card(byId.get(id), name === FIRST[0][0])))]));
+  else if (practicing) { drillOnly = byId.get(key.slice(9)); void deal(); }
+  else if (key === 'learn') $('path-first').replaceChildren(...FIRST.flatMap(([name, ids]) => [make('h3', { textContent: name }), make('ul', { className: 'cards' }, ...ids.map(id => card(byId.get(id), FOUR[id])))]));
   else { if (NOTES[key]) set = key; browse(); }
-  document.title = c ? `${c.title}${c.nick ? ` (${c.nick})` : ''}: ways to solve it` : key === 'learn' ? 'Learn to solve a cube' : 'Cube algorithms: PLL and OLL';
+  document.title = c ? `${c.title}${c.nick ? ` (${c.nick})` : ''}: ways to solve it` : practicing ? 'Practice cube algorithms' : key === 'learn' ? 'Learn to solve a cube' : 'Cube algorithms: PLL and OLL';
   scrollTo(0, 0);
 }
 $('search').addEventListener('input', browse);
@@ -210,9 +285,17 @@ $('play').onclick = () => player.toggle(); $('previous').onclick = () => player.
 $('pace').oninput = () => { player.pace = [900, 560, 330, 190, 100][$('pace').value - 1]; };
 $('order').onchange = () => { limit = 30; listWays(); }; $('more').onclick = () => { limit += 60; listWays(); };
 $('learned').onchange = () => { if ($('learned').checked) memory.known.add(open.id); else memory.known.delete(open.id); memory.save(); };
+for (const button of document.querySelectorAll('[data-drill]')) button.onclick = () => { memory.drill = button.dataset.drill; memory.save(); drill = undefined; void deal(); };
+$('drill-go').onclick = drillGo;
+$('drill-help').onclick = () => { if (!drill?.moves) return; if (drill.phase === 'ready') drill.peek = !drill.peek; else { drill.phase = 'done'; memory.stuck.add(drill.c.id); memory.save(); } showDrill(); };
 addEventListener('keydown', event => {
-  if ($('case').hidden || event.target.closest?.('input, select, button, a, summary')) return;
-  if (event.key === ' ') { event.preventDefault(); player.toggle(); } else if (event.key === 'ArrowRight') player.step(1); else if (event.key === 'ArrowLeft') player.step(-1);
+  if (event.target.closest?.('input, select')) return;
+  if (!$('case').hidden && event.key === 'ArrowRight') player.step(1); else if (!$('case').hidden && event.key === 'ArrowLeft') player.step(-1);
+  if (event.key !== ' ' || event.target.closest?.('button, a, summary, [role=button]')) return;
+  if (!$('practice').hidden && !event.repeat) { event.preventDefault(); drillGo(); }
+  if (!$('case').hidden) { event.preventDefault(); player.toggle(); }
 });
+// A link to a list shows that whole list. The browser's Back button keeps the search.
+addEventListener('click', event => { if (NOTES[event.target.closest?.('a[href^="#"]')?.hash.slice(1)]) { $('search').value = ''; tapped.clear(); } });
 addEventListener('hashchange', route);
 route();

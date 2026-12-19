@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { cases } from '../library-data.js';
-import { apply, finish, invert, isOriented, parse, solved, TOP, yellows } from '../library-cube.js';
+import { apply, finish, invert, isOriented, parse, scramble, solved, TOP, yellows } from '../library-cube.js';
 import { exportPages, readRuntimeAssets } from '../build-pages.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -18,9 +18,12 @@ await mkdir(evidence, { recursive: true });
 let ways = 0;
 for (const { id, kind, moves } of cases) {
   const start = apply(solved(), invert(parse(moves))), list = JSON.parse(await readFile(path.join(root, `web/ways/${id}.json`), 'utf8'));
-  assert.ok(list.length >= 20, `${id} offers a choice`);
+  assert.ok(list.length >= 20, `${id} offers a choice`); assert.ok(list.filter(([text]) => /^[RUFLDB'2 ]+$/.test(text)).length >= 5, `${id} has scrambles`);
+  for (const letter of kind === 'OLL' ? [0, 1, 2, 3] : []) assert.ok(list.some(([, before]) => before === letter) || new Set(TOP.map(turn => yellows(apply(start, turn)).join(''))).size < 4, `${id} has ways from every side`);
   for (const [text, before] of list) {
     const end = apply(apply(start, TOP[before]), parse(text)); ways++;
+    const mixed = apply(solved(), scramble(parse(text), ways % 4, (ways >> 2) % 4));
+    assert.ok(TOP.some(turn => { const fixed = apply(apply(mixed, turn), parse(moves)); return kind === 'PLL' ? finish(fixed) : isOriented(fixed); }), `${id}: scramble from ${text}`);
     assert.ok(kind === 'PLL' ? finish(end) : isOriented(end), `${id}: ${text}`);
   }
 }
@@ -57,9 +60,10 @@ try {
     for (const [name, total] of [['first', 16], ['PLL', 21], ['OLL', 57]]) { await page.locator(`.tabs [data-set=${name}]`).click(); assert.equal(await count(), total, name); }
 
     // Looking a case up by name, number and moves.
-    for (const [query, title] of [['t perm', 'T perm'], ['T-Perm', 'T perm'], ['27', 'OLL 27'], ['oll 57', 'OLL 57'], ['bowtie', 'OLL 25'], ["R U R' U R U2 R'", 'OLL 27']]) {
+    for (const [query, title] of [['t perm', 'T perm'], ['T-Perm', 'T perm'], ['27', 'OLL 27'], ['oll 57', 'OLL 57'], ['bowtie', 'OLL 25'], ["R U R' U R U2 R'", 'OLL 27'], ['J perm', 'Ja perm'], ['g perm', 'Ga perm'], ['t', 'T perm'], ['oll 2', 'OLL 2'], ['OLL 1', 'OLL 1'], ["Rw U R′ U′", 'OLL 24'], ["(R U R' U') R' F", 'T perm'], ['rur', 'T perm']]) {
       await page.locator('#search').fill(query); assert.equal(await cards.first().locator('strong').textContent(), title, query);
     }
+    await page.locator('#search').fill('a perm'); assert.deepEqual(await cards.locator('strong').allTextContents(), ['Aa perm', 'Ab perm']);
     await page.locator('#search').fill('no such case'); assert.equal(await count(), 0); assert.ok(await page.locator('#none').isVisible());
 
     // Matching a real cube: every case is found from its yellow stickers, from any side.
@@ -83,6 +87,9 @@ try {
     await page.locator('#pace').fill('5'); await page.locator('#play').click(); assert.equal(await page.locator('#play').textContent(), 'Pause');
     await page.waitForFunction(() => document.querySelector('#play').textContent === 'Again', null, { timeout: 15000 }); assert.equal(await done(), 14); assert.equal(await current(), 0);
     await page.locator('#moves button').nth(4).click(); assert.equal(await done(), 5);
+    await page.locator('#pace').fill('1'); for (let i = 0; i < 6; i++) { await page.locator('#next').click(); await page.waitForTimeout(40); } assert.ok(await done() >= 10, 'quick taps all count');
+    await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => document.querySelectorAll('#moves .done').length >= 12, null, { timeout: 5000 });
+    await page.locator('#layers button').first().press('Enter'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'R', 'the keyboard keeps its place'); await page.keyboard.press('Enter');
     const total = Number.parseInt(await page.locator('#count').textContent());
     for (const layer of ['D', 'B', 'L', 'M', 'f', 'r']) { const chip = page.locator('#layers button', { hasText: new RegExp(`^${layer}$`) }); if (await chip.count()) await chip.click(); }
     const left = Number.parseInt(await page.locator('#count').textContent()); assert.ok(left > 5 && left < total, `${left} of ${total} ways without those layers`);
@@ -92,10 +99,29 @@ try {
     assert.ok(await page.locator('#learned').isChecked()); assert.equal(await page.locator('#ways .mine[aria-pressed=true]').count(), 1);
     await page.locator('#back').click(); assert.ok((await page.locator('a[href="#PLL-T"]').textContent()).endsWith(favorite)); assert.match(await page.locator('#note').textContent(), /You know 1 of 78/);
 
+    // A link to a list shows the whole list, whatever was searched before.
+    await page.locator('#search').fill('t perm'); await cards.first().click(); await page.locator('#back').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
+
+    // Practice: the scramble leads to the case it names, and the times are kept.
+    await page.locator('header a', { hasText: 'Practice' }).click(); await page.locator('[data-drill=OLL]').click();
+    for (let round = 0; round < 3; round++) {
+      await page.waitForFunction(() => document.querySelector('#drill-moves').textContent); const mixed = apply(solved(), parse(await page.locator('#drill-moves').textContent())); if (!round) await fits('practice');
+      await page.locator('#drill-go').click(); await page.waitForTimeout(120); if (round === 2) await page.locator('#drill-help').click(); else await page.keyboard.press('Space');
+      const name = (await page.locator('#drill-answer strong').textContent()).split(',')[0], known = cases.find(c => c.id === name.replace(' ', '-'));
+      assert.ok(TOP.some(turn => isOriented(apply(apply(mixed, turn), parse(known.moves)))), `${name} is what the scramble made`); assert.equal((await page.locator('#drill-time').textContent()) !== '', round < 2);
+      if (round === 1) await fits('practice-done'); await page.locator('#drill-go').click();
+    }
+    assert.ok(await page.locator('#drill-times tbody tr').count() >= 1);
+    await page.goto(`${origin}library/#PLL-T`); await page.locator('#drill-this').click(); await page.locator('#drill-title', { hasText: 'Practice: T perm' }).waitFor();
+    for (const junk of ['{"picks":null}', '{"known":5,"times":[1]}', 'null', '{"picks":{"PLL-T":{"m":"junk!"}},"times":{"PLL-T":["a"]}}', '{']) {
+      await page.evaluate(text => localStorage.setItem('cube-algs', text), junk); await page.goto(`${origin}library/#all`); await page.reload(); await cards.first().waitFor(); assert.equal(await count(), 78, junk);
+    }
+
     // Every case page opens and lists its ways; old links still work.
     for (const { id } of cases) { await page.goto(`${origin}library/#${id}`); await page.waitForFunction(key => location.hash === `#${key}` && document.querySelectorAll('#ways li').length >= 20, id); }
     await page.goto(`${origin}library/#learn`); assert.equal(await page.locator('#path-first a').count(), 16); await fits('learn');
-    await page.locator('a', { hasText: 'Start the guided solve' }).click(); assert.equal(page.url(), `${origin}#walkthrough`); assert.ok(await page.locator('#walkthrough').count());
+    if (width === 390) { await page.setViewportSize({ width: 320, height: 640 }); for (const hash of ['PLL-T', 'practice', 'all', 'learn']) { await page.goto(`${origin}library/#${hash}`); await page.waitForTimeout(150); await fits(`narrow-${hash}`); } }
+    await page.locator('a', { hasText: 'Start the guided solve' }).click(); await page.waitForLoadState('networkidle'); await page.waitForTimeout(300); assert.equal(page.url().split('#')[0], origin, 'the walkthrough opens, not the explorer'); await fits('walkthrough'); assert.ok(await page.locator('#walkthrough').evaluate(node => { const { top, bottom } = node.getBoundingClientRect(); return top < innerHeight / 2 && bottom > 0; }), 'the guided solve is on screen');
     assert.deepEqual(errors, []); report.viewports.push({ width, total, left }); await page.close();
     console.log(`PASS ${width}px: lookup, matching, playback, layers, favorites and all ${cases.length} case pages`);
   }

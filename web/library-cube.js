@@ -46,6 +46,8 @@ export function apply(stickers, moves) {
   });
   return stickers;
 }
+/** Turns that lead from a solved cube to the case these moves solve, with the top turned to any side. */
+export const scramble = (moves, first, last) => [...TOP[first], ...invert(moves), ...TOP[last]];
 export const isSolved = stickers => Object.values(FACES).every(n => new Set(stickers.filter(s => same(s.n, n)).map(s => s.face)).size === 1);
 /** First two layers solved, and yellow on top. */
 export const isOriented = stickers => stickers.every(s => s.home[1] === 1 ? s.face !== 'U' || s.n[1] === 1 : same(s.p, s.home) && same(s.n, s.home.map((v, i) => FACES[s.face][i] && v)));
@@ -71,11 +73,12 @@ export function square(p, n) {
 export function topView(stickers, kind) {
   let out = '';
   for (const { p, n, face } of stickers) if (p[1] === 1) {
-    const [x, y, w, h] = square(p, n), corner = p[0] !== 0 && p[2] !== 0, edges = kind === 'edges';
-    const color = edges && corner ? (n[1] ? '#eceef0' : '') : kind !== 'PLL' && face !== 'U' ? (n[1] ? '#c9cdd1' : '') : COLORS[face];
+    const [x, y, w, h] = square(p, n), corner = p[0] !== 0 && p[2] !== 0;
+    // Four-look steps care about edges or corners only.
+    const color = kind === 'edges' && corner ? (n[1] ? '#eceef0' : '') : kind === 'corners' && !corner && !n[1] ? '#dfe3e6' : kind !== 'PLL' && kind !== 'corners' && face !== 'U' ? (n[1] ? '#c9cdd1' : '') : COLORS[face];
     if (color) out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.5" fill="${color}"/>`;
   }
-  if (kind === 'PLL') out += arrows(stickers);
+  if (kind === 'PLL' || kind === 'corners') out += arrows(stickers, kind === 'corners');
   return `<svg viewBox="0 0 96 96" aria-hidden="true">${out}</svg>`;
 }
 /** Which pieces move where, after the turn of the top that leaves the most in place. */
@@ -92,8 +95,8 @@ export function cycles(stickers) {
     return { from: place(at.split(',').map(Number)), to: place(home.split(',').map(Number)), edge: at.split(',').some(v => v === '0') };
   });
 }
-function arrows(stickers) {
-  const moved = cycles(stickers), key = v => v.join();
+function arrows(stickers, corners) {
+  const moved = cycles(stickers).filter(({ edge }) => !corners || !edge), key = v => v.join();
   return moved.map(({ from, to, edge }) => {
     const both = moved.some(other => key(other.from) === key(to) && key(other.to) === key(from));
     if (both && key(from) > key(to)) return '';
@@ -114,7 +117,7 @@ const shade = (hex, light) => `rgb(${[1, 3, 5].map(i => Math.round(parseInt(hex.
 /** Plays turns on a canvas. Drag it to look from another side. */
 export class Player {
   moves = []; index = 0; playing = false; pace = 330;
-  #states = []; #frame = 0; #turn; #yaw = -.6; #pitch = .56; #kind = 'PLL';
+  #states = []; #frame = 0; #turn; #target; #yaw = -.6; #pitch = .56; #kind = 'PLL';
   constructor(canvas, changed) {
     this.canvas = canvas; this.changed = changed; this.context = canvas.getContext('2d');
     let drag;
@@ -134,18 +137,20 @@ export class Player {
     this.#states = [start]; for (const move of moves) this.#states.push(apply(this.#states.at(-1), [move]));
     this.draw(); this.changed();
   }
-  stop() { cancelAnimationFrame(this.#frame); this.#turn = undefined; this.playing = false; }
+  stop() { cancelAnimationFrame(this.#frame); this.#turn = this.#target = undefined; this.playing = false; }
   seek(index) { this.stop(); this.index = Math.max(0, Math.min(this.moves.length, index)); this.draw(); this.changed(); }
   toggle() {
     if (this.playing) { this.seek(this.index); return; }
     if (this.index === this.moves.length) this.seek(0);
     this.playing = true; this.changed(); this.#next(1);
   }
-  step(direction) { this.seek(this.index); this.#next(direction); }
+  /** A tap during a turn finishes that turn and starts the next. */
+  step(direction) { this.seek(this.#target ?? this.index); this.#next(direction); }
   #next(direction) {
     const from = this.index, move = this.moves[direction > 0 ? from : from - 1];
     if (!move) { this.playing = false; this.changed(); return; }
-    const land = () => { this.index = from + direction; this.#turn = undefined; this.draw(); if (this.playing) this.#next(1); this.changed(); };
+    this.#target = from + direction;
+    const land = () => { this.index = from + direction; this.#turn = this.#target = undefined; this.draw(); if (this.playing) this.#next(1); this.changed(); };
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, length = this.pace * (Math.abs(move.quarters) === 2 ? 1.5 : 1), start = performance.now();
     if (still && !this.playing) { land(); return; }
     const tick = now => {

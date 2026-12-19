@@ -7,7 +7,7 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./library.css">
 </head>
 <body>
-<header><a class="brand" href="#all">Cube algorithms</a><nav><a href="#learn">Learn to solve</a><a href="./">Solver</a></nav></header>
+<header><a class="brand" href="#all">Cube algorithms</a><nav><a href="#practice">Practice</a><a href="#learn">Learn</a><a href="./">Solver</a></nav></header>
 <main id="browse">
   <div class="find">
     <input id="search" type="search" placeholder="Find a case: T perm, sune, 27…" aria-label="Find a case" autocomplete="off" spellcheck="false">
@@ -25,11 +25,23 @@
 <main id="learn" hidden>
   <h1>Learn to solve</h1>
   <ol class="path">
-    <li><h2>Solve it once</h2><p>No algorithms to memorize first. The solver walks you through your own scramble, one layer at a time.</p><p><a href="./#walkthrough">Start the guided solve</a></p></li>
+    <li><h2>Solve it once</h2><p>No algorithms to memorize first. The solver walks you through a scramble, one layer at a time.</p><p><a href="./#walkthrough">Start the guided solve</a></p></li>
     <li><h2>Finish the last layer in four looks</h2><p>Learn 16 short algorithms. First make the top yellow: edges, then corners. Then put the pieces home: corners, then edges.</p><div id="path-first" class="mini"></div></li>
     <li><h2>Learn the 21 PLLs</h2><p>These move the last pieces home in one go. You meet one of them in almost every solve.</p><p><a href="#PLL" data-set="PLL">See all 21</a></p></li>
     <li><h2>Learn the 57 OLLs</h2><p>These make the top yellow in one go. Take them a shape at a time.</p><p><a href="#OLL" data-set="OLL">See all 57</a></p></li>
   </ol>
+</main>
+<main id="practice" hidden>
+  <h1 id="drill-title">Practice</h1>
+  <div id="drill-sets" class="tabs" role="group" aria-label="Which cases"><button data-drill="known" title="Tick the ones you know on their own pages">Known</button><button data-drill="first">First 16</button><button data-drill="PLL">PLL 21</button><button data-drill="OLL">OLL 57</button></div>
+  <section class="drill">
+    <p id="drill-say"></p>
+    <p id="drill-moves"></p>
+    <p id="drill-time" role="timer" aria-live="off"></p>
+    <div id="drill-answer" class="title"></div>
+    <div class="controls"><button id="drill-go"></button><button id="drill-help"></button></div>
+  </section>
+  <section id="drill-times" hidden><h2>Your times</h2><table><thead><tr><th>Case</th><th>Last five</th><th>Best</th><th>Solves</th></tr></thead><tbody></tbody></table></section>
 </main>
 <main id="case" hidden>
   <p class="back"><a href="#all" id="back">All cases</a><span id="step-cases"></span></p>
@@ -39,8 +51,9 @@
       <canvas id="cube" aria-label="The cube. Drag to look around it."></canvas>
       <p id="moves" aria-label="Moves"></p>
       <div class="controls"><button id="previous" aria-label="Back one turn">Back</button><button id="play">Play</button><button id="next" aria-label="One turn forward">Next</button><label>Speed<input id="pace" type="range" min="1" max="5" value="3"></label></div>
+      <details><summary>How to read the moves</summary><p>R, U, F, L, D and B turn the right, top, front, left, bottom and back, clockwise as you look at that side. ' means the other way, and 2 means twice. Lowercase, like r, turns two layers. M, S and E turn a middle layer, the same way as L, F and D. x, y and z turn the whole cube, the same way as R, U and F. Gray turns only line up the top.</p></details>
       <dl><dt>To practice it</dt><dd id="setup"></dd></dl>
-      <label class="check"><input type="checkbox" id="learned"> I know this one</label>
+      <p class="after"><label class="check"><input type="checkbox" id="learned"> I know this one</label><a id="drill-this">Time yourself on it</a></p>
     </section>
     <section class="ways" aria-label="Other ways to solve it">
       <h2>Other ways to solve it</h2>
@@ -49,7 +62,7 @@
       <div class="sort"><span id="count" role="status"></span><label>Order<select id="order"><option value="e">Easiest first</option><option value="n">Shortest first</option></select></label></div>
       <ul id="ways"></ul>
       <button id="more" class="plain" hidden>Show more</button>
-      <details><summary>How this list was made</summary><p>A computer tried every turn sequence up to 12 turns with all six faces, and up to 20 with fewer layers, and kept the ones that solve this case. Each was then played on a second, separate cube to check it. "Easiest" is an estimate, tuned on the algorithms cubers use most. Your hands may disagree. You see at most 24 for each set of layers.</p></details>
+      <details><summary>How this list was made</summary><p>A computer tried turn sequences one set of layers at a time and kept the ones that solve this case: up to 20 turns with R and U, 18 with R, U and F or R, U and D, 13 to 16 with most other sets, and 12 with all six faces. Longer ways, and ways that turn the whole cube partway, are not searched. Each one was then played on a second, separate cube to check it. "Easiest" is an estimate, tuned on the algorithms cubers use most, so your hands may disagree. You see at most 24 for each set of layers.</p></details>
     </section>
   </div>
 </main>
