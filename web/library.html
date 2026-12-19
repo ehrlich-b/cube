@@ -2,30 +2,57 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101d1a"><meta name="description" content="Recognize and play every PLL and OLL case. 78 algorithms, one cube.">
-<title>PLL + OLL library · Cube</title>
+<meta name="description" content="Find any last-layer algorithm for the 3×3 cube, watch it, and search every other way to solve the same case.">
+<title>Cube algorithms: PLL and OLL</title>
 <link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./library.css">
 </head>
 <body>
-<header><a class="brand" href="./"><img src="./icon.svg" alt="">cube<span>.</span></a><nav aria-label="Main"><a href="./library" aria-current="page">Algorithm library</a><a href="./explorer.html">Explorer ↗</a></nav></header>
-<main>
-<section class="intro"><p class="eyebrow">THE LAST LAYER</p><h1>See the case.<br><em>Learn the moves.</em></h1><p>21 PLL + 57 OLL algorithms. Find your pattern, then play it.</p></section>
-<div class="workspace">
-<section class="catalog" aria-label="Algorithm library">
-<div class="filters"><label class="search">Find a case<input id="search" type="search" placeholder="Name, number, or pattern…" autocomplete="off"></label><label>Stage<select id="kind"><option value="">PLL + OLL</option><option>PLL</option><option>OLL</option></select></label><label>Recognition<select id="pattern"><option value="">All patterns</option><optgroup label="OLL yellow edges"><option>Dot</option><option>Line</option><option>L shape</option><option>Cross</option></optgroup><optgroup label="PLL matching corners"><option>0 headlights</option><option>1 headlights</option><option>2 headlights</option><option>4 headlights</option></optgroup></select></label></div>
-<div class="catalog-heading"><h2>Choose your case</h2><p id="count" role="status">Loading 78 cases…</p></div>
-<p class="legend">Top view · front below the arrow. OLL shows yellow; PLL shows side colors.</p>
-<div id="cases"></div><p id="empty" hidden>No matching cases. Try another name or pattern.</p><button id="more" hidden></button>
-<details class="notation"><summary>How to read the moves</summary><p>R U F L D B turn a face clockwise as you look at it. A prime (′) turns back; 2 means twice. Rw (also written r) turns two layers. M E S turn a middle slice. x y z rotate the whole cube. Keep the pictured grip: yellow up, blue front.</p><p>OLL turns the last layer yellow. PLL puts its pieces in place. These practice cases finish the whole cube.</p></details>
-</section>
-<aside id="player" aria-label="Live cube playback" aria-busy="true">
-<p class="eyebrow">LIVE CUBE</p><div class="player-heading"><h2 id="selected-name">T-Perm</h2><span id="selected-id">PLL-T</span></div>
-<div class="stage" id="stage"><div class="cube" id="cube" aria-label="Live cube"><div class="face face-u" data-face="U"></div><div class="face face-f" data-face="F"></div><div class="face face-r" data-face="R"></div><div class="face face-b" data-face="B"></div><div class="face face-l" data-face="L"></div><div class="face face-d" data-face="D"></div></div><div class="shadow"></div></div>
-<p id="status" role="status">Starting cube…</p><p id="recognition"></p><p class="grip">Yellow up · blue front</p><p id="algorithm" aria-label="Algorithm"></p>
-<div class="transport"><button id="back" disabled aria-label="Back one move">← Back</button><button id="play" disabled>Play</button><button id="step" disabled>Step →</button></div>
-<label class="scrub">Move <span id="position">0 / 0</span><input id="position-slider" type="range" min="0" max="0" value="0" disabled aria-label="Playback position"></label>
-<div class="player-bottom"><button id="restart" disabled>Reset case</button><label>Speed<select id="speed"><option value="800">Slow</option><option value="350" selected>Normal</option><option value="80">Fast</option></select></label></div>
-</aside>
-</div>
-</main><footer>78 cases. Every move is yours to explore.</footer><script type="module" src="./library.js"></script>
-</body></html>
+<header><a class="brand" href="#all">Cube algorithms</a><nav><a href="#learn">Learn to solve</a><a href="./">Solver</a></nav></header>
+<main id="browse">
+  <div class="find">
+    <input id="search" type="search" placeholder="Find a case: T perm, sune, 27…" aria-label="Find a case" autocomplete="off" spellcheck="false">
+    <div class="tabs" role="group" aria-label="Which cases"><button data-set="first">First 16</button><button data-set="PLL">PLL 21</button><button data-set="OLL">OLL 57</button><button data-set="all">All 78</button></div>
+    <button id="tap-open" class="plain" aria-expanded="false" aria-controls="tap">Match my cube</button>
+  </div>
+  <section id="tap" hidden aria-label="Match my cube">
+    <svg id="tap-cube" viewBox="0 0 96 96" role="group" aria-label="Last layer from above"></svg>
+    <div><p>Hold your cube with the unfinished layer on top. Tap every place you see yellow, on the top or on the sides. The list below narrows as you go.</p><p id="tap-result" role="status"></p><button id="tap-clear" class="plain">Clear</button></div>
+  </section>
+  <p id="note"></p>
+  <div id="groups"></div>
+  <p id="none" hidden>No case matches. Try a shorter name, or a number from 1 to 57.</p>
+</main>
+<main id="learn" hidden>
+  <h1>Learn to solve</h1>
+  <ol class="path">
+    <li><h2>Solve it once</h2><p>No algorithms to memorize first. The solver walks you through your own scramble, one layer at a time.</p><p><a href="./#walkthrough">Start the guided solve</a></p></li>
+    <li><h2>Finish the last layer in four looks</h2><p>Learn 16 short algorithms. First make the top yellow: edges, then corners. Then put the pieces home: corners, then edges.</p><div id="path-first" class="mini"></div></li>
+    <li><h2>Learn the 21 PLLs</h2><p>These move the last pieces home in one go. You meet one of them in almost every solve.</p><p><a href="#PLL" data-set="PLL">See all 21</a></p></li>
+    <li><h2>Learn the 57 OLLs</h2><p>These make the top yellow in one go. Take them a shape at a time.</p><p><a href="#OLL" data-set="OLL">See all 57</a></p></li>
+  </ol>
+</main>
+<main id="case" hidden>
+  <p class="back"><a href="#all" id="back">All cases</a><span id="step-cases"></span></p>
+  <div class="case-grid">
+    <section class="watch" aria-label="Watch the algorithm">
+      <div class="title"><span id="case-picture"></span><div><h1 id="case-name"></h1><p id="case-about"></p></div></div>
+      <canvas id="cube" aria-label="The cube. Drag to look around it."></canvas>
+      <p id="moves" aria-label="Moves"></p>
+      <div class="controls"><button id="previous" aria-label="Back one turn">Back</button><button id="play">Play</button><button id="next" aria-label="One turn forward">Next</button><label>Speed<input id="pace" type="range" min="1" max="5" value="3"></label></div>
+      <dl><dt>To practice it</dt><dd id="setup"></dd></dl>
+      <label class="check"><input type="checkbox" id="learned"> I know this one</label>
+    </section>
+    <section class="ways" aria-label="Other ways to solve it">
+      <h2>Other ways to solve it</h2>
+      <p>Turn off the layers you don't want to turn. Lowercase turns two layers, and M is the middle one.</p>
+      <div id="layers" role="group" aria-label="Layers you want to turn"></div>
+      <div class="sort"><span id="count" role="status"></span><label>Order<select id="order"><option value="e">Easiest first</option><option value="n">Shortest first</option></select></label></div>
+      <ul id="ways"></ul>
+      <button id="more" class="plain" hidden>Show more</button>
+      <details><summary>How this list was made</summary><p>A computer tried every turn sequence up to 12 turns with all six faces, and up to 20 with fewer layers, and kept the ones that solve this case. Each was then played on a second, separate cube to check it. "Easiest" is an estimate, tuned on the algorithms cubers use most. Your hands may disagree. You see at most 24 for each set of layers.</p></details>
+    </section>
+  </div>
+</main>
+<script type="module" src="./library.js"></script>
+</body>
+</html>

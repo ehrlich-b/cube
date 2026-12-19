@@ -1,0 +1,538 @@
+// Command find-variations finds every short algorithm for each PLL and OLL case,
+// one set of layers at a time, and writes the easiest ones for the web pages.
+//
+// It meets in the middle: every half-length turn sequence is stored by where it
+// puts the first two layers. Two halves that agree make a sequence that leaves
+// those layers solved, which is exactly what a last-layer algorithm does.
+//
+// Run it from the repository root: go run ./tools/find-variations (three minutes).
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/ehrlich-b/cube/internal/cube"
+)
+
+type vec [3]int8
+
+type turn struct {
+	name    string
+	layer   byte // the letter, shared by the quarter and half turns
+	axis    int
+	quarter int
+	corner  [24]uint8
+	edge    [24]uint8
+	center  [6]uint8
+}
+
+// A piece's state is its place and the direction one of its stickers faces.
+var corners, edges [][2]vec
+var normals = []vec{{0, 1, 0}, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}
+
+func init() {
+	for _, p := range cells() {
+		zeros := 0
+		for _, c := range p {
+			if c == 0 {
+				zeros++
+			}
+		}
+		for _, n := range normals {
+			if dot(p, n) != 1 {
+				continue
+			}
+			switch zeros {
+			case 0:
+				corners = append(corners, [2]vec{p, n})
+			case 1:
+				edges = append(edges, [2]vec{p, n})
+			}
+		}
+	}
+	solved = start()
+}
+
+func cells() (all []vec) {
+	for x := int8(-1); x <= 1; x++ {
+		for y := int8(-1); y <= 1; y++ {
+			for z := int8(-1); z <= 1; z++ {
+				all = append(all, vec{x, y, z})
+			}
+		}
+	}
+	return all
+}
+
+func dot(a, b vec) int { return int(a[0])*int(b[0]) + int(a[1])*int(b[1]) + int(a[2])*int(b[2]) }
+
+// rotate turns a quarter clockwise as seen from the positive end of the axis.
+func rotate(v vec, axis int) vec {
+	a, b := (axis+1)%3, (axis+2)%3
+	w := v
+	w[a], w[b] = v[b], -v[a]
+	return w
+}
+
+// layers gives each letter its axis, its direction and the slices it turns.
+var layers = map[byte]struct {
+	axis, sign int
+	slices     []int8
+}{
+	'R': {0, 1, []int8{1}}, 'L': {0, -1, []int8{-1}}, 'M': {0, -1, []int8{0}}, 'r': {0, 1, []int8{0, 1}}, 'l': {0, -1, []int8{-1, 0}}, 'x': {0, 1, []int8{-1, 0, 1}},
+	'U': {1, 1, []int8{1}}, 'D': {1, -1, []int8{-1}}, 'E': {1, -1, []int8{0}}, 'u': {1, 1, []int8{0, 1}}, 'd': {1, -1, []int8{-1, 0}}, 'y': {1, 1, []int8{-1, 0, 1}},
+	'F': {2, 1, []int8{1}}, 'B': {2, -1, []int8{-1}}, 'S': {2, 1, []int8{0}}, 'f': {2, 1, []int8{0, 1}}, 'b': {2, -1, []int8{-1, 0}}, 'z': {2, 1, []int8{-1, 0, 1}},
+}
+
+func makeTurn(letter byte, quarter int) turn {
+	l := layers[letter]
+	t := turn{name: string(letter) + []string{"", "", "2", "'"}[quarter], layer: letter, axis: l.axis, quarter: quarter}
+	times := quarter
+	if l.sign < 0 {
+		times = 4 - quarter
+	}
+	move := func(p, n vec) (vec, vec) {
+		if slices.Contains(l.slices, p[l.axis]) {
+			for range times {
+				p, n = rotate(p, l.axis), rotate(n, l.axis)
+			}
+		}
+		return p, n
+	}
+	for i, c := range corners {
+		p, n := move(c[0], c[1])
+		t.corner[i] = uint8(slices.Index(corners, [2]vec{p, n}))
+	}
+	for i, e := range edges {
+		p, n := move(e[0], e[1])
+		t.edge[i] = uint8(slices.Index(edges, [2]vec{p, n}))
+	}
+	for i, n := range normals {
+		_, to := move(n, n)
+		t.center[i] = uint8(slices.Index(normals, to))
+	}
+	return t
+}
+
+// state holds the first two layers and last layer: corners D then U, edges
+// D and middle then U, and the centers that start up and in front.
+type state struct {
+	corner [8]uint8
+	edge   [12]uint8
+	center [2]uint8
+}
+
+var solved state
+
+func start() (s state) {
+	c, e := 0, 0
+	for _, up := range []bool{false, true} {
+		for i, piece := range corners {
+			if piece[1][1] != 0 && (piece[0][1] == 1) == up {
+				s.corner[c] = uint8(i)
+				c++
+			}
+		}
+		for i, piece := range edges {
+			reference := piece[1][1] != 0 || piece[0][1] == 0 && piece[1][2] != 0
+			if reference && (piece[0][1] == 1) == up {
+				s.edge[e] = uint8(i)
+				e++
+			}
+		}
+	}
+	s.center = [2]uint8{0, 4}
+	return s
+}
+
+func (s state) apply(t *turn) state {
+	for i, c := range s.corner {
+		s.corner[i] = t.corner[c]
+	}
+	for i, e := range s.edge {
+		s.edge[i] = t.edge[e]
+	}
+	s.center = [2]uint8{t.center[s.center[0]], t.center[s.center[1]]}
+	return s
+}
+
+// key is exact: it says where the first two layers and the centers are.
+func (s *state) key() (k uint64) {
+	for _, c := range s.corner[:4] {
+		k = k*24 + uint64(c)
+	}
+	for _, e := range s.edge[:8] {
+		k = k*24 + uint64(e)
+	}
+	return k*36 + uint64(s.center[0])*6 + uint64(s.center[1])
+}
+
+func (s state) run(word []turn) state {
+	for i := range word {
+		s = s.apply(&word[i])
+	}
+	return s
+}
+
+func inverse(word []turn) []turn {
+	back := make([]turn, 0, len(word))
+	for i := len(word) - 1; i >= 0; i-- {
+		back = append(back, makeTurn(word[i].layer, 4-word[i].quarter))
+	}
+	return back
+}
+
+func parse(moves string) (word []turn) {
+	for _, token := range strings.Fields(moves) {
+		letter, quarter := token[0], 1
+		rest := token[1:]
+		if strings.HasPrefix(rest, "w") {
+			letter, rest = letter+'a'-'A', rest[1:]
+		}
+		switch rest {
+		case "":
+		case "2", "2'":
+			quarter = 2
+		case "'":
+			quarter = 3
+		default:
+			panic("cannot read move " + token)
+		}
+		word = append(word, makeTurn(letter, quarter))
+	}
+	return word
+}
+
+// look describes the last layer as you see it: for each of its eight places,
+// in order around the cube, which way yellow faces and which piece is there.
+func look(s state) (yellow, piece [8]int) {
+	ring := []vec{{-1, 1, 1}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}, {1, 1, -1}, {0, 1, -1}, {-1, 1, -1}, {-1, 1, 0}} // counterclockwise seen from above, from the front left
+	facing := func(p, n vec) int {
+		if n[1] != 0 {
+			return 0
+		}
+		for k := 0; k < 4; k++ { // 1: toward the side this place belongs to, 2: the next side round
+			if n == (vec{0, 0, 1}) {
+				return k + 1
+			}
+			n = rotate(n, 1)
+		}
+		panic("direction")
+	}
+	for i := 0; i < 4; i++ {
+		c, e := corners[s.corner[4+i]], edges[s.edge[8+i]]
+		home, homeEdge := slices.Index(ring, corners[solved.corner[4+i]][0]), slices.Index(ring, edges[solved.edge[8+i]][0])
+		at, atEdge := slices.Index(ring, c[0]), slices.Index(ring, e[0])
+		yellow[at], piece[at] = facing(c[0], c[1]), home
+		yellow[atEdge], piece[atEdge] = facing(e[0], e[1]), homeEdge
+	}
+	return yellow, piece
+}
+
+// name describes a state up to turning the whole cube by side quarter turns.
+func name(s state, side int) (oll, pll string) {
+	yellow, piece := look(s)
+	var y, p [8]int
+	for i := range 8 {
+		from := (i + 2*side) % 8
+		y[i], p[i] = yellow[from], piece[from]
+		if y[i] > 0 { // A side direction turns with the cube.
+			y[i] = (y[i]-1+side)%4 + 1
+		}
+	}
+	best := p
+	for shift := 1; shift < 4; shift++ { // Any final turn of the top is allowed.
+		q := p
+		for i := range q {
+			q[i] = (q[i] + 2*shift) % 8
+		}
+		if slices.Compare(q[:], best[:]) < 0 {
+			best = q
+		}
+	}
+	return fmt.Sprint(y), fmt.Sprint(best)
+}
+
+type entry struct{ key, word uint64 } // five bits a turn, last turn lowest
+
+type set struct {
+	letters string
+	half    int // longest half
+	total   int // longest whole
+}
+
+// ease estimates effort. The weights are tuned so that the algorithms cubers use
+// most rank near the top of their own case. A hand keeps its grip while the wrist
+// stays within a quarter turn back and a half turn forward; leaving that costs a
+// new grip.
+func ease(word []turn) float64 {
+	quarters := map[byte]float64{'R': 1.19, 'U': 1.96, 'F': 1.75, 'L': 1.55, 'D': 1.9, 'B': 3.35, 'M': 2.14, 'S': 3.14, 'E': 2.4, 'r': 1.93, 'l': 1.5, 'f': 2.21, 'u': 1.96, 'd': 2.02}
+	halves := map[byte]float64{'R': 2.16, 'U': 2.8, 'F': 3.14, 'L': 1.97, 'D': 2.24, 'B': 3.4, 'M': 1.63, 'S': 3.19, 'E': 3.48, 'r': 1.67, 'l': 2.17, 'f': 2.71, 'u': 2.49, 'd': 2.49}
+	total, right, left := 0., 0, 0
+	turnWrist := func(wrist *int, quarter, sign int, grip float64) {
+		step := []int{0, 1, 2, -1}[quarter] * sign
+		if quarter == 2 {
+			step = 2
+			if *wrist > 0 {
+				step = -2
+			}
+		}
+		if *wrist+step > 2 || *wrist+step < -1 {
+			total += grip
+			*wrist = 0
+		}
+		*wrist += step
+	}
+	var last byte
+	for _, t := range word {
+		if t.quarter == 2 {
+			total += halves[t.layer]
+		} else {
+			total += quarters[t.layer]
+		}
+		isRight, isLeft := t.layer == 'R' || t.layer == 'r', t.layer == 'L' || t.layer == 'l'
+		if isRight {
+			turnWrist(&right, t.quarter, 1, .7)
+		}
+		if isLeft {
+			turnWrist(&left, t.quarter, -1, 1.61)
+		}
+		if isRight && last == 'U' || t.layer == 'U' && (last == 'R' || last == 'r') {
+			total -= .61
+		}
+		if last != 0 && isLeft != (last == 'L' || last == 'l') && !strings.ContainsRune("UDFB", rune(t.layer)) {
+			total += .27
+		}
+		last = t.layer
+	}
+	return total
+}
+
+type Found struct {
+	Moves  string
+	Before int // quarter turns of the top before you start
+	Layers string
+	Length int
+	Ease   float64
+}
+
+func main() {
+	cases, err := cube.LastLayerLibrary()
+	if err != nil {
+		panic(err)
+	}
+	ollCase, pllCase := map[string]int{}, map[string]int{}
+	for i, c := range cases {
+		s := solved.run(inverse(parse(c.Moves)))
+		if s.key() != solved.key() {
+			// Some published moves end with the cube held another way.
+			fmt.Fprintln(os.Stderr, "skipped: first two layers not solved by", c.ID, c.Moves)
+			continue
+		}
+		for side := 3; side >= 0; side-- {
+			oll, pll := name(s, side)
+			if c.Kind == "PLL" {
+				pllCase[pll] = i*4 + side
+			} else {
+				ollCase[oll] = i*4 + side
+			}
+		}
+	}
+	plain, _ := name(solved, 0)
+	fmt.Fprintln(os.Stderr, "known looks: PLL", len(pllCase), "OLL", len(ollCase))
+
+	sets := []set{
+		{"RU", 10, 20}, {"RUF", 8, 16}, {"RUD", 8, 16}, {"RUL", 8, 16}, {"RUB", 8, 15}, {"RFD", 8, 15}, {"RUM", 8, 16}, {"MU", 10, 18},
+		{"RUr", 8, 15}, {"rU", 10, 18}, {"RUf", 8, 15}, {"RUS", 8, 15}, {"RUd", 8, 15}, {"RUu", 8, 15}, {"LUF", 8, 14}, {"LU", 10, 18},
+		{"RUFD", 7, 14}, {"RUFL", 7, 14}, {"RUFB", 7, 14}, {"RUFr", 7, 14}, {"RUFM", 7, 14}, {"RUFS", 7, 13}, {"RUFf", 7, 13}, {"RUDL", 7, 14}, {"RFBD", 7, 13}, {"LUFr", 7, 13}, {"LUFB", 7, 13}, {"RUMD", 7, 13},
+		{"RUFLDB", 6, 12},
+	}
+	best := make([]map[string]Found, len(cases))
+	for i := range best {
+		best[i] = map[string]Found{}
+	}
+	var lock sync.Mutex
+	for _, set := range sets {
+		var turns []turn
+		for i := range set.letters {
+			for quarter := 1; quarter < 4; quarter++ {
+				turns = append(turns, makeTurn(set.letters[i], quarter))
+			}
+		}
+		follows := func(a, b int) bool { // b may come straight after a
+			if a/3 == b/3 {
+				return false
+			}
+			return turns[a].axis != turns[b].axis || a < b
+		}
+		var table []entry
+		var ends []int // where each length ends
+		var grow func(s state, word uint64, last, left int)
+		grow = func(s state, word uint64, last, left int) {
+			if left == 0 {
+				table = append(table, entry{s.key(), word})
+				return
+			}
+			for i := range turns {
+				if last < 0 || follows(last, i) {
+					grow(s.apply(&turns[i]), word<<5|uint64(i+1), i, left-1)
+				}
+			}
+		}
+		for length := 0; length <= set.half; length++ {
+			grow(solved, 0, -1, length)
+			ends = append(ends, len(table))
+		}
+		full := slices.Clone(table[ends[set.half-1]:])
+		byKey := func(a, b entry) int { return cmp.Compare(a.key, b.key) }
+		slices.SortFunc(table, byKey)
+		slices.SortFunc(full, byKey)
+		unpack := func(word uint64) (w []int) {
+			for ; word > 0; word >>= 5 {
+				w = append(w, int(word&31)-1)
+			}
+			slices.Reverse(w)
+			return w
+		}
+		found := 0
+		keep := func(w []int) {
+			if len(w) == 0 || len(w) > set.total || turns[w[0]].layer == 'U' || turns[w[len(w)-1]].layer == 'U' {
+				return // A first or last turn of the top isn't part of the algorithm.
+			}
+			word := make([]turn, len(w))
+			names := make([]string, len(w))
+			used := map[byte]bool{}
+			for i, t := range w {
+				word[i], names[i], used[turns[t].layer] = turns[t], turns[t].name, true
+			}
+			if len(used) != len(set.letters) && set.letters != "RUFLDB" {
+				return // A smaller set owns it.
+			}
+			s := solved.run(inverse(word))
+			oll, pll := name(s, 0)
+			at, ok := 0, false
+			if oll == plain {
+				at, ok = pllCase[pll]
+			} else {
+				at, ok = ollCase[oll]
+			}
+			if !ok {
+				return
+			}
+			found++
+			key := strings.Join(names, " ")
+			spelled := make([]byte, 0, 6)
+			for _, l := range []byte("RUFLDBMSErlfud") {
+				if used[l] {
+					spelled = append(spelled, l)
+				}
+			}
+			lock.Lock()
+			best[at/4][key] = Found{key, at % 4, string(spelled), len(w), float64(int(ease(word)*10+.5)) / 10}
+			lock.Unlock()
+		}
+		home := solved.key()
+		for _, e := range table {
+			if e.key == home {
+				keep(unpack(e.word))
+			}
+		}
+		j := 0
+		for i := 0; i < len(full); {
+			key, end := full[i].key, i
+			for end < len(full) && full[end].key == key {
+				end++
+			}
+			for j < len(table) && table[j].key < key {
+				j++
+			}
+			stop := j
+			for stop < len(table) && table[stop].key == key {
+				stop++
+			}
+			for _, a := range full[i:end] {
+				first := unpack(a.word)
+				for _, b := range table[j:stop] {
+					if b.word == 0 {
+						continue
+					}
+					second := unpack(b.word)
+					for x, y := 0, len(second)-1; x < y; x, y = x+1, y-1 {
+						second[x], second[y] = second[y], second[x]
+					}
+					ok := true
+					for k, t := range second {
+						second[k] = t/3*3 + 2 - t%3
+						if k > 0 && !follows(second[k-1], second[k]) {
+							ok = false
+						}
+					}
+					if ok && follows(first[len(first)-1], second[0]) {
+						keep(append(slices.Clone(first), second...))
+					}
+				}
+			}
+			i = end
+		}
+		// Keep memory for what could still be shown.
+		for i := range best {
+			if len(best[i]) > 4000 {
+				best[i] = trim(best[i], 400)
+			}
+		}
+		fmt.Fprintln(os.Stderr, set.letters, "halves", len(table), "algorithms", found)
+	}
+	var index bytes.Buffer
+	index.WriteString("// Generated by go run ./tools/find-variations.\nexport const files = {\n")
+	for i, c := range cases {
+		list := slices.Collect(maps.Values(trim(best[i], 24)))
+		slices.SortFunc(list, easiest)
+		var out bytes.Buffer
+		for i, f := range list {
+			row, err := json.Marshal([]any{f.Moves, f.Before, f.Length, f.Ease})
+			if err != nil {
+				panic(err)
+			}
+			out.WriteString([]string{"[", ",\n"}[min(i, 1)])
+			out.Write(row)
+		}
+		out.WriteString("]\n")
+		if err := os.WriteFile("web/ways/"+c.ID+".json", out.Bytes(), 0o644); err != nil {
+			panic(err)
+		}
+		fmt.Fprintf(&index, "  '%s': new URL('./ways/%s.json', import.meta.url),\n", c.ID, c.ID)
+		fmt.Println(c.ID, len(list), "ways, easiest:", list[0].Moves)
+	}
+	index.WriteString("};\n")
+	if err := os.WriteFile("web/library-ways.js", index.Bytes(), 0o644); err != nil {
+		panic(err)
+	}
+}
+
+func easiest(a, b Found) int {
+	return cmp.Or(cmp.Compare(a.Ease, b.Ease), cmp.Compare(a.Length, b.Length), cmp.Compare(a.Moves, b.Moves))
+}
+
+// trim keeps the easiest few for every set of layers.
+func trim(all map[string]Found, each int) map[string]Found {
+	list := make([]Found, 0, len(all))
+	for _, f := range all {
+		list = append(list, f)
+	}
+	slices.SortFunc(list, easiest)
+	count, kept := map[string]int{}, map[string]Found{}
+	for _, f := range list {
+		if count[f.Layers]++; count[f.Layers] <= each {
+			kept[f.Moves] = f
+		}
+	}
+	return kept
+}

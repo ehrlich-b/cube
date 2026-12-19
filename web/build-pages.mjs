@@ -6,9 +6,10 @@ import { transform } from "esbuild";
 import { gzipSync } from "node:zlib";
 import { gzipAsync } from "@gfx/zopfli";
 import { solverAssetNames } from "./build-solver-assets.mjs";
+import { cases } from "./library-data.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "library.html", "library.js", "library.css", "library-data.js", "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "follow-guide.js", "follow-recovery.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "library.html", "library.js", "library.css", "library-data.js", "library-cube.js", "library-ways.js", ...cases.map(({ id }) => `ways/${id}.json`), "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "follow-guide.js", "follow-recovery.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();
@@ -36,7 +37,7 @@ export async function exportPages(assets, destination) {
   // body sees these bindings as external names, so their spelling is retained.
   // Include the masked-puzzle modules in the same minified runtime graph.
   // Runtime source files remain readable; only the immutable export is minified.
-  for (const name of ["wasm_exec.js", "solver-assets.js", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "library.js", "library-data.js", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "app.js", "follow-guide.js", "follow-recovery.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
+  for (const name of ["wasm_exec.js", "solver-assets.js", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "library.js", "library-cube.js", "library-ways.js", "library-data.js", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "app.js", "follow-guide.js", "follow-recovery.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
     const imports = [];
     const body = assets.get(name).toString("utf8").replace(/^import [^\n]+;[ \t]*$/gm, declaration => {
       imports.push(declaration);
@@ -79,11 +80,11 @@ export const { methods, notation, inverse, engineMoves } = data;
     let body = bytes;
     if (/\.(html|css|js|svg)$/.test(name)) {
       const base = name === "library.html" ? "../" : "./";
-      body = bytes.toString("utf8").replace(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt))\b/g, (reference, asset) => {
+      body = bytes.toString("utf8").replace(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt)|ways\/[\w-]+\.json)\b/g, (reference, asset) => {
         if (!names.has(asset)) throw new Error(`Unknown runtime asset ${asset} in ${name}`);
         return `${base}${names.get(asset)}`;
       });
-      if (name === "library.html") body = body.replaceAll('href="./"', 'href="../"').replaceAll('href="./library"', 'href="./"');
+      if (name === "library.html") body = body.replaceAll('href="./"', 'href="../"').replaceAll('href="./#', 'href="../#');
     }
     await mkdir(path.dirname(path.join(destination, names.get(name))), { recursive: true });
     await writeFile(path.join(destination, names.get(name)), body);

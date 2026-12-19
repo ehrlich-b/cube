@@ -102,24 +102,24 @@ try {
     assert.ok(await page.locator('#size option[value="h3"]').count());
     await page.goto(origin);
     await page.locator('header a[href="./library"]').click();
-    await page.waitForFunction(() => document.querySelector('#player').getAttribute('aria-busy') === 'false');
-    assert.equal(await page.locator('.case').count(), 12, 'real catalog at its initial row limit');
-    const names = await page.locator('.case').allTextContents();
-    assert.ok(names.length >= 8 && names.some(name => name.length > 30));
+    const cards = page.locator('#groups .cards a');
+    await cards.first().waitFor();
+    assert.equal(await cards.count(), 78, 'the whole catalog');
+    const names = await cards.locator('strong').allTextContents();
     await fits();
-    await page.screenshot({ path: path.join(evidence, `catalog-${width}-limit.png`), fullPage: true });
-    await page.locator('#search').fill('OLL-27');
-    assert.equal(await page.locator('.case').count(), 1);
+    await page.screenshot({ path: path.join(evidence, `catalog-${width}-all.png`), fullPage: true });
+    await page.locator('#search').fill('OLL 27');
+    assert.equal(await cards.count(), 1);
     await fits(); await page.screenshot({ path: path.join(evidence, `catalog-${width}-one.png`), fullPage: true });
     await page.locator('#search').fill('no matching algorithm xyz');
-    assert.equal(await page.locator('.case').count(), 0);
+    assert.equal(await cards.count(), 0);
     await fits(); await page.screenshot({ path: path.join(evidence, `catalog-${width}-empty.png`), fullPage: true });
-    reports.push({ width, height, catalogNames: names, states: ['limit:12', 'one', 'empty'], journeys: ['20x20 and 4D links', 'notation', 'practice step/back', 'Beginner guided start', 'CFOP/Roux cases', '2x2 scramble/solve', 'run details show compute and replay without setup caveats', 'CLI anchor', 'fingerprinted explorer', 'library navigation'] });
+    reports.push({ width, height, catalogNames: names, states: ['all', 'one', 'empty'], journeys: ['20x20 and 4D links', 'notation', 'practice step/back', 'Beginner guided start', 'CFOP/Roux cases', '2x2 scramble/solve', 'run details show compute and replay without setup caveats', 'CLI anchor', 'fingerprinted explorer', 'library navigation'] });
     await context.close();
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(external, [], 'no external runtime calls');
   await writeFile(path.join(evidence, 'journeys.json'), JSON.stringify({ source: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), reports, errors, external,
     qualifier: 'Provisioned desktop Chromium and local routed export; physical-device timing and full explorer acceptance remain open.' }, null, 2) + '\n');
-  console.log('PASS public documentation at 390x844 and 1440x900: direct explorer links, run details, catalog 0/1/12 states, 0 pageerrors, 0 external runtime requests');
+  console.log('PASS public documentation at 390x844 and 1440x900: direct explorer links, run details, catalog 0/1/78 states, 0 pageerrors, 0 external runtime requests');
 } finally { await browser.close(); }

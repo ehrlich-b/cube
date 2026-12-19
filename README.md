@@ -530,13 +530,19 @@ WebAssembly. The build bundles locked local renderer dependencies; the exported
 site runs entirely from its own static files.
 
 The `/library` page (served from `library/index.html`, with a redirect to
-`/library/` on ordinary static servers) lists all 21 PLL and 57 OLL cases with top-view pictures,
-name and pattern filters, and one-tap cube playback with step, back and speed
-controls. Recognition pictures and hints come from engine stickers. Algorithms
-are checked against independent named physical fixtures and exact inverse
-states. `make test-library` checks the catalog and exported page at 390 and 1440
-pixels using cached Chromium (`CHROMIUM_PATH` can select the executable).
-Regenerate its data with `go run ./tools/export-library`.
+`/library/` on ordinary static servers) is for looking up and learning the 21
+PLL and 57 OLL cases. Find a case by name, number or moves, or tap the yellow
+stickers you see on your own cube. Each case has its own page with a moving cube
+and hundreds of other ways to solve it, which you can narrow by the layers you
+want to turn. The way you pick, and the cases you know, stay in your browser.
+
+`go run ./tools/find-variations` finds those ways. It tries every short sequence
+of turns, one set of layers at a time, and keeps the easiest 24 for each set.
+"Easiest" is an estimate, tuned so that the algorithms cubers use most rank near
+the top. `make test-library` plays every listed way on a separate cube and checks
+the exported page at 390 and 1440 pixels using cached Chromium (`CHROMIUM_PATH`
+can select the executable). `go run ./tools/export-library` regenerates the case
+list.
 
 ```bash
 make web
