@@ -1,7 +1,6 @@
 import { COLORS, topView } from './library-cube.js';
-import { edges, match, patterns, piece, rim, strips } from './library-pattern.js';
+import { colors, edges, match, patterns, piece, rim, strips } from './library-pattern.js';
 
-const colors = { F: 'Blue', R: 'Red', B: 'Green', L: 'Orange' };
 const sides = ['back', 'right', 'front', 'left'];
 // The front row and two more edges determine the entire colored rim.
 const order = [21, 22, 23, 2, 14, ...rim];
@@ -29,16 +28,15 @@ export function clue({ kind, marks }) {
 
 // Group by features that are visible before you know which pieces swap.
 function pictures(kind, found, groups) {
-  const list = kind === 'PLL'
+  return kind === 'PLL'
     ? [[4, 'Matching corners on every side'], [1, 'One side with matching corners'], [0, 'No matching corners']]
       .map(([count, title]) => [title, [...found.values()].filter(v => pairs(v.marks).length === count)])
     : groups.OLL.map(([label, ids]) => [label, ids.map(id => found.get(id)).filter(Boolean)]);
-  return list.filter(([, group]) => group.length);
 }
 
 export function finder(cases, groups, $, make) {
   const catalog = {}, cells = new Map(), shortcuts = new Map();
-  const blank = kind => ({ kind, marks: {}, active: 21 });
+  const blank = kind => ({ kind, marks: {}, active: 0, shape: '' });
   let state = blank('OLL'), undo = [], limit = 12;
   const pressed = (button, on) => button.setAttribute('aria-pressed', String(on));
   function change(next, open = true) {
@@ -46,12 +44,14 @@ export function finder(cases, groups, $, make) {
     if (undo.length > 50) undo.shift();
     state = next;
     limit = 12;
-    $('shape').value = '';
     render(open);
   }
   function color(face) {
-    const marks = { ...state.marks, [state.active]: face };
-    change({ ...state, marks, active: order.find(i => !marks[i]) ?? state.active });
+    const next = { ...state };
+    if (state.active) next.marks = { ...state.marks, [state.active]: face };
+    else next.front = face;
+    next.active = order.find(i => !next.marks[i]) ?? 21;
+    change(next);
   }
   function tap(i) {
     if (state.kind === 'PLL') {
@@ -105,7 +105,8 @@ export function finder(cases, groups, $, make) {
   $('undo').onclick = () => { state = undo.pop(); render(); };
   $('clear').onclick = () => change(blank(state.kind), false);
   $('jump').onclick = () => { $('total').focus(); $('total').scrollIntoView(); };
-  $('shape').onchange = () => { limit = 12; render(); };
+  $('shape').onchange = () => change({ ...state, shape: $('shape').value });
+  $('center').onclick = () => { state = { ...state, active: 0 }; render(); };
   $('expand').onclick = () => {
     const count = $('pictures').querySelectorAll('a').length;
     limit += 12;
@@ -114,26 +115,38 @@ export function finder(cases, groups, $, make) {
   };
 
   function render(open = false) {
-    const { kind, marks, active } = state, pll = kind === 'PLL';
-    const { cases: found, matches, nearest, errors } = match(catalog[kind] ??= patterns(cases, kind), marks);
+    const { kind, marks, active, front, shape } = state, pll = kind === 'PLL';
+    const views = catalog[pll ? front ?? 'F' : kind] ??= patterns(cases, kind, front);
+    const { cases: found, matches, nearest, errors } = match(views, marks);
     const invalid = !matches.length;
-    history.replaceState({ state, undo, limit, shape: $('shape').value, focus: document.activeElement.id }, '');
-    // A solid rim is a possible outcome too. Don't open a PLL until
-    // the entered colors distinguish it from a finished cube.
-    const finished = matches.some(v => !v.id);
-    if (open && found.size === 1 && !finished) { location.hash = matches[0].route; return; }
-    if (open && !pll && !found.size && finished) { change(blank('PLL')); return; }
+    const available = pictures(kind, found, groups).filter(([name, list]) => list.length || name === shape);
+    const selected = available.filter(([name]) => !shape || name === shape);
+    const ids = new Set(selected.flatMap(([, list]) => list.map(v => v.id)));
+    const choices = shape ? matches.filter(v => ids.has(v.id) || !v.id) : matches;
+    history.replaceState({ state, undo, limit, focus: document.activeElement.id }, '');
+    // One name can still fit several angles. Include the finished cube
+    // until a sticker rules it out, too.
+    if (open && choices.length === 1) {
+      if (choices[0].id) { location.hash = choices[0].route; return; }
+      if (!pll && !shape) { change(blank('PLL')); return; }
+    }
     for (const b of $('modes').children) pressed(b, b.dataset.kind === kind);
     $('undo').disabled = !undo.length;
-    $('clear').disabled = !Object.keys(marks).length;
+    $('clear').disabled = !shape && !front && !Object.keys(marks).length;
     $('shortcuts').hidden = pll;
     $('palette').hidden = !pll;
-    $('guide').textContent = pll
+    $('center').hidden = !pll;
+    $('center').disabled = !front;
+    $('center').textContent = front ? `Center · ${colors[front]}` : 'Center color';
+    pressed($('center'), !active);
+    $('guide').textContent = edges.every(i => marks[i]) ? 'Now tap the yellow sticker on each corner.' : 'Tap yellow stickers on top or on the sides.';
+    if (pll) $('guide').textContent = active
       ? `Pick the color at the ring (${position(active)}). Tap a side sticker to edit it.`
-      : edges.every(i => marks[i]) ? 'Now tap the yellow sticker on each corner.' : 'Tap yellow stickers on top or on the sides.';
+      : 'Pick the front center color. It’s just below the top row.';
     for (const [i, cell] of cells) {
       const side = rim.includes(i), key = pll ? i : piece(i);
-      const fixed = cell.disabled = i === 12 || pll && !side;
+      const fixed = i === 12 || pll && !side;
+      cell.disabled = fixed || pll && !front;
       const face = fixed || !pll && marks[key] === i ? 'U' : pll && marks[i];
       cell.style.backgroundColor = COLORS[face] || (marks[key] ? '#a1abb7' : '');
       cell.className = [side && 'side', pll && active === i && 'current', invalid && errors[0] === key && (pll || face) && 'wrong'].filter(Boolean).join(' ');
@@ -142,34 +155,47 @@ export function finder(cases, groups, $, make) {
     }
     for (const [button, edgeMarks] of shortcuts) pressed(button, edges.every(i => marks[i] === edgeMarks[i]));
 
-    if (found.size === 1 && finished) $('guide').textContent += ' Check one more sticker to rule out a finished cube.';
-    $('guide').hidden = invalid || !found.size;
+    const finished = choices.some(v => !v.id);
+    const ambiguous = ids.size === 1 && !finished && choices.length > 1;
+    if (ids.size === 1 && finished) $('guide').textContent += ' Check one more sticker to rule out a finished cube.';
+    if (ambiguous && !pll) {
+      const [first] = choices;
+      const key = Object.keys(first.marks).map(Number).find(i => choices.some(v => v.marks[i] !== first.marks[i]));
+      const where = edges.includes(key) ? sides[edges.indexOf(key)] + ' edge' : cornerName(key) + ' corner';
+      $('guide').textContent = `${first.title} fits more than one way. Mark yellow on the ${where}.`;
+    }
+    $('guide').hidden = !ids.size;
     $('repair').replaceChildren();
     if (invalid) {
       const key = errors[0], value = nearest.marks[key];
       const fix = pll ? `Try ${colors[value].toLowerCase()} on the ${position(key)}` : `Move yellow to the ${position(value)}`;
       $('repair').append('That pattern is impossible. Check the outlined sticker.', make('button', { textContent: fix, onclick: () => change({ ...state, marks: { ...marks, [key]: value } }) }));
+    } else if (shape && !ids.size) {
+      $('repair').append('No matches in this shape.', make('button', { textContent: 'Show all shapes', onclick: () => change({ ...state, shape: '' }) }));
     } else if (!found.size) {
       $('repair').textContent = pll ? 'The sides are solid. Turn the top until the colors line up.' : 'The top is yellow. Choose “Top is all yellow” to match the sides.';
     }
-    renderPictures(kind, found);
+    renderPictures(available, ambiguous ? [['Choose the picture that fits', choices]] : selected, ids.size);
   }
 
-  function renderPictures(kind, found) {
-    const available = pictures(kind, found, groups);
-    const select = $('shape'), filter = select.value;
+  function renderPictures(available, selected, total) {
+    const { kind, shape } = state;
+    const select = $('shape');
+    // A rim alone cannot determine the final turn. Wait for the center
+    // before offering picture links, just as for sticker entry.
+    const needsCenter = kind === 'PLL' && !state.front;
+    $('matches').hidden = needsCenter;
     select.replaceChildren(new Option('All shapes', ''), ...available.map(([name]) => new Option(name)));
-    if (available.some(([name]) => name === filter)) select.value = filter;
-    select.hidden = available.length < 2;
-    const selected = available.filter(([name]) => !select.value || name === select.value);
-    const total = selected.reduce((n, [, list]) => n + list.length, 0);
+    select.value = shape;
+    select.hidden = !shape && available.length < 2;
     $('total').textContent = total === 1 ? '1 match' : `${total} matches`;
     $('jump').textContent = $('total').textContent + ' ↓';
-    $('jump').hidden = !found.size;
+    $('jump').hidden = !total || needsCenter;
     $('pictures').replaceChildren();
+    if (needsCenter) return;
     let left = limit;
     for (const [name, list] of selected) {
-      if (left <= 0) break;
+      if (left <= 0 || !list.length) break;
       const cards = list.slice(0, left).map(v => {
         const picture = make('span', { innerHTML: topView(v.start, kind) });
         const link = make('a', { href: '#' + v.route }, picture, make('strong', { textContent: v.title }));
@@ -186,7 +212,6 @@ export function finder(cases, groups, $, make) {
     const saved = history.state;
     if (saved?.state) ({ state, undo, limit } = saved);
     render();
-    if (saved?.shape) { $('shape').value = saved.shape; render(); }
     $(saved?.focus)?.focus();
   };
 }

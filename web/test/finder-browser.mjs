@@ -4,8 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { apply, finish, isOriented, isSolved, parse, solved } from '../library-cube.js';
-import { fixtures } from './finder-fixtures.mjs';
+import { apply, invert, isOriented, isSolved, parse } from '../library-cube.js';
+import { enteredCube, fixtures } from './finder-fixtures.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = path.resolve(process.env.CUBE_FINDER_EVIDENCE || path.join(root, '../evidence'));
@@ -78,6 +78,15 @@ async function journey(width) {
   assert.equal(await at('#pictures a').count(), 8);
   assert.match(await at('#pictures').textContent(), /Diagonal Corners/);
   await shot('group');
+  await activate('#tile-2');
+  assert.equal(await at('#shape').inputValue(), 'No yellow edges');
+  assert.equal(await at('#total').textContent(), '8 matches');
+  await activate('#tile-11');
+  assert.equal(await at('#total').textContent(), '0 matches');
+  assert.match(await at('#repair').textContent(), /No matches in this shape/);
+  await activate('#undo');
+  assert.equal(await at('#total').textContent(), '8 matches');
+  await activate('#clear');
   // An impossible single flipped edge, followed by the proposed correction.
   for (const i of [2, 11, 13, 17]) await activate('#tile-' + i);
   assert.match(await at('#repair').textContent(), /impossible.*outlined.*Move yellow/);
@@ -86,6 +95,23 @@ async function journey(width) {
   await shot('zero');
   await activate('#repair button');
   assert.ok(await at('#pictures a').count() > 0);
+  await activate('#clear');
+
+  // The first five taps name OLL 28 but leave two angles possible.
+  for (const i of [6, 7, 8, 16, 22]) await activate('#tile-' + i);
+  assert.equal(page.url(), finder);
+  assert.equal(await at('#total').textContent(), '1 match');
+  assert.match(await at('#guide').textContent(), /OLL 28.*left edge/);
+  assert.deepEqual(await at('#pictures a').evaluateAll(links => links.map(link => link.hash)), ['#OLL-28@00', '#OLL-28@10']);
+  await shot('angle');
+  await activate('#tile-10');
+  await at('#case-name').waitFor();
+  assert.equal(page.url(), library + '#OLL-28@10');
+  const turned = fixtures.find(f => f.id === 'OLL-28' && f.turn === 1);
+  const moves = async () => parse((await at('#moves button').allTextContents()).join(' '));
+  assert.ok(isOriented(apply(enteredCube(turned), await moves())));
+  await page.goBack();
+  await at('#board').waitFor();
   await activate('#clear');
 
   // Sune with the drawing turned, using only individual stickers.
@@ -119,16 +145,57 @@ async function journey(width) {
   // not be presented as an impossible entry or a case to learn.
   await activate('#shapes button:nth-child(4)');
   for (const i of [6, 8, 16]) await activate('#tile-' + i);
+  assert.match(await at('#guide').textContent(), /front center/);
+  assert.equal(await at('#pictures a').count(), 0);
+  await activate('#palette button:first-child');
   assert.equal(await at('#total').textContent(), '21 matches');
   for (const i of [1, 1, 1, 3, 2]) await activate(`#palette button:nth-child(${i})`);
   assert.match(await at('#repair').textContent(), /sides are solid/);
   await activate('#clear');
-  for (let i = 0; i < 4; i++) await activate('#palette button:first-child');
+  for (let i = 0; i < 5; i++) await activate('#palette button:first-child');
   assert.match(await at('#repair').textContent(), /impossible.*Try/);
   await activate('#undo');
   assert.equal(await at('#board .wrong').count(), 0);
   await shot('rim');
   await activate('#clear');
+  // Enter the same rim a blue-front cube can have, but with red in front.
+  const t = fixtures.find(f => f.id === 'PLL-T' && f.turn === 1);
+  const cube = enteredCube(t, 1);
+  await activate('#palette button:nth-child(2)');
+  for (const key of [21, 22, 23, 2, 14]) {
+    if (page.url() !== finder) break;
+    await activate(`#palette button:nth-child(${'FRBL'.indexOf(t.marks[key]) + 1})`);
+  }
+  await at('#case-name').waitFor();
+  assert.equal(await at('#case-name').textContent(), 'T perm');
+  assert.ok(isSolved(apply(cube, await moves())), 'red-front T perm ends fully solved');
+  await at('#ways li:nth-child(3)').waitFor();
+  await shot('red');
+  await page.reload();
+  await at('#case-name').waitFor();
+  assert.match(await at('#setup').textContent(), /red in front/);
+  assert.ok(isSolved(apply(cube, await moves())));
+  await activate('#drill-this');
+  await at('#drill-moves').waitFor();
+  assert.match(await at('#drill-say').textContent(), /red in front/);
+  await page.waitForTimeout(450);
+  await activate('#drill-go');
+  await activate('#drill-help');
+  const answer = await at('#drill-answer code').textContent();
+  assert.ok(isSolved(apply(cube, parse(answer.replace(/[()]/g, '')))), 'practice answer includes the final turn');
+  await page.goBack();
+  await at('#case-name').waitFor();
+  await page.goBack();
+  await at('#board').waitFor();
+  assert.match(await at('#center').textContent(), /Red/);
+  await activate('#center');
+  await activate('#palette button:first-child');
+  await at('#case-name').waitFor();
+  assert.ok(isSolved(apply(enteredCube(t), await moves())), 'changing centers realigns the same rim');
+  await page.goBack();
+  await at('#board').waitFor();
+  await activate('#clear');
+  await activate('#palette button:first-child');
   await activate('#pictures a[href^="#PLL-Ua@"]');
   await at('#ways li:nth-child(3)').waitFor();
   const picture = await at('#case-picture').innerHTML();
@@ -142,13 +209,13 @@ async function journey(width) {
   await activate('#tap-open');
   await at('#board').waitFor();
   await page.close();
-  console.log(`PASS ${width}px ${width < 900 ? 'touch' : 'keyboard only'}: entry, corrections, practice, back, picture, library and home links`);
+  console.log(`PASS ${width}px ${width < 900 ? 'touch' : 'keyboard only'}: shape filter, OLL 28 angle, red-front T perm, corrections, practice, back, picture, library and home links`);
 }
 
-async function measure(page, fixture, trial) {
+async function measure(page, fixture, trial, alternate) {
   // Reset to the empty finder before counting. Reuse the loaded page
   // across the four grips so its algorithm list is already available.
-  if (trial % 4 === 0) {
+  if (!alternate && trial % 4 === 0) {
     await page.goto(library + '?trial=' + trial + '#finder');
     await page.locator('#tile-1').waitFor();
   } else {
@@ -159,7 +226,9 @@ async function measure(page, fixture, trial) {
       document.getElementById('clear').click();
     });
   }
-  const result = await page.evaluate(async ({ kind, marks }) => {
+  const { id, kind, turn, marks } = fixture;
+  const grip = kind === 'PLL' && alternate ? turn : 0;
+  const result = await page.evaluate(async ({ kind, marks, grip, alternate, trial }) => {
     const by = selector => document.querySelector(selector);
     const clicks = [], counts = [];
     if (by('#total').textContent !== '57 matches') throw Error('Expected an empty finder');
@@ -168,19 +237,31 @@ async function measure(page, fixture, trial) {
     function click(button) {
       if (!button?.checkVisibility() || button.disabled) throw Error('Missing control after ' + clicks);
       button.click();
-      if (location.hash === '#finder') counts.push(parseInt(by('#total').textContent));
+      if (location.hash === '#finder' && by('#total').checkVisibility()) counts.push(parseInt(by('#total').textContent));
     }
-    if (kind === 'OLL') {
+    // Cycle the entry order across cases. The second pass uses individual
+    // stickers and selects side positions directly instead of following the ring.
+    const cycle = list => list.map((_, i) => list[(i + trial) % list.length]);
+    if (kind === 'OLL' && alternate) {
+      for (const key of cycle([6, 7, 8, 16, 17, 11, 18, 13])) {
+        if (location.hash !== '#finder') break;
+        click(by('#tile-' + marks[key]));
+      }
+    } else if (kind === 'OLL') {
       const top = [6, 7, 8, 11, 12, 13, 16, 17, 18];
       const buttons = [...document.querySelectorAll('#shapes button')];
       click(buttons.find(b => [...b.children].every((tile, i) => tile.classList.contains('yellow') === (i === 4 || i % 2 === 1 && marks[top[i]] === top[i]))));
-      for (const corner of [6, 8, 16]) click(by('#tile-' + marks[corner]));
+      for (const corner of cycle([6, 8, 16, 18]).slice(0, 3)) click(by('#tile-' + marks[corner]));
     } else {
       click(by('[data-kind=PLL]'));
       const color = { R: 'Red', L: 'Orange', F: 'Blue', B: 'Green' };
-      for (let i = 0; i < 12 && location.hash === '#finder'; i++) {
+      const pick = face => click([...by('#palette').children].find(b => b.textContent === color[face]));
+      pick('FRBL'[grip]);
+      for (const key of cycle([2, 10, 19, 23, 1, 5, 22, 15, 3, 21, 14, 9])) {
+        if (location.hash !== '#finder') break;
+        if (alternate) click(by('#tile-' + key));
         const at = by('#board .current').id.slice(5);
-        click([...by('#palette').children].find(b => b.textContent === color[marks[at]]));
+        pick(marks[at]);
       }
     }
     by('#finder').removeEventListener('click', record);
@@ -199,19 +280,20 @@ async function measure(page, fixture, trial) {
       setup: by('#setup').textContent.split('then do ')[1],
       moves: [...by('#moves').children].map(b => b.textContent).join(' '),
     };
-  }, fixture);
-  const { id, kind, turn, marks } = fixture, label = id + ' ' + turn;
+  }, { kind, marks, grip, alternate, trial });
+  const label = `${id} turn ${turn} grip ${grip}, ${result.clicks.join(' ')}`;
   assert.equal(result.id, id, label);
   assert.deepEqual(result.seen, kind === 'PLL' ? marks : Object.fromEntries(Object.values(marks).map(i => [i, true])), label);
   assert.ok(result.counts.every((n, i, list) => n > 0 && (!i || n <= list[i - 1])), label);
-  const start = apply(solved(), parse(result.setup));
-  const end = apply(start, parse(result.moves));
-  assert.ok(isSolved(end), label + ' displayed moves');
+  const start = enteredCube(fixture, grip);
+  const correct = kind === 'PLL' ? isSolved : isOriented;
+  assert.ok(correct(apply(start, invert(parse(result.setup)))), label + ' practice setup');
+  assert.ok(correct(apply(start, parse(result.moves))), label + ' displayed moves');
   await page.locator('#ways li:nth-child(3)').waitFor();
   const ways = await page.locator('#ways code').evaluateAll(nodes => nodes.slice(1, 3).map(n => n.textContent));
   for (const way of ways) {
     const after = apply(start, parse(way.replace(/[()]/g, '')));
-    assert.ok(kind === 'PLL' ? finish(after) : isOriented(after), label + ' alternative ' + way);
+    assert.ok(correct(after), label + ' alternative ' + way);
   }
   return result.clicks.length;
 }
@@ -220,7 +302,8 @@ try {
   for (const width of [390, 1440]) await journey(width);
   const page = await open(390), rows = new Map();
   for (const [i, f] of fixtures.entries()) {
-    const clicks = await measure(page, f, i);
+    const clicks = await measure(page, f, i, false);
+    await measure(page, f, i, true);
     if (i % 78 === 77) console.log('Checked', i + 1, 'entries');
     if (!rows.has(f.id)) rows.set(f.id, []);
     rows.get(f.id).push(clicks);
@@ -236,12 +319,13 @@ try {
   const report = [
     '# Finder clicks', '',
     `The median for ${entries.length} entries was **${all} clicks**. Counting the slowest rotation for each of the ${rows.size} cases gives a median of **${perCase} clicks**. Starting on the home page adds one click.`,
-    'Each run opens an empty finder at 390 × 844. For OLL, pick the picture of the four edges and mark the yellow sticker on three corners. For PLL, choose the all-yellow top and answer each highlighted side color. Counts include the mode and picture buttons. The case opens automatically.', '',
+    'Each run opens an empty finder at 390 × 844. For OLL, pick the picture of the four edges and mark the yellow sticker on three corners. For PLL, choose the all-yellow top, pick the front center color and answer each highlighted side color. Counts include the mode, center and picture buttons. The case opens automatically.',
+    'A second pass checked each case with individual stickers in varying orders, including turns of the whole cube for PLL. The table counts the guided entries only.', '',
     '| Case | 0° | 90° | 180° | 270° |', '|---|---:|---:|---:|---:|',
     ...[...rows].map(([id, counts]) => `| ${id} | ${counts.join(' | ')} |`), '',
   ];
   await writeFile(path.join(output, 'RESULT.md'), report.join('\n'));
-  console.log(`PASS ${entries.length} browser entries, oriented pictures, moves and two alternatives each. Median ${all} clicks, or ${perCase} using the highest count for each case. See ${output}/RESULT.md`);
+  console.log(`PASS ${entries.length} guided and ${entries.length} varied browser entries, oriented pictures, moves and two alternatives each on catalog cubes. Median ${all} clicks, or ${perCase} using the highest count for each case. See ${output}/RESULT.md`);
 } finally {
   await browser.close();
 }

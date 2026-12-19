@@ -29,7 +29,7 @@
     <p id="guide" aria-live="polite"></p>
     <div id="repair" role="status"></div>
     <div id="board" role="group" aria-label="Top view with side stickers"></div>
-    <div class="front">▲ Front</div>
+    <div class="front">▲ Front <button id="center" class="plain" hidden></button></div>
     <div id="shortcuts">
       <strong>Shortcut · Pick the yellow edges on top</strong>
       <div id="shapes" role="group" aria-label="Yellow edges on top"></div>
@@ -37,7 +37,7 @@
     <div id="palette" role="group" aria-label="Side colors"></div>
     <div class="edits"><button id="undo">↶ Undo</button><button id="clear">Clear</button></div>
   </div>
-  <section class="matches" aria-labelledby="total">
+  <section id="matches" class="matches" aria-labelledby="total">
     <div class="match-head"><h2 id="total" role="status" tabindex="-1"></h2><select id="shape" aria-label="Filter pictures by shape"></select></div>
     <div id="pictures"></div>
     <button class="plain" id="expand"></button>

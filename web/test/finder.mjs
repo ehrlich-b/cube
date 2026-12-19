@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { cases } from '../library-data.js';
 import { apply, isOriented, isSolved, parse, solved, TOP } from '../library-cube.js';
-import { fixtures } from './finder-fixtures.mjs';
+import { enteredCube, fixtures } from './finder-fixtures.mjs';
 
 const shifted = process.argv.includes('--shift');
 const source = new URL('../library-pattern.js', import.meta.url);
@@ -16,7 +16,7 @@ async function subject() {
     .replace('const at = square +', 'const at = (square === 6 && n[2] === -1 ? 1 : 0) + square +');
   return import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 }
-const { match, patterns } = await subject();
+const { match, pattern, patterns } = await subject();
 const catalog = cases.map(c => ({ ...c, steps: parse(c.moves) }));
 const views = { OLL: patterns(catalog, 'OLL'), PLL: patterns(catalog, 'PLL') };
 for (const { id, kind, turn, marks } of fixtures) {
@@ -40,6 +40,25 @@ for (const { id, kind, turn, marks } of fixtures) {
   assert.deepEqual(previous.map(view => view.route), [v.route], label);
 }
 console.log('PASS all 78 cases × 4 rotations from independent catalog stickers, complete and incremental');
+
+const prefix = { 6: 6, 7: 7, 8: 8, 16: 16, 17: 22 };
+assert.deepEqual(match(views.OLL, prefix).matches.map(v => v.route), ['OLL-28@00', 'OLL-28@10']);
+assert.deepEqual(match(views.OLL, { ...prefix, 11: 10 }).matches.map(v => v.route), ['OLL-28@10']);
+for (const [grip, front] of ['F', 'R', 'B', 'L'].entries()) {
+  const list = patterns(catalog, 'PLL', front);
+  for (const f of fixtures.filter(f => f.kind === 'PLL')) {
+    const start = enteredCube(f, grip);
+    const { matches } = match(list, f.marks);
+    const label = `${f.id} at ${f.turn} with ${front} in front`;
+    assert.deepEqual(pattern(start, 'PLL'), f.marks, label);
+    assert.deepEqual(matches.map(v => v.id), [f.id], label);
+    const [v] = matches;
+    assert.equal(v.start.find(s => s.p.join() === '0,0,1').face, front, label);
+    const moves = [...TOP[(4 - v.turn) % 4], ...v.steps, ...TOP[(4 - v.shift) % 4]];
+    assert.ok(isSolved(apply(start, moves)), label);
+  }
+}
+console.log('PASS ambiguous OLL 28 and all 21 PLLs × 4 angles × 4 front centers on catalog cubes');
 
 for (const [kind, list] of Object.entries(views)) {
   const size = kind === 'OLL' ? 216 : 288;

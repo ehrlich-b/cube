@@ -3,7 +3,6 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
-import { gzipSync } from "node:zlib";
 import { gzipAsync } from "@gfx/zopfli";
 import { solverAssetNames } from "./build-solver-assets.mjs";
 import { cases } from "./library-data.js";
@@ -47,9 +46,13 @@ export async function exportPages(assets, destination) {
     const license = name === "wasm_exec.js" ? assets.get(name).toString("utf8").match(/^(?:\/\/[^\n]*\n)+/)?.[0] || "" : "";
     if (name === "library-data.js") {
       const { cases } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
-      const compressed = gzipSync(JSON.stringify(cases), { level: 9, mtime: 0 }).toString("base64");
+      // Pack like fields together so the repeated SVG markup doesn't push
+      // names, moves and recognition text out of the compression window.
+      const fields = Object.keys(cases[0]).map(key => [key, cases.map(c => c[key])]);
+      const compressed = Buffer.from(await gzipAsync(Buffer.from(JSON.stringify(fields)), { numiterations: 15 })).toString("base64");
       prepared.set(name, Buffer.from(`const bytes = Uint8Array.from(atob("${compressed}"), c => c.charCodeAt(0));
-export const cases = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+const fields = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+export const cases = fields[0][1].map((_, i) => Object.fromEntries(fields.map(([key, values]) => [key, values[i]])));
 `));
     } else if (name === "strategies-data.js") {
       const compressed = Buffer.from(await gzipAsync(Buffer.from(code), { numiterations: 15 })).toString("base64");

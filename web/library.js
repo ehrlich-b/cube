@@ -1,7 +1,7 @@
 import { apply, cycles, finish, invert, isOriented, parse, PLACES, Player, scramble, solved, TOP, topView, yellows } from './library-cube.js';
 import { cases as library } from './library-data.js';
 import { finder, clue } from './library-finder.js';
-import { view } from './library-pattern.js';
+import { colors, view } from './library-pattern.js';
 import { files } from './library-ways.js';
 
 const $ = id => document.getElementById(id);
@@ -114,10 +114,12 @@ const used = text => [...new Set(parse(text).map(move => move.name[0]).filter(le
 // Each saved way starts in the standard grip. Only its displayed
 // alignment changes when the finder turns the picture.
 const alignment = way => TOP[((way.b ?? 0) + 4 - (open.turn ?? 0)) % 4];
+const finalTurn = (c, before, main) => c.kind === 'PLL' ? finish(apply(c.start, [...before, ...main])) ?? [] : [];
+const hold = c => `Hold a solved cube with yellow on top and ${colors[c.front ?? 'F'].toLowerCase()} in front`;
 function play(way, start = false) {
   shownWay = way;
-  const before = alignment(way), main = parse(way.m), middle = apply(open.start, [...before, ...main]);
-  const after = open.kind === 'PLL' ? finish(middle) ?? [] : [], all = [...before, ...main, ...after];
+  const before = alignment(way), main = parse(way.m);
+  const all = [...before, ...main, ...finalTurn(open, before, main)];
   player.load(open.start, all, open.kind);
   $('moves').replaceChildren(...all.map((move, i) => {
     const extra = i < before.length || i >= before.length + main.length;
@@ -145,7 +147,13 @@ function listWays() {
   matching.sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0) || (order === 'n' ? a.n - b.n || a.e - b.e : a.e - b.e));
   $('count').textContent = `${matching.length.toLocaleString()} ${matching.length === 1 ? 'way' : 'ways'}`;
   $('ways').replaceChildren(...matching.slice(0, limit).map(way => {
-    const moves = make('code'), first = alignment(way)[0]; if (first) moves.append(make('i', { textContent: `(${first.name}) `, title: 'First turn the top to line it up' })); moves.append(way.m);
+    const moves = make('code'), before = alignment(way);
+    if (before.length) moves.append(make('i', { textContent: `(${spell(before)}) `, title: 'First turn the top to line it up' }));
+    moves.append(way.m);
+    if (open.setup && open.kind === 'PLL') {
+      const last = finalTurn(open, before, parse(way.m));
+      if (last.length) moves.append(make('i', { textContent: ` (${spell(last)})`, title: 'Turn the top to finish' }));
+    }
     const row = make('li', {}, make('button', { className: 'way', onclick: () => { play(way, true); if (matchMedia('(max-width: 860px)').matches) $('case').scrollIntoView(); } }, moves, make('span', { textContent: `${way.common ? 'Common · ' : ''}${way.n} turns` })));
     const picked = mine ? mine === way.m : !!way.common;
     const pick = make('button', { className: 'mine', textContent: picked ? 'My way' : 'Use this', onclick: () => {
@@ -186,7 +194,7 @@ async function showCase(c) {
     history.replaceState(null, '', '#' + turned.route);
     void showCase(turned);
   };
-  $('setup').textContent = `Hold a solved cube with yellow on top and blue in front, then do ${spell(c.setup ?? invert(c.steps))}`;
+  $('setup').textContent = `${hold(c)}, then do ${spell(c.setup ?? invert(c.steps))}`;
   $('learned').checked = memory.known.has(c.id); $('drill-this').href = `#practice-${c.route ?? c.id}`;
   $('back').href = found ? '#finder' : `#${set}`;
   $('back').textContent = found ? '← Back to finder' : 'All cases';
@@ -207,8 +215,17 @@ const SETS = { known: () => cases.filter(c => memory.known.has(c.id)), first: ()
 const seconds = ms => (ms / 1000).toFixed(2), mean = list => list.reduce((sum, ms) => sum + ms, 0) / list.length, recent = c => memory.times[c.id]?.last ?? [];
 /** Your way for this case, with the turn of the top it needs on the cube as you hold it. */
 function wayFrom(c, stickers) {
-  const { m } = chosen(c), b = TOP.findIndex(turn => { const after = apply(apply(stickers, turn), parse(m)); return c.kind === 'PLL' ? finish(after) : isOriented(after); });
-  return { m, b: Math.max(0, b) };
+  const { m } = chosen(c), main = parse(m);
+  for (const [b, turn] of TOP.entries()) {
+    const after = apply(stickers, [...turn, ...main]);
+    if (c.kind === 'OLL') {
+      if (isOriented(after)) return { m, b };
+      continue;
+    }
+    const last = finish(after);
+    if (last) return { m: last.length ? `${m} ${spell(last)}` : m, b };
+  }
+  return { m };
 }
 let drill, drillOnly;
 async function deal() {
@@ -232,17 +249,18 @@ async function deal() {
 function showDrill() {
   const { c, phase, moves, ms } = drill, done = phase === 'done';
   $('drill-title').textContent = drillOnly ? `Practice: ${drillOnly.title}` : 'Practice'; $('drill-sets').hidden = !!drillOnly;
-  $('drill-say').textContent = done ? '' : phase === 'ready' ? 'Hold a solved cube with yellow on top and blue in front. Do these turns, then start the clock and fix the top layer.' : c.kind === 'PLL' ? 'Solve it, then stop the clock.' : 'Make the top all yellow, then stop the clock.';
+  $('drill-say').textContent = done ? '' : phase === 'ready' ? `${hold(c)}. Do these turns, then start the clock and fix the top layer.` : c.kind === 'PLL' ? 'Solve it, then stop the clock.' : 'Make the top all yellow, then stop the clock.';
   $('drill-moves').textContent = phase === 'ready' ? spell(moves) : '';
   $('drill-time').textContent = done ? ms ? seconds(ms) : '' : phase === 'ready' ? '' : '0.00';
   $('drill-go').textContent = done ? 'Next' : phase === 'ready' ? 'Start' : 'Stop';
   $('drill-help').textContent = phase === 'ready' ? drill.peek ? 'Hide the picture' : 'Show the picture' : "I'm stuck"; $('drill-help').hidden = done;
   const picture = make('span'), answer = [];
-  if (done || drill.peek && phase === 'ready') { picture.innerHTML = topView(apply(solved(), moves), c.kind); answer.push(picture); }
+  const start = c.setup ? c.start : apply(solved(), moves);
+  if (done || drill.peek && phase === 'ready') { picture.innerHTML = topView(start, c.kind); answer.push(picture); }
   if (done) {
     const past = memory.times[c.id], words = make('p');
     words.textContent = ms ? past.count > 1 ? `Best ${seconds(past.best)}, last five average ${seconds(mean(recent(c)))}.` : 'Your first time on this one.' : "It will come back soon.";
-    answer.push(make('div', {}, make('strong', { textContent: c.title + (c.nick ? `, ${c.nick}` : '') }), make('code', { textContent: written(wayFrom(c, apply(solved(), moves))) }), words, make('a', { href: `#${c.route ?? c.id}`, textContent: 'Watch it' })));
+    answer.push(make('div', {}, make('strong', { textContent: c.title + (c.nick ? `, ${c.nick}` : '') }), make('code', { textContent: written(wayFrom(c, start)) }), words, make('a', { href: `#${c.route ?? c.id}`, textContent: 'Watch it' })));
   }
   $('drill-answer').replaceChildren(...answer);
   const practiced = cases.filter(c => recent(c).length).sort((a, b) => mean(recent(b)) - mean(recent(a)));
@@ -267,7 +285,7 @@ let showFinder;
 function route() {
   const key = location.hash.slice(1), practicing = /^practice(-|$)/.test(key);
   const [id, angle] = key.replace(/^practice-/, '').split('@'), base = byId.get(id);
-  const c = base && /^[0-3]{2}$/.test(angle) ? view(base, Number(angle[0]), Number(angle[1])) : base;
+  const c = base && /^[0-3]{2}[RBL]?$/.test(angle) ? view(base, Number(angle[0]), Number(angle[1]), angle[2]) : base;
   const page = practicing ? 'practice' : c ? 'case' : ['learn', 'finder'].includes(key) ? key : 'browse';
   for (const main of document.querySelectorAll('main')) main.hidden = main.id !== page;
   player?.stop(); drill = undefined;
