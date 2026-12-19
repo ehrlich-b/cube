@@ -122,13 +122,15 @@ export async function queuedPlayback(page) {
  // Fresh playback, including Pause, remains available once manual work ends.
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.locator('#speed').selectOption('460',{force:true});
- await page.locator('#algorithm').fill('U R F L B D U R F L B D');await page.locator('#run-algorithm').click();
+ // Long enough that a slow machine can't finish it before Pause is pressed.
+ await page.locator('#algorithm').fill('U R F L B D '.repeat(8).trim());await page.locator('#run-algorithm').click();
  await page.waitForFunction(()=>document.getElementById('play').textContent==='Pause');
  assert.equal(await page.locator('#play').isEnabled(),true);
  await page.locator('#play').click();await idle(page);
  assert.equal(await page.locator('#play').textContent(),'Play');
+ await page.locator('#speed').selectOption('70',{force:true});
  await page.locator('#play').click();
- await page.waitForFunction(()=>document.getElementById('progress').textContent==='12 / 12'&&!document.getElementById('reset').disabled);
+ await page.waitForFunction(()=>document.getElementById('progress').textContent==='48 / 48'&&!document.getElementById('reset').disabled);
  return {before,start,after,attempts};
 }
 
