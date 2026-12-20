@@ -529,15 +529,18 @@ The static [cube playground](./web/) uses the real Go engine compiled to
 WebAssembly. The build bundles locked local renderer dependencies; the exported
 site runs entirely from its own static files.
 
-The `/library` page (served from `library/index.html`, with a redirect to
-`/library/` on ordinary static servers) is for looking up and learning the 21
-PLL and 57 OLL cases. Find a case by name, number or moves, or tap the yellow
-stickers you see on your own cube. Each case has its own page with a moving cube
-and hundreds of other ways to solve it, which you can narrow by the layers you
-want to turn. The way you pick, and the cases you know, stay in your browser.
+The front page is for looking up algorithms for the 21 PLL and 57 OLL cases
+(`library/` shows the same page, for older links). Find a case by name, number
+or moves, or tap the yellow stickers you see on your own cube. Each case leads
+with the algorithms cubers use, beside a moving cube; a computer search of other
+ways opens below, which you can narrow by the layers you want to turn. The way
+you pick, and the cases you know, stay in your browser. The solver is at
+`solver.html`; old links to it at `/` still arrive there.
 
 `go run ./tools/find-variations` finds those ways. It tries every short sequence
 of turns, one set of layers at a time, and keeps the easiest 24 for each set.
+The well-known ones (`usual` in its source) were picked by hand; `-known` checks
+that list and marks it in a second, without searching again.
 "Easiest" is an estimate, tuned so that the algorithms cubers use most rank near
 the top. `make test-library` plays every listed way on a separate cube and checks
 the exported page at 390 and 1440 pixels using cached Chromium (`CHROMIUM_PATH`
@@ -637,7 +640,7 @@ worker's setup/search. Go tests, vet, all 133 CLI E2E cases and both 200-state
 independent Kociemba/CFOP oracles also passed under background QoS.
 
 `make web-pages` rebuilds `dist/web` from a fixed list of runtime files. It
-includes `index.html`, `library/index.html` and `.nojekyll`, fingerprints every other asset with a
+includes `index.html`, `solver.html`, `library/index.html` and `.nojekyll`, fingerprints every other asset with a
 SHA-256 digest of the complete release, and rewrites the HTML, module imports,
 worker URLs, WASM URL and lazy solver data URLs to those relative filenames.
 Changing JS, WASM or a solver asset gives the entire dependency graph new URLs,

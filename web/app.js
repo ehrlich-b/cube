@@ -27,13 +27,13 @@ let restoring = true;
 let showcase;
 const returnDemo = document.createElement("a");
 returnDemo.textContent = "Return to demo"; returnDemo.hidden = true;
-document.querySelector(".site-header, header").append(returnDemo);
+document.querySelector(".header-actions").prepend(returnDemo);
 returnDemo.addEventListener("click", event => {
   event.preventDefault();
   if (!engine || busy || restoring) return;
   running = false; invalidateInput(); view.cancelDrag();
   try {
-    const home = new URL("./", location.href).href;
+    const home = new URL("./solver.html", location.href).href;
     const data = showcaseReturn(sessionData(), engine);
     location.assign(home + handoffHash(data, "demo", home));
   } catch (error) { notice(error.message, true); }
@@ -1005,7 +1005,7 @@ async function algorithm() {
 }
 
 async function restoreHash(text, allowLarge = false) {
-  if (!allowLarge && byteLength(`${new URL("./", location.href).href}#${text}`) > LINK_BYTES) throw new Error("This link is too large. Open a session file instead.");
+  if (!allowLarge && byteLength(`${new URL("./solver.html", location.href).href}#${text}`) > LINK_BYTES) throw new Error("This link is too large. Open a session file instead.");
   if (text === "file-required") throw new Error("Open your saved session file to restore this cube.");
   if (text === "local") {
     const source = sessionStorage.getItem(LOCAL_SESSION);
@@ -1119,10 +1119,10 @@ function persistHash() {
   const data = sessionData();
   rememberShowcase(data);
   returnDemo.hidden = !showcase;
-  if (showcase) returnDemo.href = new URL("./", location.href).href + "#demo-local=" + (showcase.returnID || showcase.id);
+  if (showcase) returnDemo.href = new URL("./solver.html", location.href).href + "#demo-local=" + (showcase.returnID || showcase.id);
   const source = encodeSession(data);
   const hash = sessionHash(source);
-  const fits = byteLength(new URL("./", location.href).href + hash) <= LINK_BYTES;
+  const fits = byteLength(new URL("./solver.html", location.href).href + hash) <= LINK_BYTES;
   // A full local copy allows reload even when the share link cannot hold it.
   try { sessionStorage.setItem(LOCAL_SESSION, source); }
   catch {
@@ -1354,10 +1354,10 @@ $("session-file").addEventListener("change", () => safe(async () => {
 $("share").addEventListener("click", () => safe(async () => {
   if (!engine || busy || job) return;
   const source = encodeSession(sessionData());
-  // Shared links use the stable homepage, which routes fragments to the current explorer.
+  // Shared links use the solver page, which routes fragments to the current explorer.
   const hash = sessionHash(source);
-  const link = new URL("./", location.href).href + hash;
-  if (byteLength(new URL("./", location.href).href + hash) > LINK_BYTES) {
+  const link = new URL("./solver.html", location.href).href + hash;
+  if (byteLength(new URL("./solver.html", location.href).href + hash) > LINK_BYTES) {
     saveSession();
     notice("Too large for a link. Share the saved session file.");
     return;
@@ -1369,7 +1369,7 @@ function historyReplace(hash) { window.history.replaceState(null, "", hash || lo
 $("reload").addEventListener("click", () => safe(() => {
   if (busy || pendingTurns.length || job || (restoring && state)) return;
   if (engine && state && persistHash() === false) return;
-  location.replace(new URL("./", location.href).href + location.hash);
+  location.replace(new URL("./solver.html", location.href).href + location.hash);
 }));
 window.addEventListener("hashchange", () => {
   if (!engine) return;
@@ -1466,7 +1466,7 @@ function paintChange(fn) { paintHistory.push(JSON.stringify(painted)); fn(); pai
 function paintRender() {
   const focused=document.activeElement?.dataset.paintSticker;
   $('paint-palette').replaceChildren(...Object.entries(paintColors).map(([c,name])=>{
-    const b=document.createElement('button'); b.type='button'; b.textContent=name; b.style.background=colors[c]; b.setAttribute('aria-pressed',String(c===paintColor));
+    const b=document.createElement('button'); b.type='button'; b.textContent=name; b.style.background=colors[c]; if('RB'.includes(c)) b.style.color='#fff'; b.setAttribute('aria-pressed',String(c===paintColor));
     b.onclick=()=>{paintColor=c; paintRender();}; return b;
   }));
   const all=paintFaces.flatMap(f=>painted[f]);
@@ -1475,7 +1475,7 @@ function paintRender() {
     const section=document.createElement('div'); section.className='paint-face'; section.dataset.face=f;
     const label=document.createElement('strong'); label.textContent=paintNames[f]; section.append(label);
     const grid=document.createElement('div'); grid.className='paint-grid';
-    painted[f].forEach((c,i)=>{const b=document.createElement('button'); b.type='button'; b.dataset.paintSticker=`${f}${i}`; b.style.background=c?colors[c]:'#eee'; b.setAttribute('aria-label',`${paintNames[f]} sticker ${i+1}, ${paintColors[c] || 'empty'}`); b.onclick=()=>paintChange(()=>painted[f][i]=paintColor); grid.append(b);});
+    painted[f].forEach((c,i)=>{const b=document.createElement('button'); b.type='button'; b.dataset.paintSticker=`${f}${i}`; b.style.background=c?colors[c]:'#eee'; if(c&&'RB'.includes(c)) b.style.color='#fff'; b.setAttribute('aria-label',`${paintNames[f]} sticker ${i+1}, ${paintColors[c] || 'empty'}`); b.onclick=()=>paintChange(()=>painted[f][i]=paintColor); grid.append(b);});
     section.append(grid); const rotate=document.createElement('button'); rotate.type='button'; rotate.textContent='Rotate ↻'; rotate.setAttribute('aria-label',`Rotate ${paintNames[f]} face clockwise`); rotate.onclick=()=>paintChange(()=>{const old=painted[f]; painted[f]=[6,3,0,7,4,1,8,5,2].map(i=>old[i]);}); section.append(rotate); return section;
   }));
   if(focused) document.querySelector(`[data-paint-sticker="${focused}"]`)?.focus();

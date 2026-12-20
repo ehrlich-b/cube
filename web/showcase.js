@@ -24,7 +24,7 @@ for (const row of timings) {
   for (const value of [`${row.size} × ${row.size}`, row.moves, `${row.ms} ms`]) { const td = document.createElement('td'); td.textContent = value; tr.append(td); }
   $('timings').append(tr);
 }
-const colors = { W:'#fffcef', Y:'#f3d45d', R:'#e7604c', O:'#f3a44d', B:'#6aa7db', G:'#81c388' };
+const colors = { W:'#ffffff', Y:'#ffd91a', R:'#d8303a', O:'#ff8420', B:'#2468e0', G:'#1fa452' };
 const adapter = new PuzzleAdapter();
 const receiptView = createReceiptView($('run-receipt'), {moves:$('moves'),time:$('time')});
 let receipt = null;
@@ -116,7 +116,7 @@ function publish() {
   if (!state || restoring) return;
   const data = sessionData(); rememberShowcase(data);
   try {
-    const base = new URL('./', location.href).href;
+    const base = new URL('./solver.html', location.href).href;
     window.history.replaceState(null, '', handoffHash(data, 'demo', base));
   } catch { /* The active cube remains available for a session-file export. */ }
 }
@@ -360,7 +360,7 @@ createExperimentShelf($('experiments'), {
     try {
       const original = sessionData();
       // Verify the original has been saved before preparing a different puzzle.
-      handoffHash(original, 'demo', new URL('./', location.href).href);
+      handoffHash(original, 'demo', new URL('./solver.html', location.href).href);
       demo.take(); cancelWork();
       sessionEngine ??= adapter.connect(await loadEngine());
       const returnSession = {...original, showcase:{version:1, id:original.showcase.id}};

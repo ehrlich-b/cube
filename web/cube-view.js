@@ -1,6 +1,6 @@
 import { parseMove } from "./cube-contract.js";
 
-export const colors = { W: "#fffcef", Y: "#f3d45d", R: "#df6352", O: "#efa254", B: "#6b9dcc", G: "#77ac78" };
+export const colors = { W: "#ffffff", Y: "#ffd91a", R: "#d8303a", O: "#ff8420", B: "#2468e0", G: "#1fa452" };
 
 // Rows and columns follow the engine's public face grids, viewed from outside.
 export function stickerAddress(face, row, col, size = 3) {

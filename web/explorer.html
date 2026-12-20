@@ -3,25 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f4ef">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Twist, solve and learn a Rubik’s cube with the real Go engine, right in your browser.">
-  <title>Cube — your next move</title>
+  <title>Cube explorer</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./site.css">
   <link rel="license" href="./THREE-LICENSE.txt">
 </head>
 <body>
+  <header class="site"><div><a class="brand" href="./index.html" aria-label="Cube home"><img src="./icon.svg" width="28" height="28" alt="">Cube</a><nav aria-label="Site"><a href="./index.html">Algorithms</a><a href="./index.html#practice">Practice</a><a href="./solver.html">Solver</a><a href="./explorer.html" aria-current="page">Explorer</a><a href="./case.html">Editor</a></nav></div></header>
   <div class="shell">
-    <header>
-      <a class="brand" href="./" aria-label="Cube home"><img src="./icon.svg" alt="" width="30" height="30">cube<span class="brand-dot">.</span></a>
-      <a class="header-note" href="./case.html">Mask pieces · Find every route ↗</a>
-      <div class="header-actions"><button id="help-toggle" class="quiet" popovertarget="keyboard-help" aria-label="Keyboard help">Keys <kbd>?</kbd></button><button id="share" class="quiet">Share ↗</button></div>
-    </header>
     <main>
       <div id="update-notice" class="update-notice" role="status" aria-live="polite" hidden><span>A new version of the cube is available, reload to continue.</span><button id="reload" class="primary">Reload</button></div>
       <div class="intro">
-        <div><p class="eyebrow">MAKE YOUR NEXT MOVE</p><h1>Your cube. Every move.</h1><p class="lede">Explore a sequence, find a solution, or learn one turn at a time.</p></div>
-        <span class="engine-label"><i></i> Ready to explore</span>
+        <div><h1>Explorer</h1><p class="lede">Turn, solve or search any cube from 2 × 2 to 20 × 20, or a hypercube in up to seven dimensions.</p></div>
+        <span class="engine-label"><i></i> Ready to explore</span><div class="header-actions"><button id="help-toggle" class="quiet" popovertarget="keyboard-help" aria-label="Keyboard help">Keys <kbd>?</kbd></button><button id="share" class="quiet">Share ↗</button></div>
       </div>
       <div class="size-picker"><label for="size">Cube size</label><select id="size" disabled><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option><option value="9">9 × 9</option><option value="10">10 × 10</option><option value="11">11 × 11</option><option value="12">12 × 12</option><option value="13">13 × 13</option><option value="14">14 × 14</option><option value="15">15 × 15</option><option value="16">16 × 16</option><option value="17">17 × 17</option><option value="18">18 × 18</option><option value="19">19 × 19</option><option value="20">20 × 20</option><option value="h2">2⁴ · Hypercube</option><option value="h3">3⁴ · Hypercube</option><option value="h5-3">3⁵ · Five dimensions</option><option value="h6-3">3⁶ · Six dimensions</option><option value="h7-3">3⁷ · Seven dimensions</option></select><span id="size-note" hidden>Explore 2–20. Solve 2–7. Learn 2–7. Search: 3 × 3.</span></div>
       <div class="workspace">

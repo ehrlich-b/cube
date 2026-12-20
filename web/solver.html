@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff"><meta name="description" content="Solve cube sizes 2–7 in your browser or terminal. Explore sizes 2–20 and 4D–7D hypercubes, or practice Beginner, CFOP and Roux.">
+  <title>Cube solver, sizes 2 to 7</title><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./showcase.css"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./strategies.css"><link rel="stylesheet" href="./site.css">
+</head>
+<body class="landing">
+  <header class="site"><div><a class="brand" href="./index.html" aria-label="Cube home"><img src="./icon.svg" width="28" height="28" alt="">Cube</a><nav aria-label="Site"><a href="./index.html">Algorithms</a><a href="./index.html#practice">Practice</a><a href="./solver.html" aria-current="page">Solver</a><a href="./explorer.html">Explorer</a><a href="./case.html">Editor</a></nav></div></header>
+  <main>
+    <section id="engine-showcase" class="hero" aria-labelledby="cube-title">
+      <div class="hero-copy">
+        <h1 id="cube-title">Solve cubes, sizes 2–7</h1>
+        <p>Scramble, solve, and replay each turn with the open-source Go solver.</p>
+        <div class="explorer-links">
+          <p>Explore sizes 2–20 and 2⁴, 3⁴, 3⁵, 3⁶, 3⁷ hypercubes.</p>
+          <nav class="hero-actions" aria-label="Explore cubes">
+            <a href="./explorer.html?size=20">20 × 20 <span aria-hidden="true">↗</span></a>
+            <a href="./explorer.html?size=h2">4D hypercube <span aria-hidden="true">↗</span></a>
+            <a class="explore" href="./explorer.html">Open current cube <span aria-hidden="true">↗</span></a>
+          </nav>
+        </div>
+        <a class="code-link" href="#library">CLI and Go examples <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="playground">
+        <div class="play-top"><span class="live"><i></i> Live cube</span><span id="status" role="status">Starting…</span></div>
+        <div class="cube-stage" aria-label="Cube state"><button id="demo-control" type="button">Take control</button><div class="cube" id="cube"><div class="face face-u" data-face="U" role="button" tabindex="0" aria-label="Turn U"></div><div class="face face-d" data-face="D" role="button" tabindex="0" aria-label="Turn D"></div><div class="face face-l" data-face="L" role="button" tabindex="0" aria-label="Turn L"></div><div class="face face-b" data-face="B" role="button" tabindex="0" aria-label="Turn B"></div><div class="face face-f" data-face="F" role="button" tabindex="0" aria-label="Turn F"></div><div class="face face-r" data-face="R" role="button" tabindex="0" aria-label="Turn R"></div></div><div class="shadow"></div></div>
+        <div class="controls"><label>Size <select id="size"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select></label><button id="scramble">Scramble ↝</button><button id="solve" class="primary">Solve →</button></div>
+        <div class="results"><div><span>Path</span><strong id="moves">—</strong></div><div><span>Compute</span><strong id="time">—</strong></div><div><span>State</span><strong id="state">Loading</strong></div></div>
+        <div id="run-receipt" class="run-receipt"><p data-receipt-status aria-live="polite">This run · No solve yet</p><details hidden><summary>Run details</summary><p class="receipt-note">Compute time measures how long it took to find the solution.</p><dl></dl><button type="button" data-receipt-close>Close details</button></details></div>
+        <div id="solve-inspector" class="solve-inspector" role="group" aria-label="Inspect this solve" hidden><div><button type="button" data-inspect-before aria-pressed="false">Before</button><button type="button" data-inspect-after aria-pressed="false">After</button><button type="button" data-inspect-return hidden>Return to playback</button></div><p data-inspect-status role="status" aria-live="polite">Playback view</p></div>
+        <label id="demo-playhead" hidden>Solution step <input id="demo-cursor" type="range" min="0" max="0" value="0"><output id="demo-progress"></output></label>
+        <p id="handoff-note" role="status" hidden></p><button id="demo-save" type="button" hidden>Save session</button>
+        <section id="method-compare" class="method-compare" aria-label="Compare solving methods"></section>
+      </div>
+    </section>
+    <section class="product-docs mechanics" aria-labelledby="mechanics-title">
+      <h2 id="mechanics-title">How solving works</h2>
+      <div class="mechanics-grid">
+        <div><h3>Local solving</h3><p>The solver runs on your device, in the browser or from the command line.</p></div>
+        <div><h3>Small cubes</h3><p>2×2 solves the corners. The 3×3 Kociemba solver finds solutions within 20 face turns.</p></div>
+        <div><h3>Larger cubes</h3><p>Sizes 4–7 solve centers, pair edges and handle parity before the final 3×3 solve.</p></div>
+      </div>
+    </section>
+    <section class="strategies" aria-labelledby="strategies-title">
+      <div class="strategy-heading"><div><h2 id="strategies-title">Beginner, CFOP and Roux</h2><p>Choose a case, compare its stage goal, then step through the moves.</p></div><button id="notation-toggle" class="plain" aria-expanded="false" aria-controls="notation-primer">Move notation</button></div>
+      <p class="practice-note">Beginner includes a complete guided solve from a scramble. CFOP and Roux offer independent practice cases, including Roux M/U six-edge practice.</p>
+      <div class="method-cards" aria-label="Beginner walkthrough and method practice">
+        <button data-method="beginner" aria-pressed="true"><span><strong>Beginner</strong><small>Layer by layer</small><span class="method-description">Layer cases and a complete guided solve.</span></span><span class="method-arrow">↗</span></button>
+        <button data-method="cfop" aria-pressed="false"><span><strong>CFOP</strong><small>Cross · F2L · OLL · PLL</small><span class="method-description">Practice each stage with move playback.</span></span><span class="method-arrow">↗</span></button>
+        <button data-method="roux" aria-pressed="false"><span><strong>Roux</strong><small>Two blocks · corners · six edges</small><span class="method-description">Block, corner and M/U six-edge cases.</span></span><span class="method-arrow">↗</span></button>
+      </div>
+      <section id="notation-primer" hidden aria-labelledby="notation-title"><div class="primer-heading"><div><h2 id="notation-title">Move notation</h2></div><button id="notation-close">Close primer ↑</button></div><p>Clockwise means looking straight at the face you turn. A prime (′) reverses it; 2 means a half turn. Lowercase turns two layers. Keep your grip unless you see x, y or z.</p><div id="notation-groups"></div></section>
+      <div class="lesson-toolbar"><p><strong id="method-title">Beginner</strong><span id="method-summary">Layer by layer</span></p><button id="start-guided" disabled>Start from a scramble →</button></div>
+      <nav id="strategy-stages" aria-label="Method stages"></nav>
+      <div class="strategy-workspace" id="walkthrough">
+        <section class="cube-card strategy-view" aria-label="Walkthrough live cube"><div class="strategy-cube-top"><span class="live-dot">Live practice</span><output id="lesson-state">Loading…</output><button id="lesson-net" aria-pressed="false">Show net</button></div><div id="stage" class="stage" tabindex="0" aria-label="Live lesson cube; drag background or use arrow keys to orbit"><div class="cube-shadow"></div><div id="lesson-camera" class="camera"><div id="lesson-cube" class="cube"></div></div></div><div id="lesson-flat" class="net" hidden aria-label="Lesson cube net"></div><div class="lesson-caption"><span id="case-name">White cross · aligned edge</span><button id="lesson-center">Center view ↺</button></div><div class="lesson-transport"><button id="lesson-back" aria-label="Back one move" disabled>←</button><button id="lesson-play" disabled>Play turns</button><button id="lesson-step" aria-label="Step one move" disabled>→</button><output id="lesson-progress">0 / 0</output><label>Speed <select id="lesson-speed"><option value="500">Slow</option><option value="260" selected>Normal</option><option value="60">Fast</option></select></label></div><div id="lesson-moves" aria-label="Algorithm moves"></div><p id="lesson-notice" role="status">Preparing your first case…</p></section>
+        <section class="strategy-instructions" aria-labelledby="stage-title"><p class="eyebrow" id="stage-number">01 / 07</p><h2 id="stage-title">White cross</h2><dl><dt>The goal</dt><dd id="stage-goal"></dd><dt>Look for</dt><dd id="stage-look"></dd></dl><p id="stage-tip"></p><div id="guided-actions"></div><button id="practice-lse" hidden>New six-edge scramble →</button><div class="case-heading"><h3 id="cases-title">Try a case</h3><span id="cases-count"></span></div><div id="strategy-cases"></div><button id="more-cases" hidden></button><div class="stage-bottom"><button id="lesson-reset" disabled>Reset case ↺</button><button id="next-stage" disabled>Next stage →</button></div></section>
+      </div>
+      <p class="practice-note" id="practice-note">Practice cases start independently. Choose “Start from a scramble” to follow a complete beginner solve.</p>
+    </section>
+    <section class="library" id="library"><div class="library-heading"><div><h2>Use Cube in the terminal or Go</h2></div><a href="https://gitlab.com/ehrlich-b/cube">View repository ↗</a></div>
+      <div class="library-grid"><div><h3>Install</h3><pre><code>git clone https://gitlab.com/ehrlich-b/cube
+cd cube &amp;&amp; make build</code></pre><p class="caption">Go is required. Import <code>github.com/ehrlich-b/cube/solver</code> and call <code>solver.Solve3x3(cfen)</code> to solve a 3×3 CFEN state.</p><h3>Try the CLI</h3><pre><code id="examples"></code></pre><h3>Run the browser locally</h3><pre><code>make web-pages
+python3 -m http.server 8000 --directory dist/web</code></pre><p class="caption">The browser build requires Go, Node and npm.</p></div><div><h3>Historical native CLI timings</h3><p class="caption">One scramble per size: <code>R U F2 L</code>. Committed sample: <span id="timing-machine"></span>.</p><table><thead><tr><th>Size</th><th>Moves</th><th>Time</th></tr></thead><tbody id="timings"></tbody></table></div></div>
+      <section id="experiments" class="experiments" aria-label="Try an experiment"></section>
+    </section>
+  </main><footer class="site-foot"><div><a href="./index.html#learn">New to cubing? Learn to solve</a><a href="./index.html#learn">How moves are written</a><a href="https://gitlab.com/ehrlich-b/cube">Source repository</a></div></footer>
+  <script type="module" src="./app.js"></script>
+</body></html>

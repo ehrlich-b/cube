@@ -6,12 +6,15 @@
 // those layers solved, which is exactly what a last-layer algorithm does.
 //
 // Run it from the repository root: go run ./tools/find-variations (five minutes).
+// After changing only the well-known list, add -known: it keeps the ways already
+// found and checks and marks the well-known ones again (one second).
 package main
 
 import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"maps"
 	"os"
@@ -273,8 +276,8 @@ type set struct {
 // stays within a quarter turn back and a half turn forward; leaving that costs a
 // new grip.
 func ease(word []turn) float64 {
-	quarters := map[byte]float64{'R': 1.19, 'U': 1.96, 'F': 1.75, 'L': 1.55, 'D': 1.9, 'B': 3.35, 'M': 2.14, 'S': 3.14, 'E': 2.4, 'r': 1.93, 'l': 1.5, 'f': 2.21, 'u': 1.96, 'd': 2.02}
-	halves := map[byte]float64{'R': 2.16, 'U': 2.8, 'F': 3.14, 'L': 1.97, 'D': 2.24, 'B': 3.4, 'M': 1.63, 'S': 3.19, 'E': 3.48, 'r': 1.67, 'l': 2.17, 'f': 2.71, 'u': 2.49, 'd': 2.49}
+	quarters := map[byte]float64{'R': 1.19, 'U': 1.96, 'F': 1.75, 'L': 1.55, 'D': 1.9, 'B': 3.35, 'M': 2.14, 'S': 3.14, 'E': 2.4, 'r': 1.93, 'l': 1.5, 'f': 2.21, 'u': 1.96, 'd': 2.02, 'x': 1, 'y': 1.5, 'z': 1.5}
+	halves := map[byte]float64{'R': 2.16, 'U': 2.8, 'F': 3.14, 'L': 1.97, 'D': 2.24, 'B': 3.4, 'M': 1.63, 'S': 3.19, 'E': 3.48, 'r': 1.67, 'l': 2.17, 'f': 2.71, 'u': 2.49, 'd': 2.49, 'x': 1.5, 'y': 2, 'z': 2}
 	total, right, left := 0., 0, 0
 	turnWrist := func(wrist *int, quarter, sign int, grip float64) {
 		step := []int{0, 1, 2, -1}[quarter] * sign
@@ -315,8 +318,10 @@ func ease(word []turn) float64 {
 	return total
 }
 
-// usual lists algorithms cubers already know. They belong in the list even when
-// they are too long to search for or the estimate ranks others first.
+// usual lists algorithms cubers already know, chosen by hand. The page shows them
+// first. Each one is checked here: it must solve a case and keep the first two
+// layers. They belong in the list even when they are too long to search for or the
+// estimate ranks others first.
 const usual = `
 R U R' U' R' F R2 U' R' U' R U R' F'
 F R U' R' U' R U R' F' R U R' U' R' F R F'
@@ -379,6 +384,172 @@ R U R' U' R U' R' F' U' F R U R'
 F U R U2 R' U' R U2 R' U' F'
 R' F R U R' F' R F U' F'
 F R' F' R U R U' R'
+x R' U R' D2 R U' R' D2 R2 x'
+l' U R' D2 R U' R' D2 R2 x'
+R' F R' B2 R F' R' B2 R2
+x L2 D2 L' U' L D2 L' U L' x'
+x R2 D2 R U R' D2 R U' R x'
+R2 B2 R F R' B2 R F' R
+x R D' R U2 R' D R U2 R2 x'
+x' R U' R D2 R' U R D2 R2 x
+x' R2 D2 R' U' R D2 R' U R' x
+x' R U' R' D R U R' D' R U R' D R U' R' D' x
+x' L' U L D' L' U' L D L' U' L D' L' U L D x
+R2 U R' U' y R U R' U' R U R' U' R U R' y' R U' R2
+R' U R U' R2 F' U' F U R F R' F' R2
+R' U2 R' U' y R' F' R2 U' R' U R' F R U' F y'
+R2 u R' U R' U' R u' R2 F' U F
+D' R2 U R' U R' U' R U' R2 U' D R' U R
+F' U' F R2 u R' U R U' R u' R2
+R2 F2 R U2 R U2 R' F R U R' U' R' F R2
+R U R' y' R2 u' R U' R' U R' u R2 y
+M2 U' M2 U2 M2 U' M2
+R2 U2 R U2 R2 U2 R2 U2 R U2 R2
+x R2 F R F' R U2 r' U r U2 x'
+L' U' L F L' U' L U L F' L2 U L
+R U' L' U R' U2 L U' L' U2 L
+L' U R' U2 L U' L' U2 L R
+F R U' R' U R U R2 F' R U R U' R'
+R U2 R' U' R U2 L' U R' U' L
+r' F R F' r U2 R' U R U2 R'
+L' U R U' L U2 R' U R U2 R'
+L U' R U2 L' U R' L U' R U2 L' U R'
+R F U' R' U R U F' R2 F' R U R U' R' F
+R' U L' U2 R U' L R' U L' U2 R U' L
+R U R' F' R U2 R' U2 R' F R U R U2 R'
+L U2 L' U2 L F' L' U' L U L F L2
+R U2 R' U2 R B' R' U' R U R B R2
+R' U2 R' D' R U' R' D R U R U' R' U' R
+R2 U R2 U' R2 U' D R2 U' R2 U R2 D'
+R2 U' R' U' R U R U R U' R
+R U R' U R' U' R2 U' R' U R' U R
+R' U R' U' R' U' R' U R U R2
+R' U' R U' R U R2 U R U' R U' R'
+R' U R' U' y R' F' R2 U' R' U R' F R F y'
+R U2 R' D R U' R U' R U R2 D R' U' R D2
+F R' F R2 U' R' U' R U R' F' R U R' U' F'
+M2 U M2 U M' U2 M2 U2 M'
+M2 U' M2 U' M' U2 M2 U2 M'
+M U M2 U M2 U M U2 M2
+R' U' R U' R U R U' R' U R U R2 U' R'
+R U' R2 D' r U' r' D R2 U R'
+r U r' U2 R U2 R' U2 r U' r'
+F R U R' U' S R U R' U' f'
+f R U R' U' f' U' F R U R' U' F'
+M R U R' U r U2 r' U M'
+r' R2 U R' U r U2 r' U M'
+R' F2 R2 U2 R' F' R U2 R2 F2 R
+f R U R' U' f' U F R U R' U' F'
+M U' r U2 r' U' R U' R' M'
+R' F2 R2 U2 R' F R U2 R2 F2 R
+l' U2 L U L' U l
+R' F2 r U r' F R
+l U2 L' U' L U' l'
+L' U2 L U2 L F' L' F
+F R' F' R U2 R U2 R'
+l' U' L U' L' U2 l
+R U2 R' U2 R' F R F'
+R U R' U' R' F R2 U R' U' F'
+R U R' U R' F R F' R U2 R'
+F U F' R' F R U' R' F' R
+r U R' U R' F R F' R U2 r'
+r' R2 U R' U R U2 R' U M'
+M R U R' U R U2 R' U M'
+F' L' U' L U F y F R U R' U' F' y'
+M' R' U' R U' R' U2 R U' M
+F R U R' U' F' U F R U R' U' F'
+F U R U' R2 F' R U R U' R'
+r U' r' U' r U r' F' U F
+F U R U2 R' U' R U R' F'
+F' U' L' U L2 F L' U' L' U L
+F' U' r' F r2 U r' U' r' F r
+l' U' l L' U' L U l' U l
+r' U' M' U' R U r' U r
+l U l' L U L' U' l U' l'
+r U M U R' U' r U' r'
+R U R' U R' F R F' U2 R' F R F'
+F R' F' R2 r' U R U' R' U' M'
+r U R' U R U2 r2 U' R U' R' U2 r
+R U2 R2 F R F' U2 M' U R U' r'
+M U R U R' U' M' R' F R F'
+r' R U R U R' U' r R2 F R F'
+r' U2 R U R' U r2 U2 R' U' R U' r'
+S' R U R' S U' R' F R F'
+r U R' U' M2 U R U' R' U' M'
+S' R U R' S U' M' U R U' r'
+R U R' U R U' R' U R U2 R'
+F R U R' U' R U R' U' R U R' U' F'
+R' U' R U' R' U R U' R' U2 R
+R' U2 R U R' U' R U R' U R
+f R U R' U' f' F R U R' U' F'
+R' U2 R2 U R2 U R2 U2 R'
+R2 D R' U2 R D' R' U2 R'
+R U R' U' R U' R' U2 R U' R' U2 R U R'
+R' F' r U R U' r' F
+R' F' L F R F' L' F
+l' U' L U R U' r' F
+R' F R B' R' F' R B
+F R' F' r U R U' r'
+x R' U R D' R' U' R D x'
+x' R U R' D R U' R' D' x
+R' U' R U' R' U2 R
+L' U' L U' L' U2 L
+R' U2 R U R' U R
+L' U2 L U L' U L
+r U R' U' M U R U' R'
+r U R' U' r' R U R U' R'
+M' U M U2 M' U M
+M' U' M U2 M' U' M
+R' F R S R' F' R S'
+M U R U R' U' R' F R F' M'
+r2 D' r U r' D r2 U' r' U' r
+F R' F R2 U' R' U' R U R' F2
+r' D' r U' r' D r2 U' r' U r U r'
+M U' L' U' L U L F' L' F M'
+R' U' F U R U' R' F' R
+S' L' U' L U L F' L' f
+S R U R' U' R' F R f'
+L U F' U' L' U L F L'
+R U B' U' R' U R B R'
+F R U' R' U R U R' F'
+R U R' U' B' R' F R F' B
+F R U R' U' R' F' r U R U' r'
+f R U R' U' f' R U R' U R U2 R'
+L' U' L U' L' U L U L F' L' F
+R' U' R U' R' U R U l U' R' U x
+R U R' F' R U R' U' R' F R U' R' F R F'
+L F' L' U' L U F U' L'
+R U R' F' U' F U R U2 R'
+f' r U r' U' r' F r S
+R' F R U R' U' F' U R
+f R' F' R U R U' R' S'
+R U R' U R U2 R' F R U R' U' F'
+F U R2 D R' U' R D' R2 F'
+R' U' R U' R' U2 R F R U R' U' F'
+f' L' U' L U f
+F' U' L' U L F
+B' U' R' U R B
+F' L' U' L U F
+R' U' R' F R F' R' F R F' U R
+F R' F' R U2 R U' R' U R U2 R'
+R U2 R' U' R U R' U2 R' F R F'
+R B' R2 F R2 B R2 F' R
+R' F R2 B' R2 F' R2 B R'
+f R U R' U' R U R' U' f'
+F U R U' R' U R U' R' F'
+R U R' U R U' B U' B' R'
+R' F' U' F U' R U R' U R
+R' U' R U' R' U F' U F R
+r' U' R U' R' U R U' R' U2 r
+l' U2 L U L' U' L U L' U l
+r' U2 R U R' U' R U R' U r
+r U R' U R U' R' U R U2 r'
+r U2 R' U' R U R' U' R U' r'
+R' F R U R U' R2 F' R2 U' R' U R U R'
+R U2 R2 U' R U' R' U2 F R F'
+r U2 R2 F R F' U2 r' F R F'
+r U r' U R U' R' M' U R U2 r'
+R U R' U' r R' U R U' r'
 `
 
 type Found struct {
@@ -387,9 +558,12 @@ type Found struct {
 	Layers string
 	Length int
 	Ease   float64
+	Known  bool
 }
 
 func main() {
+	onlyKnown := flag.Bool("known", false, "keep the ways already found and only check the well-known ones")
+	flag.Parse()
 	cases, err := cube.LastLayerLibrary()
 	if err != nil {
 		panic(err)
@@ -427,16 +601,19 @@ func main() {
 		return at, ok
 	}
 	found := func(word []turn, at int) Found {
-		names, used := make([]string, len(word)), ""
+		names, used, length := make([]string, len(word)), "", 0
 		for i, t := range word {
 			names[i] = t.name
+			if t.layer < 'x' { // Turning the whole cube isn't a turn.
+				length++
+			}
 		}
 		for _, l := range "RUFLDBMSErlfud" {
 			if slices.ContainsFunc(word, func(t turn) bool { return rune(t.layer) == l }) {
 				used += string(l)
 			}
 		}
-		return Found{strings.Join(names, " "), at % 4, used, len(word), float64(int(ease(word)*10+.5)) / 10}
+		return Found{strings.Join(names, " "), at % 4, used, length, float64(int(ease(word)*10+.5)) / 10, false}
 	}
 
 	sets := []set{
@@ -448,6 +625,25 @@ func main() {
 	best := make([]map[string]Found, len(cases))
 	for i := range best {
 		best[i] = map[string]Found{}
+	}
+	if *onlyKnown {
+		sets = nil
+		for i, c := range cases {
+			data, err := os.ReadFile("web/ways/" + c.ID + ".json")
+			if err != nil {
+				panic(err)
+			}
+			var rows [][]any
+			if err := json.Unmarshal(data, &rows); err != nil {
+				panic(err)
+			}
+			for _, row := range rows {
+				word := parse(row[0].(string))
+				if f := found(word, int(row[1].(float64))); len(row) == 4 || f.Length <= 20 && !strings.ContainsAny(f.Moves, "xyz") {
+					best[i][f.Moves] = f
+				}
+			}
+		}
 	}
 	for _, set := range sets {
 		var turns []turn
@@ -572,20 +768,31 @@ func main() {
 		}
 		fmt.Fprintln(os.Stderr, set.letters, "halves", len(table), "algorithms", count)
 	}
-	for i := range best {
-		best[i] = trim(best[i], 24)
+	if !*onlyKnown {
+		for i := range best {
+			best[i] = trim(best[i], 24)
+		}
 	}
+	bad := 0
 	for _, moves := range strings.Split(strings.TrimSpace(usual), "\n") {
 		word := parse(moves)
 		if s := solved.run(word); s.key() != solved.key() {
-			panic("breaks the first two layers: " + moves)
+			fmt.Fprintln(os.Stderr, "breaks the first two layers:", moves)
+			bad++
+			continue
 		}
 		at, ok := solves(word)
 		if !ok {
-			panic("solves no case: " + moves)
+			fmt.Fprintln(os.Stderr, "solves no case:", moves)
+			bad++
+			continue
 		}
 		f := found(word, at)
+		f.Known = true
 		best[at/4][f.Moves] = f
+	}
+	if bad > 0 {
+		os.Exit(1)
 	}
 	var index bytes.Buffer
 	index.WriteString("// Generated by go run ./tools/find-variations.\nexport const files = {\n")
@@ -594,7 +801,11 @@ func main() {
 		slices.SortFunc(list, easiest)
 		var out bytes.Buffer
 		for i, f := range list {
-			row, err := json.Marshal([]any{f.Moves, f.Before, f.Length, f.Ease})
+			fields := []any{f.Moves, f.Before, f.Length, f.Ease}
+			if f.Known {
+				fields = append(fields, 1)
+			}
+			row, err := json.Marshal(fields)
 			if err != nil {
 				panic(err)
 			}

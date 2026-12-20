@@ -1,5 +1,5 @@
-[["r U R' U R U' R' U R U2 r'",0,11,13.2],
-["r U2 R' U' R U R' U' R U' r'",3,11,13.2],
+[["r U R' U R U' R' U R U2 r'",0,11,13.2,1],
+["r U2 R' U' R U R' U' R U' r'",3,11,13.2,1],
 ["R U R' U R2 r' U' R' U r U2 R'",0,12,15.3],
 ["R' U2 r U R' U' R2 r' U R' U R",1,12,15.3],
 ["R U' R' M' U' R U R' U R M U R'",1,13,16.3],

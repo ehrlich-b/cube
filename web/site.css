@@ -1,0 +1,32 @@
+/* Every page: one header, one footer, one set of colors, type and buttons. */
+:root { --ink: #15181b; --soft: #5c646b; --line: #d9dde0; --edge: #aeb5ba; --page: #f3f4f5; --card: #fff; --pick: #1756c4; --known: #137a37; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+[hidden] { display: none !important; }
+.site { background: var(--card); border-bottom: 1px solid var(--line); }
+.site > div { display: flex; align-items: center; gap: 36px; max-width: 1240px; min-height: 56px; margin: 0 auto; padding: 0 24px; }
+.site .brand { display: flex; gap: 10px; align-items: center; min-height: 44px; color: var(--ink); font-size: 20px; font-weight: 700; text-decoration: none; }
+.site nav { display: flex; gap: 24px; }
+.site nav a { display: flex; align-items: center; min-height: 56px; border-bottom: 3px solid transparent; border-top: 3px solid transparent; color: var(--soft); text-decoration: none; }
+.site nav a:hover { color: var(--ink); }
+.site nav a[aria-current] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.site-foot { border-top: 1px solid var(--line); font-size: 14px; }
+.site-foot > div { display: flex; flex-wrap: wrap; gap: 4px 24px; max-width: 1240px; margin: 0 auto; padding: 14px 24px 28px; }
+.site-foot a { display: flex; align-items: center; min-height: 44px; color: var(--soft); }
+@media (max-width: 700px) {
+  .site > div { flex-wrap: wrap; gap: 0 16px; padding: 6px 14px 0; }
+  .site nav { flex: 1 1 100%; gap: 0; justify-content: space-between; overflow-x: auto; }
+  .site nav a { min-height: 44px; font-size: 15px; }
+  .site-foot > div { padding: 10px 14px 24px; }
+}
+
+/* The solver, explorer and editor: the algorithm pages' width, headings and panels. */
+.landing main, .landing .strategies, .shell, body > main:has(.case-layout) { max-width: 1240px; margin-inline: auto; }
+.landing h1, .shell .intro h1, .intro h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: 0; }
+.plain { min-height: 48px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 16px; cursor: pointer; }
+.landing .hero h1 { margin-bottom: 8px; }
+.landing .hero-copy > p { font-size: 16px; }
+.landing .hero, .landing .strategies, .landing .reference, .landing main > section { padding-inline: 24px; }
+.landing main h2 { font-size: 22px; line-height: 1.25; letter-spacing: 0; }
+.shell, body > main:has(.case-layout) { padding-inline: 24px; }
+@media (max-width: 700px) { .landing .hero, .landing .strategies, .landing .reference, .landing main > section, .shell, body > main:has(.case-layout) { padding-inline: 14px; } }

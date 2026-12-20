@@ -1,4 +1,4 @@
-[["R' U' F U R U' R' F' R",0,9,11.7],
+[["R' U' F U R U' R' F' R",0,9,11.7,1],
 ["F R' F' R U R U R' U' R U' R'",3,12,13.6],
 ["R' U2 R U f R U R U' f'",0,10,14.2],
 ["R U R' U' R' U' F R F' R' U R",1,12,14.2],
@@ -163,6 +163,7 @@
 ["R' U' F U F' M U' F' U R M'",3,11,18.5],
 ["f' U f R' U f R f' R' U2 R",3,11,18.5],
 ["M' F R U R' U' R' F' R M U R U' R'",3,14,18.5],
+["S' L' U' L U L F' L' f",2,9,18.6,1],
 ["R' L F R F' L' U2 F' U2 F",3,10,18.6],
 ["R' U' R F S R F' R' U R U' S'",0,12,18.6],
 ["F R' F' D R2 U' R' U R2 D' R' U' R'",3,13,18.6],

@@ -48,15 +48,16 @@ try {
   for (const width of [390, 1440]) {
     // Once at the top of a host, and once under a folder.
     const origin = width === 390 ? servers[0].origin : `${servers[1].origin}web/`;
-    for (const route of ['library', 'library/', 'library/index.html']) {
+    for (const route of ['', 'index.html', 'library', 'library/', 'library/index.html']) {
       const response = await fetch(`${origin}${route}`); assert.equal(response.status, 200); assert.match(response.headers.get('content-type'), /^text\/html\b/);
     }
     const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage(), errors = [];
     page.on('pageerror', error => errors.push(String(error))); page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
     const fits = async name => { assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} ${name}: no sideways scrolling`); await page.screenshot({ path: path.join(evidence, `library-${width}-${name}.png`) }); };
     const cards = page.locator('#groups .cards a'), count = () => cards.count();
-    await page.goto(origin); await page.locator('header a[href="./library"]').click();
-    assert.equal(page.url(), `${origin}library/`, 'the landing link opens the algorithms'); await cards.first().waitFor();
+    await page.goto(origin); await cards.first().waitFor(); assert.equal(page.url(), origin, 'the algorithms are the front page');
+    for (const [old, now] of [['#scramble=R+U&index=1', 'explorer'], ['#walkthrough', 'solver']]) { await page.goto('about:blank'); await page.goto(origin + old); await page.waitForURL(new RegExp(now)); } // Links from when the solver was the front page.
+    await page.goto(`${origin}library/`); await cards.first().waitFor();
     assert.equal(await count(), 78); assert.equal(await page.locator('#groups svg').count(), 78); await fits('all');
     for (const [name, total] of [['first', 16], ['PLL', 21], ['OLL', 57]]) { await page.locator(`.tabs [data-set=${name}]`).click(); assert.equal(await count(), total, name); }
 
@@ -85,8 +86,9 @@ try {
 
     // A case page: play it, step it, choose layers, keep a favorite.
     await page.locator('#search').fill('t perm'); await page.locator('#search').press('Enter');
-    await page.locator('#ways li:nth-child(20)').waitFor(); assert.equal(await page.locator('#case-name').textContent(), 'T perm');
-    assert.match(await page.locator('#case-about').textContent(), /2 corners and 2 edges.*once in 18 solves/); await fits('case');
+    await page.locator('#best li:nth-child(2)').waitFor(); assert.equal(await page.locator('#case-name').textContent(), 'T perm');
+    assert.equal(await page.locator('#ways').isVisible(), false, 'the computer search waits to be asked'); assert.ok(await page.locator('#best').evaluate(node => node.getBoundingClientRect().bottom < innerHeight), 'the usual algorithms show without scrolling');
+    assert.match(await page.locator('#case-about').textContent(), /2 corners and 2 edges · 1 in 18 solves/); await fits('case');
     const current = () => page.locator('#moves [aria-current]').count(), done = () => page.locator('#moves .done').count();
     await page.locator('#next').click(); await page.waitForFunction(() => document.querySelectorAll('#moves .done').length === 1);
     await page.locator('#previous').click(); await page.waitForFunction(() => document.querySelectorAll('#moves .done').length === 0);
@@ -95,17 +97,22 @@ try {
     await page.locator('#moves button').nth(4).click(); assert.equal(await done(), 5);
     await page.locator('#pace').fill('1'); for (let i = 0; i < 6; i++) { await page.locator('#next').click(); await page.waitForTimeout(40); } assert.ok(await done() >= 10, 'quick taps all count');
     await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => document.querySelectorAll('#moves .done').length >= 12, null, { timeout: 5000 });
+    await page.locator('#widen').click(); await page.locator('#ways li:nth-child(20)').waitFor(); await fits('search');
     await page.locator('#layers button').first().press('Enter'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'R', 'the keyboard keeps its place'); await page.keyboard.press('Enter');
     const total = Number.parseInt(await page.locator('#count').textContent());
     for (const layer of ['D', 'B', 'L', 'M', 'f', 'r']) { const chip = page.locator('#layers button', { hasText: new RegExp(`^${layer}$`) }); if (await chip.count()) await chip.click(); }
     const left = Number.parseInt(await page.locator('#count').textContent()); assert.ok(left > 5 && left < total, `${left} of ${total} ways without those layers`);
     for (const text of await page.locator('#ways code').allTextContents()) assert.doesNotMatch(text, /[DBLMfr]/);
+    // Ruling out a layer the cube is using says so, and offers one that fits.
+    const turns = page.locator('#moves button'); assert.ok((await turns.allTextContents()).some(move => move.startsWith('F'))); assert.equal(await page.locator('#clash').textContent(), '');
+    await page.locator('#presets button').first().click(); await page.locator('#layers button', { hasText: /^F$/ }).click(); assert.match(await page.locator('#clash').textContent(), /turns F\./); assert.ok(await page.locator('#moves .off').count() >= 2); assert.ok(await page.locator('#best [data-clash], #best li[data-clash]').count() >= 1); await fits('clash');
+    await page.locator('#clash button').click(); assert.equal(await page.locator('#clash').textContent(), ''); assert.ok((await turns.allTextContents()).every(move => !move.startsWith('F')), 'the one offered keeps to the chosen layers'); await page.locator('#presets button').first().click();
     const favorite = await page.locator('#ways code').nth(1).textContent();
-    await page.locator('#ways .mine').nth(1).click(); await page.locator('#learned').check(); await page.reload(); await page.locator('#ways li:nth-child(5)').waitFor();
-    assert.ok(await page.locator('#learned').isChecked()); assert.equal(await page.locator('#ways .mine[aria-pressed=true]').count(), 1);
+    await page.locator('#ways .mine').nth(1).click(); await page.locator('#learned').check(); await page.reload(); await page.waitForFunction(text => [...document.querySelectorAll('#best li')].some(li => li.querySelector('code').textContent === text), favorite);
+    assert.ok(await page.locator('#learned').isChecked()); assert.equal(await page.locator('#best .mine[aria-pressed=true]').count(), 1);
     await page.locator('#back').click(); assert.ok((await page.locator('a[href="#PLL-T"]').textContent()).endsWith(favorite)); assert.match(await page.locator('#note').textContent(), /You know 1 of 78/);
 
-    await page.locator('#search').fill('t perm'); await page.locator('header a').first().click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
+    await page.locator('#search').fill('t perm'); await page.locator('header .brand').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
     // A link to a list shows the whole list, whatever was searched before.
     await page.locator('#search').fill('t perm'); await cards.first().click(); await page.locator('#back').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
 
@@ -133,10 +140,17 @@ try {
     }
 
     // Every case page opens and lists its ways; old links still work.
-    for (const { id } of cases) { await page.goto(`${origin}library/#${id}`); await page.waitForFunction(key => location.hash === `#${key}` && document.querySelectorAll('#ways li').length >= 20, id); }
+    // On every one, set a cube up as the page says: each algorithm it lists solves that cube.
+    await page.goto(`${origin}library/#PLL-T`); await page.reload(); await page.locator('#widen').click(); let listed = 0, usual = 0;
+    for (const { id, kind } of cases) {
+      await page.goto(`${origin}library/#${id}`); await page.waitForFunction(key => document.querySelector('#case-picture svg') && document.title.includes(key.split('-')[1]) && document.querySelectorAll('#best li, #ways li').length >= 20, id);
+      const mixed = apply(solved(), parse(await page.locator('#setup').textContent())), top = await page.locator('#best code').allTextContents(), more = await page.locator('#ways code').allTextContents(); usual += top.length; listed += more.length;
+      for (const text of [...top, ...more]) { const end = apply(mixed, parse(text.replace(/[()]/g, ''))); assert.ok(['', 'y', "y'", 'y2'].map(turn => apply(end, parse(turn))).some(kind === 'PLL' ? finish : isOriented), `${id}: ${text} solves the cube in hand`); }
+    }
+    assert.ok(usual >= 220, `${usual} well-known algorithms`); console.log(`PASS ${width}px: ${usual} well-known and ${listed} searched algorithms solve the cube each page sets up`);
     await page.goto(`${origin}library/#learn`); assert.equal(await page.locator('#path-first a').count(), 16); await fits('learn');
     if (width === 390) { await page.setViewportSize({ width: 320, height: 640 }); for (const hash of ['PLL-T', 'practice', 'all', 'learn']) { await page.goto(`${origin}library/#${hash}`); await page.waitForTimeout(150); await fits(`narrow-${hash}`); } }
-    await page.locator('a', { hasText: 'Start the guided solve' }).click(); await page.waitForLoadState('networkidle'); await page.waitForTimeout(300); assert.equal(page.url().split('#')[0], origin, 'the walkthrough opens, not the explorer'); await fits('walkthrough'); assert.ok(await page.locator('#walkthrough').evaluate(node => { const { top, bottom } = node.getBoundingClientRect(); return top < innerHeight / 2 && bottom > 0; }), 'the guided solve is on screen');
+    await page.locator('a', { hasText: 'Start the guided solve' }).click(); await page.waitForLoadState('networkidle'); await page.waitForTimeout(300); assert.equal(page.url().split('#')[0], `${origin}solver.html`, 'the walkthrough opens, not the explorer'); await fits('walkthrough'); assert.ok(await page.locator('#walkthrough').evaluate(node => { const { top, bottom } = node.getBoundingClientRect(); return top < innerHeight / 2 && bottom > 0; }), 'the guided solve is on screen');
     assert.deepEqual(errors, []); report.viewports.push({ width, total, left }); await page.close();
     console.log(`PASS ${width}px: lookup, matching, playback, layers, favorites and all ${cases.length} case pages`);
   }

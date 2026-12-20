@@ -10,7 +10,7 @@ const root = path.resolve(new URL('../../', import.meta.url).pathname);
 const evidence = path.resolve(process.env.CUBE_EVIDENCE_DIR || path.join(root, '../evidence'), 'landing');
 assert.ok(!evidence.startsWith(root + path.sep), 'keep receipts outside the checkout');
 await mkdir(evidence, { recursive: true });
-const origin = 'https://cube.local';
+const origin = 'https://cube.local', solver = origin + '/solver.html';
 const exportRoot = path.join(root, 'dist/web');
 const errors = [], external = [], reports = [];
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH,
@@ -33,7 +33,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     page.on('dialog', async d => { errors.push(`Unexpected dialog: ${d.message()}`); await d.dismiss(); });
     const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: no horizontal overflow`);
-    await page.goto(origin);
+    await page.goto(solver);
     await page.waitForFunction(() => !document.querySelector('#lesson-reset').disabled && !!globalThis.cubeShowcase?.snapshot().state);
     assert.deepEqual(await page.locator('main > section').evaluateAll(nodes => nodes.map(n => n.id || n.getAttribute('aria-labelledby'))),
       ['engine-showcase', 'mechanics-title', 'strategies-title', 'library'], 'showcase, mechanics, practice, then CLI and Go usage');
@@ -101,7 +101,7 @@ try {
     assert.ok(await page.locator('#size option[value="h2"]').count());
     assert.ok(await page.locator('#size option[value="h3"]').count());
     await page.goto(origin);
-    await page.locator('header a[href="./library"]').click();
+    assert.deepEqual(await page.locator('header nav a').allTextContents(), ['Algorithms', 'Practice', 'Solver', 'Explorer', 'Editor']);
     const cards = page.locator('#groups .cards a');
     await cards.first().waitFor();
     assert.equal(await cards.count(), 78, 'the whole catalog');

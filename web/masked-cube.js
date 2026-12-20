@@ -3,7 +3,7 @@ export const cornerNames = ['URF','UFL','ULB','UBR','DFR','DLF','DBL','DRB'];
 export const edgeNames = ['UR','UF','UL','UB','DR','DF','DL','DB','FR','FL','BL','BR'];
 export const cornerFacelets = [[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
 export const edgeFacelets = [[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
-export const colors = ['#e9c83e','#d94e43','#4293cd','#f5f2e8','#df8a37','#58a27a'];
+export const colors = ['#ffd91a','#d8303a','#2468e0','#ffffff','#ff8420','#1fa452'];
 export const solved = () => ({cp:[0,1,2,3,4,5,6,7],co:Array(8).fill(0),ep:[0,1,2,3,4,5,6,7,8,9,10,11],eo:Array(12).fill(0)});
 export const blank = () => ({cp:Array(8).fill(null),co:Array(8).fill(0),ep:Array(12).fill(null),eo:Array(12).fill(0)});
 export const cycleCase = () => { const s=solved(); [s.cp[0],s.cp[1],s.cp[2]]=[1,2,0]; return s; };

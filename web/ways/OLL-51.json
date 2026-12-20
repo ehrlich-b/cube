@@ -1,5 +1,5 @@
-[["F U R U' R' U R U' R' F'",2,10,11.8],
-["f R U R' U' R U R' U' f'",0,10,12.8],
+[["F U R U' R' U R U' R' F'",2,10,11.8,1],
+["f R U R' U' R U R' U' f'",0,10,12.8,1],
 ["R' U' R' F R F' R U' R' U2 R",3,11,14.4],
 ["R' U2 R U R' F R' F' R U R",1,11,14.4],
 ["B' U' R' U R U' R' U R B",2,10,15],

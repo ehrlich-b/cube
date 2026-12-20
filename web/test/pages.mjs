@@ -38,7 +38,7 @@ async function artifact(directory) {
 }
 
 function checkPaths(files) {
-  const references = new Set(["index.html", ".nojekyll"]);
+  const references = new Set(["index.html", "library/index.html", ".nojekyll"]);
   for (const [name, bytes] of files) {
     if (!/\.(html|css|js|svg)$/.test(name)) continue;
     const text = bytes.toString("utf8");
@@ -77,7 +77,7 @@ function sizes(files, optimized) {
       brotli: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
     for (const kind of Object.keys(size)) {
       result.total[kind] += size[kind];
-      result[name.endsWith(".gz") ? "lazy" : caseFile(name) ? "cases" : /^(?:library|finder)[-.\/]/.test(name) ? "algorithms" : "initial"][kind] += size[kind];
+      result[name.endsWith(".gz") ? "lazy" : caseFile(name) ? "cases" : /^(?:library|finder|index)[-.\/]/.test(name) ? "algorithms" : "initial"][kind] += size[kind];
     }
     if (name.endsWith(".gz")) result.lazyAssets[name.replace(/\.[a-f0-9]{16}(?=\.)/, "")] = size;
     if (name.endsWith(".wasm")) result.wasm = size;
@@ -242,7 +242,7 @@ pages: try {
   // Tab through the actual DOM order, including the cube's keyboard surface.
   await page.evaluate(() => document.activeElement.blur());
   const focusOrder = [];
-  for (const expected of [".brand", "#help-toggle", "#share", "#size", "#view-3d", "#view-net", "#stage", "#home-view", "#mix-seed", "#scramble", "#solve-method", "#solve", "#keep-searching", "#reset", "#move-log button[aria-current=step]", "#tab-practice"]) {
+  for (const expected of [".brand", ...[1, 2, 3, 4, 5].map(n => `.site nav a:nth-child(${n})`), "#help-toggle", "#share", "#size", "#view-3d", "#view-net", "#stage", "#home-view", "#mix-seed", "#scramble", "#solve-method", "#solve", "#keep-searching", "#reset", "#move-log button[aria-current=step]", "#tab-practice"]) {
     assert.equal(await page.locator(expected).count(), 1, `Keyboard control exists: ${expected}`);
     await page.keyboard.press("Tab");
     assert.ok(await page.locator(expected).evaluate(node => node === document.activeElement), `Keyboard focus follows DOM order: ${expected}`);
@@ -282,7 +282,7 @@ pages: try {
   const checkpoint = await page.locator("#cfen").inputValue();
   await page.locator("#share").click();
   const shared = await page.evaluate(() => globalThis.copiedText);
-  assert.equal(new URL(shared).pathname, "/cube/", "Shared links survive release fingerprints");
+  assert.equal(new URL(shared).pathname, "/cube/solver.html", "Shared links survive release fingerprints");
   assert.ok(new URL(shared).hash.length > 1);
   await page.goto(shared);
   await idle(page);
@@ -490,7 +490,7 @@ pages: try {
   // Change WASM alone, then JS alone: the entire graph must get new URLs.
   // Seed the old URL namespace with poisoned binaries to simulate a stale cache.
   assert.ok(files.has(".nojekyll"), "Jekyll processing is disabled in the export");
-  const stableFiles = ["index.html", "library/index.html", ".nojekyll", "version.json"];
+  const stableFiles = ["index.html", "solver.html", "library/index.html", ".nojekyll", "version.json"];
   for (const name of files.keys()) if (!stableFiles.includes(name)) assert.match(name, /\.[a-f0-9]{16}\./, `Fingerprint ${name}`);
   const source = await readRuntimeAssets(path.join(root, "web"));
   const baseline = path.join(temporary, "baseline");

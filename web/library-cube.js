@@ -79,7 +79,7 @@ export function topView(stickers, kind) {
     if (color) out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.5" fill="${color}"/>`;
   }
   if (kind === 'PLL' || kind === 'corners') out += arrows(stickers, kind === 'corners');
-  return `<svg viewBox="0 0 96 96" aria-hidden="true">${out}</svg>`;
+  return `<svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">${out}</svg>`;
 }
 /** Which pieces move where, after the turn of the top that leaves the most in place. */
 export function cycles(stickers) {

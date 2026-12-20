@@ -7,7 +7,7 @@ for(const [type,names] of [['c',cornerNames],['e',edgeNames]])names.forEach((nam
 function pickControls(){
  const {type,pos}=selected,names=type==='c'?cornerNames:edgeNames;
  $('position').value=type+pos;
- $('piece').replaceChildren(option('','Grey · don’t care'),...names.map((name,i)=>option(i,name)));
+ $('piece').replaceChildren(option('','Gray · don’t care'),...names.map((name,i)=>option(i,name)));
  $('piece').value=mask[type+'p'][pos]??'';
  $('orientation').replaceChildren(...Array.from({length:type==='c'?3:2},(_,i)=>option(i,type==='c'?['U/D sticker first','Twist clockwise','Twist counterclockwise'][i]:['Unflipped','Flipped'][i])));
  $('orientation').value=mask[type+'o'][pos];$('orientation').disabled=mask[type+'p'][pos]===null;
@@ -25,7 +25,7 @@ function net(target,out,interactive=false){
    if(interactive&&pos>=0){
     const names=type==='c'?cornerNames:edgeNames,cared=mask[type+'p'][pos]!==null;
     node.classList.toggle('grey',!cared);node.classList.toggle('selected',type===selected.type&&pos===selected.pos);
-    node.dataset.piece=type+pos;node.setAttribute('aria-label',`${names[pos]} · ${cared?'keep; tap to grey':'grey; tap to keep'}`);node.setAttribute('aria-pressed',String(cared));
+    node.dataset.piece=type+pos;node.setAttribute('aria-label',`${names[pos]} · ${cared?'keep; tap to gray':'gray; tap to keep'}`);node.setAttribute('aria-pressed',String(cared));
     node.onclick=()=>{selected={type,pos};mask[type+'p'][pos]=cared?null:pos;mask[type+'o'][pos]=0;edit();};
    }
    face.append(node);
@@ -49,7 +49,7 @@ function play(route,liveRoute=false){
  stopPlayback();$('case-playback').hidden=false;
  $('playback-name').textContent=route.name;
  const notation=liveRoute?route.notation:route.solution;
- // Complete the grey pieces using a reachable library representative, or show
+ // Complete the gray pieces using a reachable library representative, or show
  // only the tracked pieces for live search, where unknowns remain unknown.
  let out=liveRoute?stickers(mask):stickers(route.state),moves=tokens(notation),index=0;
  $('playback-moves').textContent=notation||'Already home';

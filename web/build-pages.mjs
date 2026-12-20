@@ -8,7 +8,7 @@ import { solverAssetNames } from "./build-solver-assets.mjs";
 import { cases } from "./library-data.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "library.html", "finder.css", "library-finder.js", "library-pattern.js", "library.js", "library.css", "library-data.js", "library-cube.js", "library-ways.js", ...cases.map(({ id }) => `ways/${id}.json`), "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "follow-guide.js", "follow-recovery.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "solver.html", "site.css", "finder.css", "library-finder.js", "library-pattern.js", "library.js", "library.css", "library-data.js", "library-cube.js", "library-ways.js", ...cases.map(({ id }) => `ways/${id}.json`), "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "follow-guide.js", "follow-recovery.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();
@@ -76,21 +76,20 @@ export const { methods, notation, inverse, engineMoves } = data;
   const hash = createHash("sha256");
   for (const name of runtimeAssets) hash.update(name).update("\0").update(assets.get(name)).update("\0").update(prepared.get(name)).update("\0");
   const version = hash.digest("hex").slice(0, 16);
-  const names = new Map(runtimeAssets.map(name => [name, name === "library.html" ? "library/index.html" : name === "index.html" ? name : `${path.parse(name).name}.${version}${path.extname(name)}`]));
+  const names = new Map(runtimeAssets.map(name => [name, name === "index.html" || name === "solver.html" ? name : `${path.parse(name).name}.${version}${path.extname(name)}`]));
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
-  for (const [name, bytes] of prepared) {
+  // The algorithms were published at library/ first. Those links keep working.
+  for (const [name, bytes, file, base] of [...[...prepared].map(([name, bytes]) => [name, bytes, names.get(name), "./"]), ["index.html", prepared.get("index.html"), "library/index.html", "../"]]) {
     let body = bytes;
     if (/\.(html|css|js|svg)$/.test(name)) {
-      const base = name === "library.html" ? "../" : "./";
       body = bytes.toString("utf8").replace(/\.\/([\w.-]+\.(?:html|css|js|svg|wasm|gz|txt)|ways\/[\w-]+\.json)\b/g, (reference, asset) => {
         if (!names.has(asset)) throw new Error(`Unknown runtime asset ${asset} in ${name}`);
-        return `${base}${names.get(asset)}`;
+        return asset === "index.html" ? base : `${base}${names.get(asset)}`;
       });
-      if (name === "library.html") body = body.replaceAll('href="./"', 'href="../"').replaceAll('href="./#', 'href="../#');
     }
-    await mkdir(path.dirname(path.join(destination, names.get(name))), { recursive: true });
-    await writeFile(path.join(destination, names.get(name)), body);
+    await mkdir(path.dirname(path.join(destination, file)), { recursive: true });
+    await writeFile(path.join(destination, file), body);
   }
   await writeFile(path.join(destination, "version.json"), JSON.stringify({ version }) + "\n");
   await writeFile(path.join(destination, ".nojekyll"), "");

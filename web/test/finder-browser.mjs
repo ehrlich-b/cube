@@ -54,9 +54,8 @@ async function journey(width) {
     await page.waitForTimeout(180); // Let the touch highlight fade.
     await page.screenshot({ path: path.join(output, `${name}-${width}.png`) });
   };
-  await page.goto(home);
-  assert.equal(await at('header nav a').first().textContent(), 'Find my case →');
-  await activate('.finder-link');
+  await page.goto(library);
+  await activate('#tap-open');
   await at('#tile-1').waitFor();
   assert.equal(page.url(), finder);
   assert.equal(await at('#pictures a').count(), 12);
@@ -121,12 +120,12 @@ async function journey(width) {
   const target = fixtures.find(f => f.id === 'OLL-27' && f.turn === 1);
   const chosen = [6, 7, 8, 11, 13, 16].map(i => target.marks[i]);
   for (const i of chosen) await activate('#tile-' + i);
-  await at('#ways li:nth-child(8)').waitFor();
+  await at('#best li:nth-child(2)').waitFor();
   assert.equal(await at('#case-name').textContent(), 'OLL 27');
   assert.ok(await at('#clue').isVisible());
-  assert.ok(await at('#cube').isHidden());
+  assert.ok(await at('#cube').isVisible());
   await shot('case');
-  const setup = (await at('#setup').textContent()).split('then do ')[1];
+  const setup = await at('#setup').textContent();
   await activate('#drill-this');
   await at('#drill-moves').waitFor();
   assert.equal(await at('#drill-moves').textContent(), setup);
@@ -172,11 +171,11 @@ async function journey(width) {
   await at('#case-name').waitFor();
   assert.equal(await at('#case-name').textContent(), 'T perm');
   assert.ok(isSolved(apply(cube, await moves())), 'red-front T perm ends fully solved');
-  await at('#ways li:nth-child(3)').waitFor();
+  await at('#best li:nth-child(2)').waitFor();
   await shot('red');
   await page.reload();
   await at('#case-name').waitFor();
-  assert.match(await at('#setup').textContent(), /red in front/);
+  assert.match(await at('#setup-hold').textContent(), /red in front/);
   assert.ok(isSolved(apply(cube, await moves())));
   await activate('#drill-this');
   await at('#drill-moves').waitFor();
@@ -252,7 +251,7 @@ async function journey(width) {
   await activate('#palette button:first-child');
   await activate('#pictures a[href^="#PLL-Ua@"]');
   await activate('#pictures li:first-child a');
-  await at('#ways li:nth-child(3)').waitFor();
+  await at('#best li:nth-child(2)').waitFor();
   const picture = await at('#case-picture').innerHTML();
   await activate('#rotate');
   assert.notEqual(await at('#case-picture').innerHTML(), picture);
@@ -332,7 +331,7 @@ async function measure(page, fixture, trial, alternate) {
     }
     return {
       id: location.hash.slice(1).split('@')[0], clicks, counts, seen,
-      setup: by('#setup').textContent.split('then do ')[1],
+      setup: by('#setup').textContent,
       moves: [...by('#moves').children].map(b => b.textContent).join(' '),
     };
   }, { kind, marks, grip, alternate, trial });
@@ -344,7 +343,7 @@ async function measure(page, fixture, trial, alternate) {
   const correct = kind === 'PLL' ? isSolved : isOriented;
   assert.ok(correct(apply(start, invert(parse(result.setup)))), label + ' practice setup');
   assert.ok(correct(apply(start, parse(result.moves))), label + ' displayed moves');
-  await page.locator('#ways li:nth-child(3)').waitFor();
+  if (!await page.locator('#ways').isVisible()) await page.locator('#widen').click(); await page.locator('#ways li:nth-child(3)').waitFor();
   const ways = await page.locator('#ways code').evaluateAll(nodes => nodes.slice(1, 3).map(n => n.textContent));
   for (const way of ways) {
     const after = apply(start, parse(way.replace(/[()]/g, '')));

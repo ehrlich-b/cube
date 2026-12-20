@@ -1,70 +1,100 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f4ef"><meta name="description" content="Solve cube sizes 2–7 in your browser or terminal. Explore sizes 2–20 and 4D–7D hypercubes, or practice Beginner, CFOP and Roux.">
-  <title>Cube — browser solver and CLI toolkit</title><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./showcase.css"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./strategies.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff">
+<meta name="description" content="Look up any PLL or OLL algorithm for the 3×3 cube: the ones cubers use, how each one plays, and every other short way to solve the case.">
+<title>Cube algorithms: PLL and OLL</title>
+<script>if (/=|^#(walkthrough|library|experiments|engine-showcase)$/.test(location.hash)) location.replace('./solver.html' + location.search + location.hash); // Links made when the solver was the front page.</script>
+<link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./site.css"><link rel="stylesheet" href="./library.css"><link rel="stylesheet" href="./finder.css">
 </head>
-<body class="landing">
-  <header><a class="brand" href="./"><img src="./icon.svg" alt=""> cube<span>.</span></a><nav><a class="finder-link" href="./library/#finder">Find my case →</a><a href="./library">Algorithms</a><button id="notation-toggle" aria-expanded="false" aria-controls="notation-primer">Notation</button><a class="case-link" href="./case.html">Case editor</a></nav></header>
-  <main>
-    <section id="engine-showcase" class="hero" aria-labelledby="cube-title">
-      <div class="hero-copy">
-        <h1 id="cube-title">Solve cubes<br> sizes 2–7</h1>
-        <p>Scramble, solve, and replay each turn with the open-source Go solver.</p>
-        <div class="explorer-links">
-          <p>Explore sizes 2–20 and 2⁴, 3⁴, 3⁵, 3⁶, 3⁷ hypercubes.</p>
-          <nav class="hero-actions" aria-label="Explore cubes">
-            <a href="./explorer.html?size=20">20 × 20 <span aria-hidden="true">↗</span></a>
-            <a href="./explorer.html?size=h2">4D hypercube <span aria-hidden="true">↗</span></a>
-            <a class="explore" href="./explorer.html">Open current cube <span aria-hidden="true">↗</span></a>
-          </nav>
-        </div>
-        <a class="code-link" href="#library">CLI and Go examples <span aria-hidden="true">↓</span></a>
-      </div>
-      <div class="playground">
-        <div class="play-top"><span class="live"><i></i> LIVE CUBE</span><span id="status" role="status">Starting…</span></div>
-        <div class="cube-stage" aria-label="Cube state"><button id="demo-control" type="button">Take control</button><div class="cube" id="cube"><div class="face face-u" data-face="U" role="button" tabindex="0" aria-label="Turn U"></div><div class="face face-d" data-face="D" role="button" tabindex="0" aria-label="Turn D"></div><div class="face face-l" data-face="L" role="button" tabindex="0" aria-label="Turn L"></div><div class="face face-b" data-face="B" role="button" tabindex="0" aria-label="Turn B"></div><div class="face face-f" data-face="F" role="button" tabindex="0" aria-label="Turn F"></div><div class="face face-r" data-face="R" role="button" tabindex="0" aria-label="Turn R"></div></div><div class="shadow"></div></div>
-        <div class="controls"><label>SIZE <select id="size"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select></label><button id="scramble">Scramble ↝</button><button id="solve" class="primary">Solve →</button></div>
-        <div class="results"><div><span>PATH</span><strong id="moves">—</strong></div><div><span>COMPUTE</span><strong id="time">—</strong></div><div><span>STATE</span><strong id="state">Loading</strong></div></div>
-        <div id="run-receipt" class="run-receipt"><p data-receipt-status aria-live="polite">This run · No solve yet</p><details hidden><summary>Run details</summary><p class="receipt-note">Compute time measures how long it took to find the solution.</p><dl></dl><button type="button" data-receipt-close>Close details</button></details></div>
-        <div id="solve-inspector" class="solve-inspector" role="group" aria-label="Inspect this solve" hidden><div><button type="button" data-inspect-before aria-pressed="false">Before</button><button type="button" data-inspect-after aria-pressed="false">After</button><button type="button" data-inspect-return hidden>Return to playback</button></div><p data-inspect-status role="status" aria-live="polite">Playback view</p></div>
-        <label id="demo-playhead" hidden>Solution step <input id="demo-cursor" type="range" min="0" max="0" value="0"><output id="demo-progress"></output></label>
-        <p id="handoff-note" role="status" hidden></p><button id="demo-save" type="button" hidden>Save session</button>
-        <section id="method-compare" class="method-compare" aria-label="Compare solving methods"></section>
+<body>
+<header class="site" id="all"><div><a class="brand" href="#all"><img src="./icon.svg" width="28" height="28" alt="">Cube</a><nav aria-label="Site"><a href="#all">Algorithms</a><a href="#practice">Practice</a><a href="./solver.html">Solver</a><a href="./explorer.html">Explorer</a><a href="./case.html">Editor</a></nav></div></header>
+<main id="browse">
+  <div class="find">
+    <input id="search" type="search" placeholder="T, Ja, 27, sune, or R U R' U'" aria-label="Find a case by name, number or moves" autocomplete="off" spellcheck="false">
+    <div class="tabs" role="group" aria-label="Which cases"><button data-set="all">All 78</button><button data-set="PLL" id="PLL">PLL 21</button><button data-set="OLL" id="OLL">OLL 57</button><button data-set="first">Two-look 16</button></div>
+    <a class="plain" href="#finder" id="tap-open">Find by stickers</a>
+  </div>
+  <p id="note"></p>
+  <div id="groups"></div>
+  <p id="none" hidden>No case matches. Try a shorter name, or a number from 1 to 57.</p>
+</main>
+<main id="finder" hidden>
+  <div class="finder-input">
+    <button id="jump"></button>
+    <h1>Find my case</h1>
+    <p>Keep the yellow center on top.</p>
+    <div class="tabs" id="modes" role="group" aria-label="Top color">
+      <button data-kind="OLL">Mark yellow</button><button data-kind="PLL">Top is all yellow</button>
+    </div>
+    <p id="guide" aria-live="polite"></p>
+    <div id="repair" role="status"></div>
+    <div id="board" role="group" aria-label="Top view with side stickers"></div>
+    <div class="front">▲ Front <button id="center" class="plain" hidden></button></div>
+    <div id="shortcuts">
+      <strong>Shortcut · Pick the yellow edges on top</strong>
+      <div id="shapes" role="group" aria-label="Yellow edges on top"></div>
+    </div>
+    <div id="palette" role="group" aria-label="Side colors"></div>
+    <div class="edits"><button id="undo">↶ Undo</button><button id="clear">Clear</button></div>
+  </div>
+  <section id="matches" class="matches" aria-labelledby="total">
+    <div class="match-head"><h2 id="total" role="status" tabindex="-1"></h2><select id="shape" aria-label="Filter pictures by shape"></select></div>
+    <div id="pictures"></div>
+    <button class="plain" id="expand"></button>
+  </section>
+</main>
+<main id="learn" hidden>
+  <h1>Learn to solve</h1>
+  <ol class="path">
+    <li><h2>Solve it once</h2><p>No algorithms to memorize first. The solver walks you through a scramble, one layer at a time.</p><p><a href="./solver.html#walkthrough">Start the guided solve</a></p></li>
+    <li><h2>Finish the last layer in four looks</h2><p>Learn 16 short algorithms. First make the top yellow: edges, then corners. Then put the pieces home: corners, then edges.</p><div id="path-first" class="mini"></div></li>
+    <li><h2>Learn the 21 PLLs</h2><p>These move the last pieces home in one go. You meet one of them in almost every solve.</p><p><a href="#PLL" data-set="PLL">See all 21</a></p></li>
+    <li><h2>Learn the 57 OLLs</h2><p>These make the top yellow in one go. Take them a shape at a time.</p><p><a href="#OLL" data-set="OLL">See all 57</a></p></li>
+  </ol>
+  <h2 id="notation">How moves are written</h2>
+  <p class="text">R, U, F, L, D and B turn the right, top, front, left, bottom and back, clockwise as you look at that side. ' means the other way, and 2 means twice. Lowercase, like r, turns two layers. M, S and E turn a middle layer, the same way as L, F and D. x, y and z turn the whole cube, the same way as R, U and F. A turn in parentheses only lines up the top.</p>
+</main>
+<main id="practice" hidden>
+  <h1 id="drill-title">Practice</h1>
+  <div id="drill-sets" class="tabs" role="group" aria-label="Which cases"><button data-drill="known" title="Tick the ones you know on their own pages">Known</button><button data-drill="first">Two-look 16</button><button data-drill="PLL">PLL 21</button><button data-drill="OLL">OLL 57</button></div>
+  <section class="drill">
+    <p id="drill-say"></p>
+    <p id="drill-moves"></p>
+    <p id="drill-time" role="timer" aria-live="off"></p>
+    <div id="drill-answer" class="title"></div>
+    <div class="controls"><button id="drill-go"></button><button id="drill-help"></button></div>
+  </section>
+  <section id="drill-times" hidden><h2>Your times</h2><table><thead><tr><th>Case</th><th>Last five</th><th>Best</th><th>Solves</th></tr></thead><tbody></tbody></table></section>
+</main>
+<main id="case" hidden>
+  <p class="back"><a href="#all" id="back">All cases</a><span id="step-cases"></span></p>
+  <div class="case-grid">
+    <div class="title"><span id="case-picture"></span><div><h1 id="case-name" tabindex="-1"></h1><p id="clue" hidden></p><p id="case-about"></p><button class="plain" id="rotate" hidden>Turn picture ↻</button></div></div>
+    <ul id="best" class="list" aria-label="Algorithms for this case"></ul>
+    <section class="watch" aria-label="Watch the algorithm">
+      <canvas id="cube" aria-label="The cube. Drag to look around it."></canvas>
+      <p id="moves" aria-label="Moves"></p>
+      <div class="controls"><button id="previous" aria-label="Back one turn">Back</button><button id="play">Play</button><button id="next" aria-label="One turn forward">Next</button><button id="copy">Copy</button><label>Speed<input id="pace" type="range" min="1" max="5" value="3"></label></div>
+      <p class="setup"><span id="setup-hold">Setup</span> <code id="setup"></code></p>
+      <p class="after"><label class="check"><input type="checkbox" id="learned"> I know this one</label><a id="drill-this">Practice this case</a></p>
+    </section>
+    <section class="ways" aria-label="Other ways">
+      <button id="widen" class="plain" aria-expanded="false" aria-controls="search-ways"></button>
+      <div id="search-ways" hidden>
+        <div class="only"><span>Only turn</span><div id="presets" role="group" aria-label="Sets of layers"></div></div>
+        <div id="layers" role="group" aria-label="Layers you want to turn"></div>
+        <p id="clash" role="status"></p>
+        <div class="sort"><span id="count" role="status"></span><label>Order<select id="order" aria-describedby="why"><option value="e">Easiest first</option><option value="n">Shortest first</option></select></label></div>
+        <p id="why"></p>
+        <ul id="ways" class="list"></ul>
+        <button id="more" class="plain" hidden>Show more</button>
+        <details><summary>How these were found</summary><p>A computer tried turn sequences one set of layers at a time and kept the ones that solve this case: up to 20 turns with R and U, 18 with R, U and F or R, U and D, 13 to 16 with most other sets, and 12 with all six faces. You see the 24 easiest for each set. The short list at the top was chosen by hand from the algorithms cubers use. Every one, in both lists, was played on a second, separate cube to check it.</p></details>
       </div>
     </section>
-    <section class="product-docs mechanics" aria-labelledby="mechanics-title">
-      <h2 id="mechanics-title">How solving works</h2>
-      <div class="mechanics-grid">
-        <div><h3>Local solving</h3><p>The solver runs on your device, in the browser or from the command line.</p></div>
-        <div><h3>Small cubes</h3><p>2×2 solves the corners. The 3×3 Kociemba solver finds solutions within 20 face turns.</p></div>
-        <div><h3>Larger cubes</h3><p>Sizes 4–7 solve centers, pair edges and handle parity before the final 3×3 solve.</p></div>
-      </div>
-    </section>
-    <section class="strategies" aria-labelledby="strategies-title">
-      <div class="strategy-heading"><div><p class="eyebrow">3 × 3 METHOD PRACTICE</p><h2 id="strategies-title">Beginner, CFOP and Roux</h2><p>Choose a case, compare its stage goal, then step through the moves.</p></div><span class="strategy-edition">BEGINNER: COMPLETE WALKTHROUGH<br>CFOP / ROUX: INDEPENDENT CASES</span></div>
-      <p class="practice-note">Beginner includes a complete guided solve from a scramble. CFOP and Roux offer independent practice cases, including Roux M/U six-edge practice.</p>
-      <div class="method-cards" aria-label="Beginner walkthrough and method practice">
-        <button data-method="beginner" aria-pressed="true"><span class="method-number">01</span><span><strong>Beginner</strong><small>Layer by layer</small><span class="method-description">Layer cases and a complete guided solve.</span></span><span class="method-arrow">↗</span></button>
-        <button data-method="cfop" aria-pressed="false"><span class="method-number">02</span><span><strong>CFOP</strong><small>Cross · F2L · OLL · PLL</small><span class="method-description">Practice each stage with move playback.</span></span><span class="method-arrow">↗</span></button>
-        <button data-method="roux" aria-pressed="false"><span class="method-number">03</span><span><strong>Roux</strong><small>Two blocks · corners · six edges</small><span class="method-description">Block, corner and M/U six-edge cases.</span></span><span class="method-arrow">↗</span></button>
-      </div>
-      <section id="notation-primer" hidden aria-labelledby="notation-title"><div class="primer-heading"><div><p class="eyebrow">REFERENCE</p><h2 id="notation-title">Move notation</h2></div><button id="notation-close">Close primer ↑</button></div><p>Clockwise means looking straight at the face you turn. A prime (′) reverses it; 2 means a half turn. Lowercase turns two layers. Keep your grip unless you see x, y or z.</p><div id="notation-groups"></div></section>
-      <div class="lesson-toolbar"><p><strong id="method-title">Beginner</strong><span id="method-summary">Layer by layer</span></p><button id="start-guided" disabled>Start from a scramble →</button></div>
-      <nav id="strategy-stages" aria-label="Method stages"></nav>
-      <div class="strategy-workspace" id="walkthrough">
-        <section class="cube-card strategy-view" aria-label="Walkthrough live cube"><div class="strategy-cube-top"><span class="live-dot">LIVE PRACTICE</span><output id="lesson-state">Loading…</output><button id="lesson-net" aria-pressed="false">Show net</button></div><div id="stage" class="stage" tabindex="0" aria-label="Live lesson cube; drag background or use arrow keys to orbit"><div class="cube-shadow"></div><div id="lesson-camera" class="camera"><div id="lesson-cube" class="cube"></div></div></div><div id="lesson-flat" class="net" hidden aria-label="Lesson cube net"></div><div class="lesson-caption"><span id="case-name">White cross · aligned edge</span><button id="lesson-center">Center view ↺</button></div><div class="lesson-transport"><button id="lesson-back" aria-label="Back one move" disabled>←</button><button id="lesson-play" disabled>Play turns</button><button id="lesson-step" aria-label="Step one move" disabled>→</button><output id="lesson-progress">0 / 0</output><label>Speed <select id="lesson-speed"><option value="500">Slow</option><option value="260" selected>Normal</option><option value="60">Fast</option></select></label></div><div id="lesson-moves" aria-label="Algorithm moves"></div><p id="lesson-notice" role="status">Preparing your first case…</p></section>
-        <section class="strategy-instructions" aria-labelledby="stage-title"><p class="eyebrow" id="stage-number">01 / 07</p><h2 id="stage-title">White cross</h2><dl><dt>THE GOAL</dt><dd id="stage-goal"></dd><dt>LOOK FOR</dt><dd id="stage-look"></dd></dl><p id="stage-tip"></p><div id="guided-actions"></div><button id="practice-lse" hidden>New six-edge scramble →</button><div class="case-heading"><h3 id="cases-title">Try a case</h3><span id="cases-count"></span></div><div id="strategy-cases"></div><button id="more-cases" hidden></button><div class="stage-bottom"><button id="lesson-reset" disabled>Reset case ↺</button><button id="next-stage" disabled>Next stage →</button></div></section>
-      </div>
-      <p class="practice-note" id="practice-note">Practice cases start independently. Choose “Start from a scramble” to follow a complete beginner solve.</p>
-    </section>
-    <section class="library" id="library"><div class="library-heading"><div><p class="eyebrow">COMMAND LINE</p><h2>Use Cube in the terminal or Go</h2></div><a href="https://gitlab.com/ehrlich-b/cube">View repository ↗</a></div>
-      <div class="library-grid"><div><h3>Install</h3><pre><code>git clone https://gitlab.com/ehrlich-b/cube
-cd cube &amp;&amp; make build</code></pre><p class="caption">Go is required. Import <code>github.com/ehrlich-b/cube/solver</code> and call <code>solver.Solve3x3(cfen)</code> to solve a 3×3 CFEN state.</p><h3>Try the CLI</h3><pre><code id="examples"></code></pre><h3>Run the browser locally</h3><pre><code>make web-pages
-python3 -m http.server 8000 --directory dist/web</code></pre><p class="caption">The browser build requires Go, Node and npm.</p></div><div><h3>Historical native CLI timings</h3><p class="caption">One scramble per size: <code>R U F2 L</code>. Committed sample: <span id="timing-machine"></span>.</p><table><thead><tr><th>SIZE</th><th>MOVES</th><th>TIME</th></tr></thead><tbody id="timings"></tbody></table></div></div>
-      <section id="experiments" class="experiments" aria-label="Try an experiment"></section>
-    </section>
-  </main><footer>Cube · MIT license · <a href="https://gitlab.com/ehrlich-b/cube">Source repository</a></footer>
-  <script type="module" src="./app.js"></script>
-</body></html>
+  </div>
+</main>
+<footer class="site-foot"><div><a href="#learn">New to cubing? Learn to solve</a><a href="#learn">How moves are written</a><a href="https://gitlab.com/ehrlich-b/cube">Source</a></div></footer>
+<script type="module" src="./library.js"></script>
+</body>
+</html>
