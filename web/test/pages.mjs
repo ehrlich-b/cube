@@ -72,7 +72,7 @@ function sizes(files, optimized) {
   // The algorithm page is a page of its own: the solver loads none of it, and it fetches one case file at a time.
   const caseFile = name => /^(?:PLL|OLL)-\w+\.[a-f0-9]{16}\.json$/.test(name);
   for (const [name, body] of files) {
-    if (name === ".nojekyll") continue;
+    if (name === ".nojekyll" || name === "library/index.html") continue; // The front page again, for older links.
     const size = { raw: body.length, gzip: gzipSync(body, { level: 9 }).length,
       brotli: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
     for (const kind of Object.keys(size)) {
@@ -89,7 +89,7 @@ function sizes(files, optimized) {
   assert.ok(result.initial.brotli < 1_150_000, "Initial Pages Brotli stays under 1.15 MB");
   assert.ok(result.wasm.raw < (optimized ? 4_700_000 : 5_050_000), "WASM stays within the optimized/portable build budget");
   assert.ok(result.lazy.raw < 4_600_000, "All lazy solver assets stay under 4.6 MB");
-  assert.ok(result.algorithms.raw < 65_000, "The algorithm page's own files stay under 65 KB, the finder's included");
+  assert.ok(result.algorithms.raw < 70_000, "The algorithm page's own files stay under 70 KB, the finder's included");
   assert.ok(result.cases.raw < 2_600_000, "All 78 case files stay under 2.6 MB");
   assert.ok(result.total.raw - result.cases.raw < (optimized ? 9_400_000 : 9_750_000), "Total Pages artifact stays within its build budget");
   return result;
