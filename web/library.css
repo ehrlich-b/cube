@@ -103,3 +103,24 @@ details { margin: 18px 0; color: var(--soft); max-width: 70ch; } summary { min-h
   #step-cases a { margin-left: 14px; }
 }
 @media (max-width: 480px) { .list .way { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 8px 12px; } .list .mine { width: 80px; } #best .way code { font-size: 18px; } .tabs button { font-size: 15px; } }
+
+.slots { display: flex; align-items: center; gap: 6px; margin: 14px 0; }
+.slots strong { margin-right: 8px; }
+.slots button { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; min-height: 44px; padding: 4px 14px; cursor: pointer; }
+.slots button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink); }
+.cards.wide a.pair > span:first-child { width: 114px; }
+.pair .name { flex-wrap: wrap; gap: 0 8px; }
+.pair #case-picture { width: 164px; }
+.pair #case-picture svg { max-width: none; }
+@media (max-width: 600px) {
+  .slots { gap: 4px; }
+  .slots strong { font-size: 14px; margin-right: 2px; }
+  .slots button { flex: 1; font-size: 14px; padding: 3px; line-height: 1.2; }
+  .tabs { flex-wrap: wrap; }
+  .tabs button { font-size: 14px; padding: 0 4px; }
+  .pair #case-picture { width: 116px; }
+  .pair .title { gap: 12px; }
+  .pair .title p { font-size: 14px; }
+  .cards.wide a.pair { gap: 10px; }
+  #drill-times th, #drill-times td { padding: 8px; }
+}

@@ -562,8 +562,13 @@ type Found struct {
 }
 
 func main() {
+	pairs := flag.Bool("f2l", false, "generate the four slots from standard F2L placements")
 	onlyKnown := flag.Bool("known", false, "keep the ways already found and only check the well-known ones")
 	flag.Parse()
+	if *pairs {
+		writePairs()
+		return
+	}
 	cases, err := cube.LastLayerLibrary()
 	if err != nil {
 		panic(err)

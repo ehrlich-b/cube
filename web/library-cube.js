@@ -132,7 +132,12 @@ export class Player {
     new ResizeObserver(() => this.draw()).observe(canvas);
   }
   get state() { return this.#states[this.index]; }
-  load(start, moves, kind) {
+  load(start, moves, kind, slot) {
+    if (kind === 'F2L') {
+      const x = [1, -1, -1, 1][slot], z = [1, 1, -1, -1][slot];
+      this.#yaw = x * (z === 1 ? -.65 : .65 - Math.PI);
+      this.#pitch = .56;
+    } else if (this.#kind === 'F2L') this.#yaw = -.6;
     this.stop(); this.moves = moves; this.#kind = kind; this.index = 0;
     this.#states = [start]; for (const move of moves) this.#states.push(apply(this.#states.at(-1), [move]));
     this.draw(); this.changed();
@@ -188,7 +193,10 @@ export class Player {
       }
     }
   }
-  #color({ face, home }) { return this.#kind === 'OLL' && home[1] === 1 && face !== 'U' ? QUIET : COLORS[face]; }
+  #color({ face, home }) {
+    const muted = this.#kind === 'F2L' || this.#kind === 'OLL' && face !== 'U';
+    return muted && home[1] === 1 ? QUIET : COLORS[face];
+  }
   #patch(points, bend, color) {
     const { context } = this, mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     context.beginPath();

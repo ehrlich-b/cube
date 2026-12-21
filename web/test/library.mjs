@@ -58,7 +58,7 @@ try {
     await page.goto(origin); await cards.first().waitFor(); assert.equal(page.url(), origin, 'the algorithms are the front page');
     for (const [old, now] of [['#scramble=R+U&index=1', 'explorer'], ['#walkthrough', 'solver']]) { await page.goto('about:blank'); await page.goto(origin + old); await page.waitForURL(new RegExp(now)); } // Links from when the solver was the front page.
     await page.goto(`${origin}library/`); await cards.first().waitFor();
-    assert.equal(await count(), 78); assert.equal(await page.locator('#groups svg').count(), 78); await fits('all');
+    assert.equal(await count(), 119); assert.equal(await page.locator('#groups svg').count(), 119); await fits('all');
     for (const [name, total] of [['first', 16], ['PLL', 21], ['OLL', 57]]) { await page.locator(`.tabs [data-set=${name}]`).click(); assert.equal(await count(), total, name); }
 
     // Looking a case up by name, number and moves.
@@ -82,7 +82,7 @@ try {
       await page.locator('#clear').click();
     }
     assert.equal(await page.locator('#total').textContent(), '57 matches');
-    await page.locator('header .brand').click(); await page.locator('.tabs [data-set=all]').click(); assert.equal(await count(), 78);
+    await page.locator('header .brand').click(); await page.locator('.tabs [data-set=all]').click(); assert.equal(await count(), 119);
 
     // A case page: play it, step it, choose layers, keep a favorite.
     await page.locator('#search').fill('t perm'); await page.locator('#search').press('Enter');
@@ -110,11 +110,11 @@ try {
     const favorite = await page.locator('#ways code').nth(1).textContent();
     await page.locator('#ways .mine').nth(1).click(); await page.locator('#learned').check(); await page.reload(); await page.waitForFunction(text => [...document.querySelectorAll('#best li')].some(li => li.querySelector('code').textContent === text), favorite);
     assert.ok(await page.locator('#learned').isChecked()); assert.equal(await page.locator('#best .mine[aria-pressed=true]').count(), 1);
-    await page.locator('#back').click(); assert.ok((await page.locator('a[href="#PLL-T"]').textContent()).endsWith(favorite)); assert.match(await page.locator('#note').textContent(), /You know 1 of 78/);
+    await page.locator('#back').click(); assert.ok((await page.locator('a[href="#PLL-T"]').textContent()).endsWith(favorite)); assert.match(await page.locator('#note').textContent(), /You know 1 of 119/);
 
-    await page.locator('#search').fill('t perm'); await page.locator('header .brand').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
+    await page.locator('#search').fill('t perm'); await page.locator('header .brand').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 119);
     // A link to a list shows the whole list, whatever was searched before.
-    await page.locator('#search').fill('t perm'); await cards.first().click(); await page.locator('#back').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 78);
+    await page.locator('#search').fill('t perm'); await cards.first().click(); await page.locator('#back').click(); await page.waitForFunction(() => document.querySelectorAll('#groups strong').length === 119);
 
     // Practice: the scramble leads to the case it names, and the times are kept.
     await page.locator('header a', { hasText: 'Practice' }).click(); await page.locator('[data-drill=OLL]').click();
@@ -136,7 +136,7 @@ try {
     await other.locator('#learned').check(); await other.close(); assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('cube-algs')).known), ['PLL-T', 'PLL-Y']); await page.reload();
     await page.goto(`${origin}library/#PLL-T`); await page.locator('#drill-this').click(); await page.locator('#drill-title', { hasText: 'Practice: T perm' }).waitFor();
     for (const junk of ['{"picks":null}', '{"known":5,"times":[1]}', 'null', '{"picks":{"PLL-T":{"m":"junk!"}},"times":{"PLL-T":["a"],"PLL-Y":{"last":[1]}}}', '{']) {
-      await page.evaluate(text => localStorage.setItem('cube-algs', text), junk); await page.goto(`${origin}library/#all`); await page.reload(); await cards.first().waitFor(); assert.equal(await count(), 78, junk);
+      await page.evaluate(text => localStorage.setItem('cube-algs', text), junk); await page.goto(`${origin}library/#all`); await page.reload(); await cards.first().waitFor(); assert.equal(await count(), 119, junk);
     }
 
     // Every case page opens and lists its ways; old links still work.

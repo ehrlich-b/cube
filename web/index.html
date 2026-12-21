@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff">
-<meta name="description" content="Look up any PLL or OLL algorithm for the 3×3 cube: the ones cubers use, how each one plays, and every other short way to solve the case.">
-<title>Cube algorithms: PLL and OLL</title>
+<meta name="description" content="Look up any F2L, PLL or OLL algorithm for the 3×3 cube: the ones cubers use, how each one plays, and every other short way to solve the case.">
+<title>Cube algorithms: F2L, PLL and OLL</title>
 <script>if (/=|^#(walkthrough|library|experiments|engine-showcase)$/.test(location.hash)) location.replace('./solver.html' + location.search + location.hash); // Links made when the solver was the front page.</script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./site.css"><link rel="stylesheet" href="./library.css"><link rel="stylesheet" href="./finder.css">
 </head>
@@ -11,10 +11,11 @@
 <header class="site" id="all"><div><a class="brand" href="#all"><img src="./icon.svg" width="28" height="28" alt="">Cube</a><nav aria-label="Site"><a href="#all">Algorithms</a><a href="#practice">Practice</a><a href="./solver.html">Solver</a><a href="./explorer.html">Explorer</a><a href="./case.html">Editor</a></nav></div></header>
 <main id="browse">
   <div class="find">
-    <input id="search" type="search" placeholder="T, Ja, 27, sune, or R U R' U'" aria-label="Find a case by name, number or moves" autocomplete="off" spellcheck="false">
-    <div class="tabs" role="group" aria-label="Which cases"><button data-set="all">All 78</button><button data-set="PLL" id="PLL">PLL 21</button><button data-set="OLL" id="OLL">OLL 57</button><button data-set="first">Two-look 16</button></div>
+    <input id="search" type="search" placeholder="F2L 27, Ja, sune, or R U R' U'" aria-label="Find a case by name, number or moves" autocomplete="off" spellcheck="false">
+    <div class="tabs" role="group" aria-label="Which cases"><button data-set="all">All 119</button><button data-set="F2L" id="F2L">F2L 41</button><button data-set="PLL" id="PLL">PLL 21</button><button data-set="OLL" id="OLL">OLL 57</button><button data-set="first">Two-look 16</button></div>
     <a class="plain" href="#finder" id="tap-open">Find by stickers</a>
   </div>
+  <div id="browse-slots" class="slots" hidden></div>
   <p id="note"></p>
   <div id="groups"></div>
   <p id="none" hidden>No case matches. Try a shorter name, or a number from 1 to 57.</p>
@@ -48,6 +49,7 @@
   <h1>Learn to solve</h1>
   <ol class="path">
     <li><h2>Solve it once</h2><p>No algorithms to memorize first. The solver walks you through a scramble, one layer at a time.</p><p><a href="./solver.html#walkthrough">Start the guided solve</a></p></li>
+    <li><h2>Pair up the first two layers</h2><p>Match each white corner to its edge and put them in together.</p><p><a href="#F2L">See all 41 F2L cases</a></p></li>
     <li><h2>Finish the last layer in four looks</h2><p>Learn 16 short algorithms. First make the top yellow: edges, then corners. Then put the pieces home: corners, then edges.</p><div id="path-first" class="mini"></div></li>
     <li><h2>Learn the 21 PLLs</h2><p>These move the last pieces home in one go. You meet one of them in almost every solve.</p><p><a href="#PLL" data-set="PLL">See all 21</a></p></li>
     <li><h2>Learn the 57 OLLs</h2><p>These make the top yellow in one go. Take them a shape at a time.</p><p><a href="#OLL" data-set="OLL">See all 57</a></p></li>
@@ -57,7 +59,8 @@
 </main>
 <main id="practice" hidden>
   <h1 id="drill-title">Practice</h1>
-  <div id="drill-sets" class="tabs" role="group" aria-label="Which cases"><button data-drill="known" title="Tick the ones you know on their own pages">Known</button><button data-drill="first">Two-look 16</button><button data-drill="PLL">PLL 21</button><button data-drill="OLL">OLL 57</button></div>
+  <div id="drill-sets" class="tabs" role="group" aria-label="Which cases"><button data-drill="known" title="Tick the ones you know on their own pages">Known</button><button data-drill="first">Two-look 16</button><button data-drill="F2L">F2L 41</button><button data-drill="PLL">PLL 21</button><button data-drill="OLL">OLL 57</button></div>
+  <div id="practice-slots" class="slots" hidden></div>
   <section class="drill">
     <p id="drill-say"></p>
     <p id="drill-moves"></p>
@@ -69,6 +72,7 @@
 </main>
 <main id="case" hidden>
   <p class="back"><a href="#all" id="back">All cases</a><span id="step-cases"></span></p>
+  <div id="case-slots" class="slots" hidden></div>
   <div class="case-grid">
     <div class="title"><span id="case-picture"></span><div><h1 id="case-name" tabindex="-1"></h1><p id="clue" hidden></p><p id="case-about"></p><button class="plain" id="rotate" hidden>Turn picture ↻</button></div></div>
     <ul id="best" class="list" aria-label="Algorithms for this case"></ul>
@@ -89,7 +93,7 @@
         <p id="why"></p>
         <ul id="ways" class="list"></ul>
         <button id="more" class="plain" hidden>Show more</button>
-        <details><summary>How these were found</summary><p>A computer tried turn sequences one set of layers at a time and kept the ones that solve this case: up to 20 turns with R and U, 18 with R, U and F or R, U and D, 13 to 16 with most other sets, and 12 with all six faces. You see the 24 easiest for each set. The short list at the top was chosen by hand from the algorithms cubers use. Every one, in both lists, was played on a second, separate cube to check it.</p></details>
+        <details><summary>How these were found</summary><p id="pair-method" hidden>These ways combine short inserts and turns of the top. Each one solves the pair and keeps the cross and the other three pairs in place.</p><p id="last-method">A computer tried turn sequences one set of layers at a time and kept the ones that solve this case: up to 20 turns with R and U, 18 with R, U and F or R, U and D, 13 to 16 with most other sets, and 12 with all six faces. You see the 24 easiest for each set. The short list at the top was chosen by hand from the algorithms cubers use. Every one, in both lists, was played on a second, separate cube to check it.</p></details>
       </div>
     </section>
   </div>

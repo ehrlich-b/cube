@@ -89,7 +89,7 @@ function sizes(files, optimized) {
   assert.ok(result.initial.brotli < 1_150_000, "Initial Pages Brotli stays under 1.15 MB");
   assert.ok(result.wasm.raw < (optimized ? 4_700_000 : 5_050_000), "WASM stays within the optimized/portable build budget");
   assert.ok(result.lazy.raw < 4_600_000, "All lazy solver assets stay under 4.6 MB");
-  assert.ok(result.algorithms.raw < 70_000, "The algorithm page's own files stay under 70 KB, the finder's included");
+  assert.ok(result.algorithms.raw < 85_000, "The algorithm page including the finder and searchable F2L moves stays under 85 KB");
   assert.ok(result.cases.raw < 2_600_000, "All 78 case files stay under 2.6 MB");
   assert.ok(result.total.raw - result.cases.raw < (optimized ? 9_400_000 : 9_750_000), "Total Pages artifact stays within its build budget");
   return result;

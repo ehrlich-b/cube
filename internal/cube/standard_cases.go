@@ -239,3 +239,31 @@ func StandardF2LText(a Algorithm) (description, recognition string, err error) {
 	recognition = strings.Join(cases, " ")
 	return "Insert the FR pair. " + recognition, recognition, nil
 }
+
+// VerifyF2LWay checks the actual displayed grip, with no setup turns allowed.
+// Slots follow F2LSlotSolved. Turn the fixture, then restore the center colors
+// so blue stays in front in all four pictures.
+func VerifyF2LWay(number, slot int, text string) error {
+	if slot < 0 || slot > 3 {
+		return fmt.Errorf("invalid slot %d", slot)
+	}
+	s, _, err := standardCaseState(fmt.Sprintf("F2L-%d", number))
+	if err != nil {
+		return err
+	}
+	start, frame := cfopCube(s), NewCube(3)
+	start.ApplyMoves(yawMoves(slot))
+	frame.ApplyMoves(inverseSequence(yawMoves(slot)))
+	c := relabelPattern(start, frame)
+	moves, err := ParseMoves(text)
+	if err != nil {
+		return err
+	}
+	if err := c.ApplyMoves(moves); err != nil {
+		return err
+	}
+	if !WhiteCrossSolved(c) || cfopSlots(c) != 15 {
+		return fmt.Errorf("F2L-%d slot %d: incomplete first two layers after %s", number, slot, text)
+	}
+	return nil
+}

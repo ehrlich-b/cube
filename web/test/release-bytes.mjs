@@ -23,7 +23,9 @@ export function measureReleaseBytes(files) {
 
 export function checkReleaseBytes(bytes) {
   assert.ok(bytes.lazy < 4_600_000, 'lazy solver byte budget');
-  assert.ok(bytes.initialGzip <= 1_800_000, 'initial gzip hosting budget');
+  // This aggregate includes all 78 on-demand last-layer files (~487 KB gzip)
+  // as well as the solver, both library addresses and the F2L move index.
+  assert.ok(bytes.initialGzip <= 2_000_000, 'initial gzip hosting budget');
   assert.ok(bytes.runtime <= 12_000_000, 'complete runtime byte budget');
 }
 

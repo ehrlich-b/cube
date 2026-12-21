@@ -282,12 +282,13 @@ test-finder: web-pages
 	node web/test/finder.mjs
 	node web/test/finder-browser.mjs
 
-# Engine-verified last-layer catalog and its bounded browser fragment.
+# Engine-verified algorithm catalog and its bounded browser fragment.
 .PHONY: test-library
 test-library: web-pages
 	go test -p 2 ./internal/cube -run '^TestLibrary' -count=1 -v
 	go run -p 2 ./tools/export-library --check
 	PLAYWRIGHT_BROWSERS_PATH=/work/cache/ms-playwright node web/test/library.mjs
+	PLAYWRIGHT_BROWSERS_PATH=/work/cache/ms-playwright node web/test/f2l.mjs dist/web
 # Streamed solutions, independent physical replay and responsive browser controls.
 .PHONY: test-web-progressive
 test-web-progressive: web

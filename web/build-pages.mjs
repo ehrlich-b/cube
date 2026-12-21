@@ -8,7 +8,7 @@ import { solverAssetNames } from "./build-solver-assets.mjs";
 import { cases } from "./library-data.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-export const runtimeAssets = ["index.html", "solver.html", "site.css", "finder.css", "library-finder.js", "library-pattern.js", "library.js", "library.css", "library-data.js", "library-cube.js", "library-ways.js", ...cases.map(({ id }) => `ways/${id}.json`), "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "follow-guide.js", "follow-recovery.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
+export const runtimeAssets = ["index.html", "solver.html", "site.css", "finder.css", "library-finder.js", "library-pattern.js", "library-f2l.js", "library-pairs.js", "library.js", "library.css", "library-data.js", "library-cube.js", "library-ways.js", ...cases.map(({ id }) => `ways/${id}.json`), "case.html", "masked.css", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "explorer.html", "strategies.css", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.css", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "style.css", "icon.svg", "app.js", "follow-guide.js", "follow-recovery.js", "session.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "puzzle-adapter.js", "hyper-view.js", "three.module.js", "three.core.js", "THREE-LICENSE.txt", "engine.js", "worker.js", "cube.wasm", "wasm_exec.js", "solver-assets.js", ...solverAssetNames];
 
 export async function readRuntimeAssets(directory) {
   const assets = new Map();
@@ -36,7 +36,7 @@ export async function exportPages(assets, destination) {
   // body sees these bindings as external names, so their spelling is retained.
   // Include the masked-puzzle modules in the same minified runtime graph.
   // Runtime source files remain readable; only the immutable export is minified.
-  for (const name of ["wasm_exec.js", "solver-assets.js", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "library-finder.js", "library-pattern.js", "library.js", "library-cube.js", "library-ways.js", "library-data.js", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "app.js", "follow-guide.js", "follow-recovery.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
+  for (const name of ["wasm_exec.js", "solver-assets.js", "masked-cube.js", "masked-library.js", "masked-routes.js", "masked-search.js", "masked-worker.js", "masked-editor.js", "library-finder.js", "library-pattern.js", "library-f2l.js", "library-pairs.js", "library.js", "library-cube.js", "library-ways.js", "library-data.js", "strategies.js", "strategies-data.js", "strategies-coverage.js", "showcase.js", "showcase-demo.js", "showcase-experiments.js", "showcase-inspector.js", "showcase-compare.js", "solve-receipt.js", "showcase-data.js", "app.js", "follow-guide.js", "follow-recovery.js", "cube-view.js", "cube-contract.js", "explorer-view.js", "hyper-view.js", "engine.js", "puzzle-adapter.js", "session.js", "worker.js"]) {
     const imports = [];
     const body = assets.get(name).toString("utf8").replace(/^import [^\n]+;[ \t]*$/gm, declaration => {
       imports.push(declaration);
@@ -44,7 +44,14 @@ export async function exportPages(assets, destination) {
     });
     const { code } = await transform(body, { loader: "js", format: "esm", target: "es2022", minify: true, legalComments: "none" });
     const license = name === "wasm_exec.js" ? assets.get(name).toString("utf8").match(/^(?:\/\/[^\n]*\n)+/)?.[0] || "" : "";
-    if (name === "library-data.js") {
+    if (name === "library-pairs.js") {
+      // Move search needs all 41 lists. Compress their repeated turns together.
+      const { pairs } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+      const compressed = Buffer.from(await gzipAsync(Buffer.from(JSON.stringify(pairs)), { numiterations: 15 })).toString("base64");
+      prepared.set(name, Buffer.from(`const bytes = Uint8Array.from(atob("${compressed}"), c => c.charCodeAt(0));
+export const pairs = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+`));
+    } else if (name === "library-data.js") {
       const { cases } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
       // Pack like fields together so the repeated SVG markup doesn't push
       // names, moves and recognition text out of the compression window.

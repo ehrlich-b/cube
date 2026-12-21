@@ -264,3 +264,60 @@ func TestFourByFourParityCenters(t *testing.T) {
 		}
 	}
 }
+
+// With the cross and three pairs solved each target piece has five possible
+// places. Count a placement once even when U leaves both pieces in the slot.
+func TestF2LPlacements(t *testing.T) {
+	type placement struct{ corner, twist, edge, flip int }
+	owners := map[placement][]int{}
+	for n := 0; n <= 41; n++ {
+		s := identityCubie()
+		if n > 0 {
+			var err error
+			s, _, err = standardCaseState(fmt.Sprintf("F2L-%d", n))
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		fixture := cfopCube(s)
+		orbit := map[placement]bool{}
+		for range 4 {
+			p := readCubie(fixture)
+			var k placement
+			for pos, id := range p.cp {
+				if id == 4 {
+					k.corner, k.twist = pos, int(p.co[pos])
+				}
+			}
+			for pos, id := range p.ep {
+				if id == 8 {
+					k.edge, k.flip = pos, int(p.eo[pos])
+				}
+			}
+			orbit[k] = true
+			fixture.ApplyMoves(aufMoves(1))
+		}
+		for k := range orbit {
+			owners[k] = append(owners[k], n)
+		}
+	}
+	count := 0
+	for c := range 5 {
+		for twist := range 3 {
+			for _, e := range []int{0, 1, 2, 3, 8} {
+				for flip := range 2 {
+					key := placement{c, twist, e, flip}
+					matches := owners[key]
+					if len(matches) != 1 || (matches[0] == 0) != (key == placement{4, 0, 8, 0}) {
+						t.Fatalf("%+v maps to %v", key, matches)
+					}
+					count++
+				}
+			}
+		}
+	}
+	if len(owners) != count {
+		t.Fatal("unexpected extra placement")
+	}
+	t.Logf("All %d placements match exactly one of 41 cases or solved", count)
+}

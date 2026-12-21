@@ -104,7 +104,7 @@ try {
     assert.deepEqual(await page.locator('header nav a').allTextContents(), ['Algorithms', 'Practice', 'Solver', 'Explorer', 'Editor']);
     const cards = page.locator('#groups .cards a');
     await cards.first().waitFor();
-    assert.equal(await cards.count(), 78, 'the whole catalog');
+    assert.equal(await cards.count(), 119, 'the whole catalog');
     const names = await cards.locator('strong').allTextContents();
     await fits();
     await page.screenshot({ path: path.join(evidence, `catalog-${width}-all.png`), fullPage: true });
@@ -121,5 +121,5 @@ try {
   assert.deepEqual(external, [], 'no external runtime calls');
   await writeFile(path.join(evidence, 'journeys.json'), JSON.stringify({ source: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), reports, errors, external,
     qualifier: 'Provisioned desktop Chromium and local routed export; physical-device timing and full explorer acceptance remain open.' }, null, 2) + '\n');
-  console.log('PASS public documentation at 390x844 and 1440x900: direct explorer links, run details, catalog 0/1/78 states, 0 pageerrors, 0 external runtime requests');
+  console.log('PASS public documentation at 390x844 and 1440x900: direct explorer links, run details, catalog 0/1/119 states, 0 pageerrors, 0 external runtime requests');
 } finally { await browser.close(); }
