@@ -17,10 +17,10 @@ const solvedLayers = state => state.every((s, i) => s.home[1] === 1 ||
 const slots = ['FR', 'FL', 'BL', 'BR'];
 const palette = { R: '#d8303a', F: '#2468e0', D: '#ffffff', L: '#ff8420', B: '#1fa452' };
 const blank = '#e1e5e9';
-const fits = async (page, name) => {
+const fits = async (page, name, fullPage = false) => {
   const { width } = page.viewportSize();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
-  await page.screenshot({ path: path.join(evidence, `f2l-${width}-${name}.png`) });
+  return page.screenshot({ fullPage, scale: 'css', path: name && path.join(evidence, `f2l-${width}-${name}.png`) });
 };
 
 // Fixed sampling points independent of the SVG layout code. Sample all 21
@@ -30,11 +30,11 @@ for (const y of [26, 50, 74]) for (const x of [26, 50, 74]) samples.push([x, y])
 for (const x of [26, 50, 74]) samples.push([x, 4], [x, 91], [4, x], [91, x]);
 samples.push([114, 36], [138, 36], [114, 60], [138, 60], [126, 79], [114, 20], [138, 20]);
 
-function expected(slot, lead) {
+function expected(slot, setup) {
   const [a, b] = ['FR', 'LF', 'BL', 'RB'][slot];
   const targetX = slots[slot].includes('R') ? 1 : -1, targetZ = slots[slot].includes('F') ? 1 : -1;
   const result = [...Array(26).fill(blank), palette[a], palette[b]];
-  for (const { p: [x, y, z], n, face, home } of apply(solved(), invert(parse(lead)))) {
+  for (const { p: [x, y, z], n, face, home } of apply(solved(), setup)) {
     if (home[0] !== targetX || home[2] !== targetZ || home[1] > 0) continue;
     let index;
     if (y === 1) {
@@ -52,32 +52,54 @@ function expected(slot, lead) {
   return result;
 }
 
+// Decode the browser's full-page PNG so CSS, clipping and overlays affect the
+// colors we check. The diagram's view box starts at (-1, -1) and spans 152 × 98.
+async function readPictures(page, selector, name) {
+  const png = await fits(page, name, true);
+  return page.locator(selector).evaluateAll(async (containers, { png, samples }) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0);
+    return containers.map(container => {
+      const svg = container.querySelector('svg');
+      const id = container.hash || location.hash;
+      if (!svg?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
+        throw Error(id + ' diagram is not visible');
+      }
+      const box = container.getBoundingClientRect();
+      if (box.left + scrollX < 0 || box.top + scrollY < 0 ||
+          box.right + scrollX > image.width || box.bottom + scrollY > image.height) {
+        throw Error(id + ' is outside the screenshot');
+      }
+      const rect = svg.getBoundingClientRect();
+      return samples.map(([x, y]) => {
+        const px = Math.floor(rect.left + scrollX + (x + 1) * rect.width / 152);
+        const py = Math.floor(rect.top + scrollY + (y + 1) * rect.height / 98);
+        const rgb = ctx.getImageData(px, py, 1, 1).data.slice(0, 3);
+        return '#' + [...rgb].map(c => c.toString(16).padStart(2, '0')).join('');
+      });
+    });
+  }, { png: png.toString('base64'), samples });
+}
+
 async function pictures(page) {
   for (const [slot, name] of slots.entries()) {
     await page.locator('#browse-slots button').nth(slot).click();
     const suffix = slot ? '-' + name : '';
     await page.locator(`#groups a[href="#F2L-41${suffix}"]`).waitFor();
-    const cards = await page.locator('#groups a').evaluateAll(async (links, samples) =>
-      Promise.all(links.map(async link => {
-        const canvas = document.createElement('canvas'), img = new Image();
-        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(link.querySelector('svg')));
-        await img.decode();
-        canvas.width = img.width; canvas.height = img.height;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0);
-        const pixels = samples.map(([x, y]) => '#' + [...ctx.getImageData(x + 1, y + 1, 1, 1).data.slice(0, 3)]
-          .map(c => c.toString(16).padStart(2, '0')).join(''));
-        return { pixels, hash: link.hash, lead: link.querySelector('code').textContent };
-      })), samples);
+    const cards = await page.locator('#groups a').evaluateAll(links =>
+      links.map(link => ({ hash: link.hash, lead: link.querySelector('code').textContent })));
     assert.equal(cards.length, 41);
-    for (const [i, { pixels, hash, lead }] of cards.entries()) {
+    const colors = await readPictures(page, '#groups a', slot ? undefined : 'catalog');
+    for (const [i, { hash, lead }] of cards.entries()) {
       assert.equal(hash, `#F2L-${i + 1}${suffix}`);
-      assert.deepEqual(pixels, expected(slot, lead), hash);
+      assert.deepEqual(colors[i], expected(slot, invert(parse(lead))), hash);
     }
-    assert.equal(new Set(cards.map(c => c.pixels.join())).size, 41, 'distinct diagrams');
-    if (!slot) await fits(page, 'catalog');
+    assert.equal(new Set(colors.map(pixels => pixels.join())).size, 41, 'distinct diagrams');
   }
-  console.log('PASS raster colors at 28 positions on 41 distinct pictures × 4 slots');
+  console.log('PASS full-page screenshot colors at 28 positions on 41 distinct pictures × 4 slots');
 }
 
 // The exact lists checked by Go must be the ones that reach the player.
@@ -90,6 +112,9 @@ async function published(page) {
       await changed;
       const el = id => document.getElementById(id);
       if (!el('search-ways').hidden || el('best').children.length !== 3) throw Error(location.hash);
+      if (!el('case-picture').querySelector('svg')?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
+        throw Error(location.hash + ' case diagram is not visible');
+      }
       el('widen').click();
       if (!el('more').hidden) el('more').click();
       rows.push({ setup: el('setup').textContent, about: el('case-about').textContent,
@@ -111,7 +136,7 @@ async function published(page) {
       count++;
     }
   }
-  console.log('PASS all', count, 'published ways and 164 setups');
+  console.log('PASS all', count, 'published ways, 164 setups and visible case diagrams');
 }
 
 async function browse(page) {
@@ -129,7 +154,9 @@ async function browse(page) {
   await cards.click();
   await page.locator('#case-slots button').nth(1).click();
   await page.locator('#drill-this[href="#practice-F2L-27-FL"]').waitFor();
-  await fits(page, 'case');
+  const setup = parse(await page.locator('#setup').textContent());
+  assert.deepEqual(await readPictures(page, '#case-picture', 'case'), [expected(1, setup)], 'F2L 27 FL case picture');
+  console.log('PASS F2L 27 FL case screenshot matches its setup');
   await page.locator('#widen').click();
   assert.equal(await page.locator('#ways li').count(), 30);
   assert.match(await page.locator('#more').textContent(), /^\+\d+ more$/);
