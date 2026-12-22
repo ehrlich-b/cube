@@ -5,7 +5,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { apply, parse, solved, invert } from '../library-cube.js';
 import { pairs } from '../library-pairs.js';
-import { colorShares, painted, shoot } from './paint.mjs';
+import { painted, pixels, shoot } from './paint.mjs';
 
 const root = path.resolve(process.argv[2] ?? 'web');
 const evidence = path.resolve(process.env.CUBE_LIBRARY_EVIDENCE || '../evidence');
@@ -105,15 +105,69 @@ async function pictures(page) {
 const caseParts = { '#back': 1, '#step-cases a': 1, '#setup-hold': 1, '#case-slots button': 4, '#case-name': 1, '#case-about': 1, '#best .way code': 3, '#best .way span': 3, '#best .mine': 3,
   '#cube': 1, '.watch .controls button': 4, '#pace': 1, '#setup': 1, '#learned': 1, '#drill-this': 1, '#widen': 1 };
 
+// Where the player's camera puts the middle of each visible sticker: it looks down
+// over the slot's outer edge from 17 cubies away. Written apart from the player.
+function cubePoints(slot, stickers, width, height) {
+  const right = slots[slot].includes('R') ? 1 : -1, front = slots[slot].includes('F') ? 1 : -1;
+  const yaw = right * (front === 1 ? -.65 : .65 - Math.PI), [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(.56), Math.sin(.56)];
+  return stickers.filter(({ n }) => n[1] === 1 || n[0] === right || n[2] === front).map(({ p, n, face, home }) => {
+    const [x, y, z] = p.map((v, i) => v + n[i] / 2);
+    const across = x * cy + z * sy, depth = z * cy - x * sy;
+    const scale = 3.3 * Math.min(width, height) / (17 - depth * cp - y * sp);
+    // Last-layer pieces are gray while you solve a pair.
+    return { at: [width / 2 + across * scale, height / 2 - (y * cp - depth * sp) * scale], color: home[1] === 1 ? 'gray' : face };
+  });
+}
+
+// The player shades each sticker, so name colors by hue, then white and gray by brightness.
+const colorName = ([r, g, b]) => {
+  const high = Math.max(r, g, b), low = Math.min(r, g, b);
+  if (high < 60) return 'black';
+  if (high - low < 30) return low > 180 ? 'D' : 'gray';
+  const distance = hex => { const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), max = Math.max(...rgb); return Math.hypot(...[r, g, b].map((v, i) => v / high - rgb[i] / max)); };
+  return ['R', 'F', 'L', 'B'].sort((a, b) => distance(palette[a]) - distance(palette[b]))[0];
+};
+
+/** After a screenshot: all 27 visible stickers of the player's cube match this state. */
+async function cubeShows(page, slot, stickers, what) {
+  const { width, height } = await page.locator('#cube').boundingBox();
+  const points = cubePoints(slot, stickers, width, height);
+  assert.equal(points.length, 27);
+  const seen = await pixels(page, '#cube', points.map(({ at }) => at));
+  assert.deepEqual(seen.map(colorName), points.map(({ color }) => color), `${caseSlug(page)} cube ${what}`);
+}
+
+// Press the player's buttons and each listed algorithm, as a visitor would.
+async function playCase(page, slot, setup, ways) {
+  const start = apply(solved(), setup), done = page.locator('#moves .done');
+  const shows = async (moves, count, what) => {
+    await page.clock.runFor(180 * count + 60);
+    assert.equal(await done.count(), count, `${caseSlug(page)} turns done ${what}`);
+    await shoot(page, { only: '#cube' });
+    await cubeShows(page, slot, apply(start, moves.slice(0, count)), what);
+  };
+  const [first, ...others] = ways.map(parse);
+  await page.locator('#next').click();
+  await shows(first, 1, 'after Next');
+  await page.locator('#previous').click();
+  await page.clock.runFor(240);
+  assert.equal(await done.count(), 0, caseSlug(page) + ' Back returns to the start');
+  await page.locator('#play').click();
+  await shows(first, first.length, 'after Play');
+  assert.equal(await page.locator('#play').textContent(), 'Again');
+  for (const [i, moves] of others.entries()) {
+    await page.locator('#best .way').nth(i + 1).click();
+    assert.equal((await page.locator('#moves button').allTextContents()).join(' '), ways[i + 1]);
+    await shows(moves, moves.length, 'after playing ' + ways[i + 1]);
+  }
+}
+
 async function casePainted(page, slot, setup, name) {
   const turns = await page.locator('#moves button').count();
   assert.ok(turns > 2, 'the player lists its turns');
   await fits(page, name, { ...caseParts, '#moves button': turns }, true);
   assert.deepEqual(await readPictures(page, '#case-picture'), [expected(slot, setup)], caseSlug(page) + ' sticker colors');
-  // The cube shows this slot's two sides, outlined in black.
-  const sides = [...['FR', 'LF', 'BL', 'RB'][slot]];
-  const { dark, shares } = await colorShares(page, '#cube', sides.map(face => palette[face]));
-  assert.ok(dark > 0.03 && shares.every(share => share > 0.02), `${caseSlug(page)} cube is painted: ${dark} black, ${shares} side colors`);
+  await cubeShows(page, slot, apply(solved(), setup), 'shows the case');
 }
 const caseSlug = page => new URL(page.url()).hash.slice(1);
 
@@ -126,6 +180,7 @@ async function checkCase(page, slot, i, readWays) {
   assert.equal(setup, invert(parse(ways[0])).map(m => m.name).join(' '), id);
   await casePainted(page, slot, parse(setup));
   if (!readWays) return 0;
+  await playCase(page, slot, parse(setup), ways.slice(0, 3));
 
   // The exact lists checked by Go must be the ones that reach the player.
   const row = await page.evaluate(() => {
@@ -145,18 +200,20 @@ async function checkCase(page, slot, i, readWays) {
 }
 const caseId = (slot, i) => 'F2L-' + (i + 1) + (slot ? '-' + slots[slot] : '');
 
-async function inPage(page) {
-  const { width } = page.viewportSize();
+async function inPage(browser, width, half) {
+  const page = await openPage(browser, width);
   let count = 0, pages = 0;
-  for (const slot of slots.keys()) for (const i of pairs.keys()) {
+  await page.goto(origin + '#F2L-1');
+  await page.locator('#pace').fill('5');
+  for (const slot of half) for (const i of pairs.keys()) {
     await page.goto(origin + '#' + caseId(slot, i));
     count += await checkCase(page, slot, i, true);
     pages++;
   }
-  assert.equal(count, 5656);
-  console.log('PASS all', count, 'published ways at', width, 'px');
-  assert.equal(pages, 164);
-  console.log('PASS', pages, 'in-page links at', width, 'px, painted text, cube and 28 diagram colors');
+  assert.equal(count, 2828);
+  assert.equal(pages, 82);
+  await page.finish();
+  console.log('PASS', count, 'published ways and', pages, 'in-page links for', half.map(slot => slots[slot]).join(' and '), 'at', width, 'px, painted text, 28 diagram colors, 27 cube stickers, Play, Next, Back and three algorithms');
 }
 
 // Load a new document for every case. The export links to /cube/#F2L-..., and
@@ -178,7 +235,7 @@ async function freshLoads(browser, width, file) {
     await page.finish();
   }
   assert.equal(pages, 164);
-  console.log('PASS', pages, `fresh loads of /cube/${file} at`, width, 'px, painted text, cube and 28 diagram colors');
+  console.log('PASS', pages, `fresh loads of /cube/${file} at`, width, 'px, painted text, 28 diagram colors and 27 cube stickers');
 }
 
 // A focused button can be transparent, clipped or covered. Read what is painted:
@@ -211,6 +268,12 @@ async function keyboardSlot(page, group, slot) {
   assert.ok(await button.evaluate(b => b === document.activeElement), group + ' slot retains focus');
   const { dark, light } = await buttonPixels(button);
   assert.ok(dark > 0.5 && light > 0.005, `${group} focused slot is visible: ${dark} dark, ${light} light pixels`);
+  // The focus ring goes all the way round, though a neighboring button may cover one side.
+  const { width, height } = await button.boundingBox(), ring = [], out = 3.5;
+  for (let t = 0.1; t < 0.95; t += 0.1) ring.push([t * width, -out], [t * width, height + out], [-out, t * height], [width + out, t * height]);
+  await shoot(page);
+  const blue = (await pixels(page, button, ring)).filter(([r, , b]) => b > 150 && b - r > 80).length / ring.length;
+  assert.ok(blue >= 0.7, `${group} focused slot has a focus ring: ${blue}`);
   console.log('PASS Enter keeps focus on', group, slots[slot]);
 }
 
@@ -336,6 +399,72 @@ async function openPage(browser, width) {
   return page;
 }
 
+// Use every other control on one case page and check what each one does.
+async function controls(page) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost' });
+  await page.goto(origin + '#F2L-28');
+  await page.locator('#step-cases a').first().click();
+  await page.locator('#drill-this[href="#practice-F2L-27"]').waitFor();
+  const start = apply(solved(), parse(await page.locator('#setup').textContent()));
+  const strip = page.locator('#moves button'), done = page.locator('#moves .done');
+  const shows = async (count, what) => {
+    assert.equal(await done.count(), count, what);
+    await shoot(page, { only: '#cube' });
+    await cubeShows(page, 0, apply(start, parse((await strip.allTextContents()).slice(0, count).join(' '))), what);
+  };
+  await strip.nth(3).click();
+  await shows(4, 'after pressing the fourth turn');
+  await page.locator('#pace').fill('5');
+  await strip.nth(3).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.clock.runFor(240);
+  await shows(5, 'after the right arrow');
+  await page.keyboard.press('ArrowLeft');
+  await page.clock.runFor(240);
+  await shows(4, 'after the left arrow');
+  await page.locator('#pace').fill('1');
+  await page.locator('#next').click();
+  await page.clock.runFor(500);
+  assert.equal(await done.count(), 4, 'a slow turn is still moving');
+  await page.clock.runFor(1000);
+  await shows(5, 'after a slow turn');
+
+  await page.locator('#copy').click();
+  await page.locator('#copy').filter({ hasText: 'Copied' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), (await strip.allTextContents()).join(' '));
+
+  await page.locator('#widen').click();
+  const codes = () => page.locator('#ways code').allTextContents();
+  const everyWay = pairs[26].slice(3);
+  await page.locator('#presets button[data-set=RUF]').click();
+  assert.deepEqual(await codes(), everyWay.filter(way => /^[RUF'2 ]+$/.test(way)).slice(0, 30), 'only R, U and F');
+  await page.locator('#presets button[data-set=any]').click();
+  await page.locator('#layers button', { hasText: /^F$/ }).click();
+  assert.deepEqual(await codes(), everyWay.filter(way => !way.includes('F')).slice(0, 30), 'no F');
+  await page.locator('#presets button[data-set=any]').click();
+  await page.locator('#order').selectOption('n');
+  const lengths = (await codes()).map(way => way.split(' ').length);
+  assert.ok(lengths.length === 30 && lengths.every((n, i) => !i || n >= lengths[i - 1]), 'shortest first');
+  await page.locator('#pace').fill('5');
+  const way = (await codes())[4];
+  await page.locator('#ways .way').nth(4).click();
+  assert.equal((await strip.allTextContents()).join(' '), way);
+  await page.clock.runFor(180 * way.split(' ').length + 60);
+  await shows(way.split(' ').length, 'after playing a searched way');
+
+  await page.locator('#learned').check();
+  await page.locator('#back').click();
+  const card = page.locator('#groups a[href^="#F2L-27"]');
+  assert.equal(await card.locator('.known').textContent(), 'Known');
+  await fits(page, undefined, { '#groups .known': 1 }, true);
+  await card.click();
+  assert.ok(await page.locator('#learned').isChecked());
+  await page.locator('#step-cases a').last().click();
+  await page.locator('#drill-this[href="#practice-F2L-28"]').waitFor();
+  assert.ok(!await page.locator('#learned').isChecked());
+  console.log('PASS move strip, arrow keys, speed, copy, layer filters, order, searched way, known mark and case links');
+}
+
 async function visit(browser, width) {
   const page = await openPage(browser, width);
   console.log(width, root);
@@ -353,7 +482,6 @@ async function visit(browser, width) {
   await keyboardSlot(page, 'browse', 1);
   await keyboardSlot(page, 'browse', 0);
   await pictures(page);
-  await inPage(page);
   await browse(page);
   await exactMove(page);
   await drill(page, 'F2L-27');
@@ -369,6 +497,7 @@ async function visit(browser, width) {
   await page.locator('#drill-help').click();
   assert.match(await page.locator('#drill-answer strong').textContent(), /F2L .*BR/);
   assert.equal(await page.locator('#drill-times tbody tr').count(), 1, 'skips do not record times');
+  await controls(page);
   await page.finish();
 }
 
@@ -376,6 +505,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   await Promise.all([390, 1440].flatMap(width => [
     visit(browser, width),
+    inPage(browser, width, [0, 1]),
+    inPage(browser, width, [2, 3]),
     freshLoads(browser, width, ''),
     freshLoads(browser, width, 'index.html'),
   ]));

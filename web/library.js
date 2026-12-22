@@ -59,7 +59,7 @@ for (const c of cases) {
   const labels = [...names, ...c.labels].filter(Boolean);
   c.names = names.map(squash);
   c.words = labels.join(' ').toLowerCase().split(/[^a-z0-9]+/);
-  c.phrases = [...labels, c.title + c.nick].map(squash);
+  c.phrases = [...labels, c.title + c.nick, c.clue ?? ''].map(squash);
 }
 
 const pictureOf = (c, state = c.start, kind = c.kind) => c.kind === 'F2L' ? pairView(state, c.slot) : topView(state, kind);
@@ -118,8 +118,8 @@ function waysOf(c) {
 // The list of cases.
 let set = 'all';
 
-function card(c, four, match) {
-  const link = make('a', { href: `#${c.id}${match?.suffix ?? ""}` }), picture = make('span'), name = make('span', { className: 'name' }, make('strong', {}, four?.[0] ?? c.title));
+function card(c, four, match, title = c.title) {
+  const link = make('a', { href: `#${c.id}${match?.suffix ?? ""}` }), picture = make('span'), name = make('span', { className: 'name' }, make('strong', {}, four?.[0] ?? title));
   picture.innerHTML = pictureOf(c, c.start, four?.[1]);
   if (c.algorithms) link.className = 'pair';
   if (c.nick && !four) name.append(' ', make('i', { textContent: c.nick }));
@@ -135,15 +135,15 @@ function slotAsked(text) {
   if (words) return { slot: slots.indexOf((words[1][0] + words[2][0]).toUpperCase()), rest: text.replace(words[0], ' ').trim() };
 }
 /** What the search box asks for: a number, a PLL letter, moves, or part of a name. */
-function question(text, set) {
-  const query = text.trim().replace(/[’‘′`]/g, "'").replace(/[()[\]]/g, ' ').replace(/([RUFLDB])w/g, (_, letter) => letter.toLowerCase()).trim(), word = squash(query);
+function question(text, set, slot) {
+  const wide = /[RUFLDB]w/.test(text), query = text.trim().replace(/[’‘′`]/g, "'").replace(/[()[\]]/g, ' ').replace(/([RUFLDB])w/g, (_, letter) => letter.toLowerCase()).trim(), word = squash(query);
   // Outside F2L a bare letter is a name, as with T or W, so L means the L shapes and not a left turn.
-  if (set !== 'F2L' && /^l$/i.test(text.trim())) return question('L shape', set);
+  if (set !== 'F2L' && /^l$/i.test(text.trim())) return question('L shape', set, slot);
   if (!word) return undefined;
   const number = /^(oll|f2l)?0*(\d+)$/.exec(word), letter = /^(?:pll)?([a-z]{1,2}?)(?:perm|permutation)?s?$/.exec(word)?.[1];
   if (number) return c => (!number[1] || c.kind.toLowerCase() === number[1]) && c.key === number[2];
   if (word === 'f2l') return c => c.kind === 'F2L';
-  if (set !== 'F2L' && letter && cases.some(c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter))) return c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter);
+  if (set !== 'F2L' && !wide && letter && cases.some(c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter))) return c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter);
   const pool = set === 'F2L' ? pairsBySlot[slot] : cases;
   if (/^(\s*[RUFLDBMSErlfudxyz]['2]*)+$/.test(query)) {
     const match = text => {
@@ -161,7 +161,8 @@ function question(text, set) {
       };
     };
     const test = match(query);
-    return pool.some(test) ? test : match(query.toUpperCase());
+    // Lowercase letters may just be quick typing. Rw, or r beside capitals, means two layers.
+    return wide || (/[A-Z]/.test(query) ? cases : pool).some(test) ? test : match(query.toUpperCase());
   }
   // Prefer a complete short word (Pi, W) over prefixes like Pieces or White.
   const short = word.length <= 2;
@@ -169,15 +170,26 @@ function question(text, set) {
   return c => {
     if (c.names.includes(word)) return { exact: true };
     if (whole) return c.words.includes(word);
-    if (short) return c.words.some(w => w.startsWith(word));
+    // The F2L view leaves T, W and C to the last-layer cases.
+    if (short) return set !== 'F2L' && c.words.some(w => w.startsWith(word));
     return c.phrases.some(phrase => phrase.includes(word));
   };
 }
 function browse() {
-  const text = $('search').value, narrowed = !!text.trim(), named = slotAsked(text), at = named?.slot ?? slot;
+  const text = $('search').value, narrowed = !!text.trim();
+  let named = slotAsked(text), show, at, asked;
+  const look = view => {
+    show = view; at = named?.slot ?? (view === 'F2L' ? slot : 0); asked = question(named?.rest ?? text, view, at);
+    // Only the F2L view has slot buttons. Elsewhere list Front right, or the first slot these moves fit.
+    if (narrowed && !named && view !== 'F2L') at = Math.max(0, pairsBySlot.findIndex(list => list.some(asked)));
+    return !asked || pairsBySlot[at].some(asked) || view !== 'F2L' && lastLayer.some(asked);
+  };
   // Search the F2L cases first in their own view, then all of them.
-  let show = narrowed && set !== 'F2L' ? 'all' : set, asked = question(named?.rest ?? text, set);
-  if (narrowed && show === 'F2L' && asked && !pairsBySlot[at].some(asked)) { show = 'all'; asked = question(named?.rest ?? text, show); }
+  let found = look(narrowed && set !== 'F2L' ? 'all' : set);
+  if (narrowed && !found && show === 'F2L') found = look('all');
+  // BL is a slot unless some case turns B then L.
+  const code = slots.indexOf(text.trim().toUpperCase());
+  if (code >= 0 && (!found || show !== 'F2L' && at && !lastLayer.some(asked))) { named = { slot: code, rest: '' }; look(set === 'F2L' ? 'F2L' : 'all'); }
   if (named) { const inner = asked; asked = c => c.kind === 'F2L' && (!inner || inner(c)); }
   $('tap-open').hidden = show === 'F2L';
   chooseSlot('browse-slots', show === 'F2L', i => {
@@ -198,14 +210,14 @@ function browse() {
       const c = byId.get(id), match = asked ? asked(c) : true;
       if (!match) continue;
       total++;
-      (match.exact ? exact : matching).push(card(c, show === 'first' ? FOUR[c.id] : undefined, match));
+      (match.exact ? exact : matching).push(card(c, show === 'first' ? FOUR[c.id] : undefined, match, show === 'F2L' || !c.slot ? c.title : slotTitle(c)));
     }
     if (matching.length) nodes.push(...section(name, matching));
   }
   if (exact.length) nodes.unshift(...section('Exact match', exact));
   $('groups').replaceChildren(...nodes); $('none').hidden = total > 0;
   $('none').textContent = 'No case matches. Try a shorter name, or a number from 1 to ' + (show === 'F2L' ? 41 : 57) + '.';
-  const known = [...lastLayer, ...pairsBySlot[slot]].filter(c => memory.known.has(c.id)).length;
+  const known = [...lastLayer, ...pairsBySlot[at]].filter(c => memory.known.has(c.id)).length;
   $('note').textContent = narrowed ? `${total} of ${show === 'F2L' ? pairsBySlot[slot].length : catalogSize} cases` : NOTES[set] + (known ? ` You know ${known} of ${catalogSize}.` : '');
   $('note').hidden = !$('note').textContent;
   for (const tab of document.querySelectorAll('button[data-set]')) tab.setAttribute('aria-pressed', String(tab.dataset.set === show));

@@ -1,18 +1,23 @@
 // Read what the browser painted. Text and canvases can be present in the page
 // but transparent, covered, clipped or removed, so compare against a screenshot.
 
-/** Decode a screenshot into the page. Later reads use positions on that screenshot. */
-export async function shoot(page, { fullPage = true, path } = {}) {
-  const png = await page.screenshot({ fullPage, path, scale: 'css' });
-  await page.evaluate(async ({ png, fullPage }) => {
+/** Decode a screenshot into the page, or just the part under one element. Later
+ *  reads use positions on that screenshot. */
+export async function shoot(page, { fullPage = true, path, only } = {}) {
+  const clip = only && await page.locator(only).evaluate(el => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return { x: Math.floor(left + scrollX), y: Math.floor(top + scrollY), width: Math.ceil(width) + 1, height: Math.ceil(height) + 1 };
+  });
+  const png = await page.screenshot({ fullPage, path, clip, scale: 'css' });
+  await page.evaluate(async ({ png, fullPage, clip }) => {
     const image = new Image();
     image.src = 'data:image/png;base64,' + png;
     await image.decode();
     const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true });
     ctx.drawImage(image, 0, 0);
-    const [x, y] = fullPage ? [scrollX, scrollY] : [0, 0];
+    const [x, y] = fullPage ? [scrollX - (clip?.x ?? 0), scrollY - (clip?.y ?? 0)] : [0, 0];
     globalThis.shot = { ctx, x, y, width: image.width, height: image.height, fullPage };
-  }, { png: png.toString('base64'), fullPage });
+  }, { png: png.toString('base64'), fullPage, clip });
 }
 
 /** After shoot(): fail unless every shown line of text has visible ink, and each
@@ -61,21 +66,10 @@ export async function painted(page, required = {}) {
   return lines;
 }
 
-/** After shoot(): the share of an element's box painted near each color. Shading
- *  scales a sticker's color, so compare hue and saturation, not brightness. */
-export function colorShares(page, selector, colors) {
-  return page.locator(selector).evaluate((el, colors) => {
-    const { ctx, x, y } = globalThis.shot, { left, top, width, height } = el.getBoundingClientRect();
-    const { data } = ctx.getImageData(Math.round(left + x), Math.round(top + y), Math.round(width), Math.round(height));
-    const unit = rgb => { const size = Math.hypot(...rgb); return rgb.map(v => v / size); };
-    const targets = colors.map(c => unit([1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)))), counts = colors.map(() => 0);
-    let dark = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const rgb = [data[i], data[i + 1], data[i + 2]];
-      if (Math.max(...rgb) < 48) { dark++; continue; }
-      const u = unit(rgb), at = targets.findIndex(t => Math.hypot(...t.map((v, j) => v - u[j])) < 0.12);
-      if (at >= 0) counts[at]++;
-    }
-    return { dark: dark * 4 / data.length, shares: counts.map(n => n * 4 / data.length) };
-  }, colors);
+/** After shoot(): the painted color at each [x, y] measured from the element's corner. */
+export function pixels(page, target, points) {
+  return (typeof target === 'string' ? page.locator(target) : target).evaluate((el, points) => {
+    const { ctx, x, y } = globalThis.shot, { left, top } = el.getBoundingClientRect();
+    return points.map(([dx, dy]) => [...ctx.getImageData(Math.floor(left + x + dx), Math.floor(top + y + dy), 1, 1).data.slice(0, 3)]);
+  }, points);
 }
