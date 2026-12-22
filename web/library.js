@@ -21,6 +21,10 @@ const FOUR = { 'OLL-2': ['Dot', 'edges', 'no edge is yellow on top'], 'OLL-45': 
   'PLL-T': ['One matching side', 'corners', 'one side has two matching corners'], 'PLL-Y': ['No matching side', 'corners', 'no side has two matching corners'] };
 const FIRST = [['1. Yellow edges', ['OLL-2', 'OLL-45', 'OLL-44']], ['2. Yellow corners', ['OLL-21', 'OLL-22', 'OLL-23', 'OLL-24', 'OLL-25', 'OLL-26', 'OLL-27']],
   ['3. Corners home', ['PLL-T', 'PLL-Y']], ['4. Edges home', ['PLL-Ua', 'PLL-Ub', 'PLL-H', 'PLL-Z']]];
+const OLL_NAMES = {
+  7: ['Fat Sune'], 8: ['Fat Anti-Sune'], 9: ['Kite'], 10: ['Anti-Kite'], 12: ['Upstairs'],
+  21: ['H OLL', 'Car'], 22: ['Blinker'], 24: ['Chameleon'], 28: ['Arrow'], 33: ['Key'],
+};
 const NOTES = {
   F2L: 'Blue in front, yellow on top. The bracket marks the slot shown beside the top view.',
   first: 'Two-look OLL, then two-look PLL: 16 algorithms finish any last layer.', PLL: '', OLL: '', all: '',
@@ -39,12 +43,24 @@ const lastLayer = library.map(({ id, name, moves }) => {
   const [kind, key] = id.split('-'), steps = parse(LEAD[id] ?? moves), start = apply(solved(), invert(steps));
   const sides = [start]; for (const turn of turnCube) sides.push(apply(sides.at(-1), [turn]));
   const title = kind === 'PLL' ? `${key} perm` : `OLL ${key}`, nick = kind === 'OLL' ? name : '';
-  return { id, kind, key, title, nick, steps, start, looks: sides.map(side => yellows(side).join('')), words: `${squash(title)} ${squash(nick)} ${squash(`${kind}${key}`)}` };
+  const heading = groups[kind].find(([, ids]) => ids.includes(id))[0];
+  const step = FIRST.find(([, ids]) => ids.includes(id))?.[0];
+  return { id, kind, key, title, nick, steps, start, looks: sides.map(side => yellows(side).join('')), labels: [id, heading, step] };
 });
 const pairsBySlot = slots.map((_, slot) => pairCases(slot));
 const catalogSize = lastLayer.length + pairsBySlot[0].length;
 const cases = [...lastLayer, ...pairsBySlot.flat()];
 const byId = new Map(cases.map(c => [c.id, c]));
+
+// Index the labels as shown, keeping word boundaries for short queries.
+for (const c of cases) {
+  const aliases = c.kind === 'OLL' ? OLL_NAMES[c.key] ?? [] : [];
+  const names = [c.title, c.nick, FOUR[c.id]?.[0], ...aliases].filter(Boolean);
+  const labels = [...names, ...c.labels].filter(Boolean);
+  c.names = names.map(squash);
+  c.words = labels.join(' ').toLowerCase().split(/[^a-z0-9]+/);
+  c.phrases = [...labels, c.title + c.nick].map(squash);
+}
 
 const pictureOf = (c, state = c.start, kind = c.kind) => c.kind === 'F2L' ? pairView(state, c.slot) : topView(state, kind);
 let slot = 0;
@@ -55,11 +71,13 @@ function chooseSlot(id, visible, select) {
   const box = $(id);
   box.hidden = !visible;
   if (!visible) return;
-  box.replaceChildren(make('strong', { textContent: 'Slot' }), ...slots.map((label, i) => {
-    const button = make('button', { textContent: slotNames[i], title: label, onclick: () => select(i) });
+  // Keep the focused button in place while the case or slot changes.
+  if (!box.childElementCount) box.append(make('strong', { textContent: 'Slot' }),
+    ...slotNames.map((textContent, i) => make('button', { textContent, title: slots[i] })));
+  box.querySelectorAll('button').forEach((button, i) => {
+    button.onclick = () => select(i);
     button.setAttribute('aria-pressed', String(slot === i));
-    return button;
-  }));
+  });
 }
 
 /** Your picks, times and the cases you know, kept in this browser. */
@@ -116,7 +134,8 @@ function question(text) {
   const number = /^(oll|f2l)?0*(\d+)$/.exec(word), letter = /^(?:pll)?([a-z]{1,2}?)(?:perm|permutation)?s?$/.exec(word)?.[1];
   if (number) return c => (!number[1] || c.kind.toLowerCase() === number[1]) && c.key === number[2];
   if (word === 'f2l') return c => c.kind === 'F2L';
-  if (letter && cases.some(c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter))) return c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter);
+  if (set !== 'F2L' && letter && cases.some(c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter))) return c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter);
+  const pool = set === 'F2L' ? pairsBySlot[slot] : cases;
   if (/^(\s*[RUFLDBMSErlfudxyz]['2]*)+$/.test(query)) {
     const match = text => {
       const typed = text.match(/[a-zA-Z]['2]*/g).join(' ');
@@ -124,22 +143,38 @@ function question(text) {
         const options = c.algorithms ?? [chosen(c).m, spell(c.steps)];
         let index = options.indexOf(typed);
         const exact = index >= 0;
-        if (!exact) index = options.findIndex(m => m.startsWith(typed));
+        // A single F2L turn is a whole move: U excludes U' and U2.
+        const prefix = c.algorithms && typed.length === 1 ? typed + ' ' : typed;
+        if (!exact) index = options.findIndex(m => m.startsWith(prefix));
         if (index < 0) return false;
         const moves = options[index];
         return { moves, exact, suffix: c.algorithms && (index || memory.picks[c.id]) ? '~' + index : '' };
       };
     };
     const test = match(query);
-    return (set === 'F2L' ? pairsBySlot[slot] : cases).some(test) ? test : match(query.toUpperCase());
+    return pool.some(test) ? test : match(query.toUpperCase());
   }
-  return c => c.words.split(' ').some(w => w.includes(word)) || squash(`${c.title} ${c.nick}`).includes(word);
+  // Prefer a complete short word (Pi, W) over prefixes like Pieces or White.
+  const short = word.length <= 2;
+  const whole = short && pool.some(c => c.words.includes(word));
+  return c => {
+    if (c.names.includes(word)) return { exact: true };
+    if (whole) return c.words.includes(word);
+    if (short) return c.words.some(w => w.startsWith(word));
+    return c.phrases.some(phrase => phrase.includes(word));
+  };
 }
 function browse() {
   const asked = question($('search').value);
   const narrowed = !!$('search').value.trim(), show = narrowed && set !== 'F2L' ? 'all' : set;
   $('tap-open').hidden = show === 'F2L';
-  chooseSlot('browse-slots', show === 'F2L', i => { location.hash = 'F2L' + slotSuffix(i); });
+  chooseSlot('browse-slots', show === 'F2L', i => {
+    // A native jump to #F2L would focus the tab instead of Front right.
+    if (slot === i) return;
+    history.pushState(null, '', '#F2L' + slotSuffix(i));
+    slot = i;
+    browse();
+  });
   const lists = show === 'first' ? FIRST : show === 'F2L' ? pairLists() : groups[show] ?? [...groups.PLL, ...groups.OLL, ...pairLists()];
   const nodes = [], exact = [];
   let total = 0;

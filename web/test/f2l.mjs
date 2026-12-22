@@ -52,10 +52,16 @@ function expected(slot, setup) {
   return result;
 }
 
-// Decode the browser's full-page PNG so CSS, clipping and overlays affect the
+// Decode the browser's PNG so CSS, clipping and overlays affect the
 // colors we check. The diagram's view box starts at (-1, -1) and spans 152 × 98.
 async function readPictures(page, selector, name) {
-  const png = await fits(page, name, true);
+  // Keep the page origin for sampling, but skip capturing the player and
+  // everything below the picture on the hundreds of individual case pages.
+  const clip = selector === '#case-picture' && !name && await page.locator(selector).evaluate(el => {
+    const { right, bottom } = el.getBoundingClientRect();
+    return { x: 0, y: 0, width: Math.ceil(right), height: Math.ceil(bottom) };
+  });
+  const png = clip ? await page.screenshot({ clip }) : await fits(page, name, true);
   return page.locator(selector).evaluateAll(async (containers, { png, samples }) => {
     const image = new Image();
     image.src = 'data:image/png;base64,' + png;
@@ -102,41 +108,70 @@ async function pictures(page) {
   console.log('PASS full-page screenshot colors at 28 positions on 41 distinct pictures × 4 slots');
 }
 
-// The exact lists checked by Go must be the ones that reach the player.
+// Check each actual page before opening the longer list of alternatives.
 async function published(page) {
-  const rows = await page.evaluate(async () => {
-    const rows = [];
-    for (const label of ['', '-FL', '-BL', '-BR']) for (let i = 1; i <= 41; i++) {
-      const changed = new Promise(resolve => addEventListener('hashchange', resolve, { once: true }));
-      location.hash = 'F2L-' + i + label;
-      await changed;
-      const el = id => document.getElementById(id);
-      if (!el('search-ways').hidden || el('best').children.length !== 3) throw Error(location.hash);
-      if (!el('case-picture').querySelector('svg')?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
-        throw Error(location.hash + ' case diagram is not visible');
+  let count = 0, pages = 0;
+  for (const [slot, faces] of ['FRBL', 'LFRB', 'BLFR', 'RBLF'].entries()) {
+    for (const [i, list] of pairs.entries()) {
+      const id = 'F2L-' + (i + 1) + (slot ? '-' + slots[slot] : '');
+      const setup = await page.evaluate(async id => {
+        const changed = new Promise(resolve => addEventListener('hashchange', resolve, { once: true }));
+        location.hash = id;
+        await changed;
+        return document.getElementById('setup').textContent;
+      }, id);
+      const ways = list.map(m => m.replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)]));
+      assert.equal(setup, invert(parse(ways[0])).map(m => m.name).join(' '), id);
+      assert.deepEqual(await readPictures(page, '#case-picture'), [expected(slot, parse(setup))], id + ' sticker colors');
+      pages++;
+
+      // The exact lists checked by Go must be the ones that reach the player.
+      if (page.viewportSize().width !== 390) continue;
+      const row = await page.evaluate(() => {
+        const el = id => document.getElementById(id);
+        if (!el('search-ways').hidden || el('best').children.length !== 3) throw Error(location.hash);
+        el('widen').click();
+        if (!el('more').hidden) el('more').click();
+        return { about: el('case-about').textContent,
+          ways: [...document.querySelectorAll('#best code, #ways code')].map(n => n.textContent) };
+      });
+      assert.deepEqual(row.ways, ways, id);
+      assert.match(row.about, /White faces/);
+      const start = apply(solved(), parse(setup));
+      for (const way of ways) {
+        assert.ok(solvedLayers(apply(start, parse(way))), way);
+        count++;
       }
-      el('widen').click();
-      if (!el('more').hidden) el('more').click();
-      rows.push({ setup: el('setup').textContent, about: el('case-about').textContent,
-        ways: [...document.querySelectorAll('#best code, #ways code')].map(n => n.textContent) });
-    }
-    return rows;
-  });
-  let count = 0;
-  for (const [i, row] of rows.entries()) {
-    const faces = ['FRBL', 'LFRB', 'BLFR', 'RBLF'][Math.floor(i / 41)];
-    const ways = pairs[i % 41].map(m => m.replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)]));
-    assert.deepEqual(row.ways, ways);
-    assert.equal(row.setup, invert(parse(ways[0])).map(m => m.name).join(' '));
-    assert.match(row.about, /White faces/);
-    const start = apply(solved(), parse(row.setup));
-    for (const way of ways) {
-      const end = apply(start, parse(way));
-      assert.ok(solvedLayers(end), way);
-      count++;
     }
   }
-  console.log('PASS all', count, 'published ways, 164 setups and visible case diagrams');
+  if (count) console.log('PASS all', count, 'published ways');
+  assert.equal(pages, 164);
+  console.log('PASS', pages, 'case pages at', page.viewportSize().width, 'px, 28 screenshot colors per setup');
+}
+
+async function keyboardSlot(page, group, slot) {
+  const button = page.locator('#' + group + '-slots button').nth(slot);
+  await button.press('Enter');
+  await button.and(page.locator('[aria-pressed=true]')).waitFor();
+  assert.ok(await button.evaluate(b => b === document.activeElement && b.checkVisibility()), group + ' slot retains focus');
+  console.log('PASS Enter keeps focus on', group, slots[slot]);
+}
+
+async function firstTurns(page) {
+  const search = page.locator('#search');
+  for (const [turn, count] of [['R', 41], ['U', 32], ['F', 17]]) {
+    await search.fill(turn);
+    const rows = await page.locator('#groups a').evaluateAll(links =>
+      links.map(a => [a.querySelector('strong').textContent, a.querySelector('code').textContent]));
+    assert.equal(rows.length, count, turn);
+    const expected = pairs.flatMap((list, i) => {
+      const way = list.find(m => m.startsWith(turn + ' '));
+      return way ? [['F2L ' + (i + 1), way]] : [];
+    });
+    assert.deepEqual(rows, expected, turn);
+    console.log('PASS', turn, count, 'cases starting with that turn');
+  }
+  await search.fill('');
 }
 
 async function browse(page) {
@@ -152,7 +187,7 @@ async function browse(page) {
   assert.ok(await cards.count() > 1);
   await search.fill('F2L-27');
   await cards.click();
-  await page.locator('#case-slots button').nth(1).click();
+  await keyboardSlot(page, 'case', 1);
   await page.locator('#drill-this[href="#practice-F2L-27-FL"]').waitFor();
   const setup = parse(await page.locator('#setup').textContent());
   assert.deepEqual(await readPictures(page, '#case-picture', 'case'), [expected(1, setup)], 'F2L 27 FL case picture');
@@ -247,15 +282,18 @@ try {
       console.log('PASS index.html and library/ with old OLL and PLL links');
     }
     await page.goto(origin + '#F2L');
+    await firstTurns(page);
+    await keyboardSlot(page, 'browse', 1);
+    await keyboardSlot(page, 'browse', 0);
     await pictures(page);
-    if (width === 390) await published(page);
+    await published(page);
     await browse(page);
     await exactMove(page);
     await drill(page, 'F2L-27');
     await fits(page, 'practice');
     await page.locator('header a[href="#practice"]').click();
     await page.locator('[data-drill=F2L]').click();
-    await page.locator('#practice-slots button').nth(3).click();
+    await keyboardSlot(page, 'practice', 3);
     assert.match(await page.locator('#drill-say').textContent(), /back right pair/);
     await page.locator('#drill-help').click();
     assert.ok(await page.locator('#drill-answer svg').isVisible());

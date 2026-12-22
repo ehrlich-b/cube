@@ -50,7 +50,7 @@ export function pairCases(slot) {
     const white = start.find(s => inSlot(s.home, target) && s.face === 'D');
     const clue = `White faces ${faces[direction(white.n)]}. The edge’s ${names[edge.face].toLowerCase()} sticker faces ${faces[direction(edge.n)]}.`;
     return { kind: 'F2L', id: 'F2L-' + key + slotSuffix(slot), key, title, nick, slot, algorithms, steps, start,
-      about: clue + ' ' + tip, words: [title, nick, group, clue, slotNames[slot]].map(s => s.toLowerCase().replace(/[^a-z0-9]/g, '')).join(' ') };
+      about: clue + ' ' + tip, labels: [group, clue, slotNames[slot]] };
   });
 }
 

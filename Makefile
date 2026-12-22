@@ -289,6 +289,7 @@ test-library: web-pages
 	go run -p 2 ./tools/export-library --check
 	PLAYWRIGHT_BROWSERS_PATH=/work/cache/ms-playwright node web/test/library.mjs
 	PLAYWRIGHT_BROWSERS_PATH=/work/cache/ms-playwright node web/test/f2l.mjs dist/web
+	PLAYWRIGHT_BROWSERS_PATH=/work/cache/ms-playwright node web/test/library-search.mjs dist/web
 # Streamed solutions, independent physical replay and responsive browser controls.
 .PHONY: test-web-progressive
 test-web-progressive: web
