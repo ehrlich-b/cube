@@ -108,25 +108,27 @@ async function pictures(page) {
   console.log('PASS full-page screenshot colors at 28 positions on 41 distinct pictures × 4 slots');
 }
 
-// Check each actual page before opening the longer list of alternatives.
-async function published(page) {
+async function published(page, direct) {
   let count = 0, pages = 0;
   for (const [slot, faces] of ['FRBL', 'LFRB', 'BLFR', 'RBLF'].entries()) {
     for (const [i, list] of pairs.entries()) {
       const id = 'F2L-' + (i + 1) + (slot ? '-' + slots[slot] : '');
-      const setup = await page.evaluate(async id => {
-        const changed = new Promise(resolve => addEventListener('hashchange', resolve, { once: true }));
-        location.hash = id;
-        await changed;
-        return document.getElementById('setup').textContent;
-      }, id);
+      if (direct) {
+        // Moving between fragments alone would reuse the previous document.
+        await page.goto('about:blank');
+        assert.ok(await page.goto(origin + 'index.html#' + id), id + ' loaded a new document');
+      } else {
+        await page.goto(origin + '#' + id);
+      }
+      await page.locator(`#drill-this[href="#practice-${id}"]`).waitFor();
+      const setup = await page.locator('#setup').textContent();
       const ways = list.map(m => m.replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)]));
       assert.equal(setup, invert(parse(ways[0])).map(m => m.name).join(' '), id);
       assert.deepEqual(await readPictures(page, '#case-picture'), [expected(slot, parse(setup))], id + ' sticker colors');
       pages++;
 
       // The exact lists checked by Go must be the ones that reach the player.
-      if (page.viewportSize().width !== 390) continue;
+      if (direct || page.viewportSize().width !== 390) continue;
       const row = await page.evaluate(() => {
         const el = id => document.getElementById(id);
         if (!el('search-ways').hidden || el('best').children.length !== 3) throw Error(location.hash);
@@ -146,7 +148,7 @@ async function published(page) {
   }
   if (count) console.log('PASS all', count, 'published ways');
   assert.equal(pages, 164);
-  console.log('PASS', pages, 'case pages at', page.viewportSize().width, 'px, 28 screenshot colors per setup');
+  console.log('PASS', pages, direct ? 'direct links' : 'in-page links', 'at', page.viewportSize().width, 'px, 28 screenshot colors per setup');
 }
 
 async function keyboardSlot(page, group, slot) {
@@ -288,7 +290,8 @@ try {
     await keyboardSlot(page, 'browse', 1);
     await keyboardSlot(page, 'browse', 0);
     await pictures(page);
-    await published(page);
+    await published(page, false);
+    await published(page, true);
     await browse(page);
     await exactMove(page);
     await drill(page, 'F2L-27');
