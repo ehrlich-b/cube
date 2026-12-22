@@ -151,6 +151,8 @@ async function published(page) {
 
 async function keyboardSlot(page, group, slot) {
   const button = page.locator('#' + group + '-slots button').nth(slot);
+  // The previous case's buttons stay attached while hash navigation shows the next case.
+  await button.waitFor({ state: 'visible' });
   await button.press('Enter');
   await button.and(page.locator('[aria-pressed=true]')).waitFor();
   assert.ok(await button.evaluate(b => b === document.activeElement && b.checkVisibility()), group + ' slot retains focus');
