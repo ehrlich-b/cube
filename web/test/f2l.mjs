@@ -5,6 +5,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { apply, parse, solved, invert } from '../library-cube.js';
 import { pairs } from '../library-pairs.js';
+import { colorShares, painted, shoot } from './paint.mjs';
 
 const root = path.resolve(process.argv[2] ?? 'web');
 const evidence = path.resolve(process.env.CUBE_LIBRARY_EVIDENCE || '../evidence');
@@ -17,10 +18,12 @@ const solvedLayers = state => state.every((s, i) => s.home[1] === 1 ||
 const slots = ['FR', 'FL', 'BL', 'BR'];
 const palette = { R: '#d8303a', F: '#2468e0', D: '#ffffff', L: '#ff8420', B: '#1fa452' };
 const blank = '#e1e5e9';
-const fits = async (page, name, fullPage = false) => {
+// Screenshot a view, check that its text is painted, and save it under this name.
+const fits = async (page, name, required, fullPage = false) => {
   const { width } = page.viewportSize();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
-  return page.screenshot({ fullPage, scale: 'css', path: name && path.join(evidence, `f2l-${width}-${name}.png`) });
+  await shoot(page, { fullPage, path: name && path.join(evidence, `f2l-${width}-${name}.png`) });
+  await painted(page, required);
 };
 
 // Fixed sampling points independent of the SVG layout code. Sample all 21
@@ -52,22 +55,11 @@ function expected(slot, setup) {
   return result;
 }
 
-// Decode the browser's PNG so CSS, clipping and overlays affect the
-// colors we check. The diagram's view box starts at (-1, -1) and spans 152 × 98.
-async function readPictures(page, selector, name) {
-  // Keep the page origin for sampling, but skip capturing the player and
-  // everything below the picture on the hundreds of individual case pages.
-  const clip = selector === '#case-picture' && !name && await page.locator(selector).evaluate(el => {
-    const { right, bottom } = el.getBoundingClientRect();
-    return { x: 0, y: 0, width: Math.ceil(right), height: Math.ceil(bottom) };
-  });
-  const png = clip ? await page.screenshot({ clip }) : await fits(page, name, true);
-  return page.locator(selector).evaluateAll(async (containers, { png, samples }) => {
-    const image = new Image();
-    image.src = 'data:image/png;base64,' + png;
-    await image.decode();
-    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(image, 0, 0);
+// Read the diagrams from the last screenshot so CSS, clipping and overlays affect
+// the colors we check. The diagram's view box starts at (-1, -1) and spans 152 × 98.
+function readPictures(page, selector) {
+  return page.locator(selector).evaluateAll((containers, samples) => {
+    const { ctx, x: offsetX, y: offsetY, width, height } = globalThis.shot;
     return containers.map(container => {
       const svg = container.querySelector('svg');
       const id = container.hash || location.hash;
@@ -75,19 +67,19 @@ async function readPictures(page, selector, name) {
         throw Error(id + ' diagram is not visible');
       }
       const box = container.getBoundingClientRect();
-      if (box.left + scrollX < 0 || box.top + scrollY < 0 ||
-          box.right + scrollX > image.width || box.bottom + scrollY > image.height) {
+      if (box.left + offsetX < 0 || box.top + offsetY < 0 ||
+          box.right + offsetX > width || box.bottom + offsetY > height) {
         throw Error(id + ' is outside the screenshot');
       }
       const rect = svg.getBoundingClientRect();
       return samples.map(([x, y]) => {
-        const px = Math.floor(rect.left + scrollX + (x + 1) * rect.width / 152);
-        const py = Math.floor(rect.top + scrollY + (y + 1) * rect.height / 98);
+        const px = Math.floor(rect.left + offsetX + (x + 1) * rect.width / 152);
+        const py = Math.floor(rect.top + offsetY + (y + 1) * rect.height / 98);
         const rgb = ctx.getImageData(px, py, 1, 1).data.slice(0, 3);
         return '#' + [...rgb].map(c => c.toString(16).padStart(2, '0')).join('');
       });
     });
-  }, { png: png.toString('base64'), samples });
+  }, samples);
 }
 
 async function pictures(page) {
@@ -98,24 +90,41 @@ async function pictures(page) {
     const cards = await page.locator('#groups a').evaluateAll(links =>
       links.map(link => ({ hash: link.hash, lead: link.querySelector('code').textContent })));
     assert.equal(cards.length, 41);
-    const colors = await readPictures(page, '#groups a', slot ? undefined : 'catalog');
+    await fits(page, slot ? undefined : 'catalog', { '#groups h2': 7, '#note': 1, '#groups a strong': 41, '#groups a i': 41, '#groups a code': 41, '#browse-slots button': 4 }, true);
+    const colors = await readPictures(page, '#groups a');
     for (const [i, { hash, lead }] of cards.entries()) {
       assert.equal(hash, `#F2L-${i + 1}${suffix}`);
       assert.deepEqual(colors[i], expected(slot, invert(parse(lead))), hash);
     }
     assert.equal(new Set(colors.map(pixels => pixels.join())).size, 41, 'distinct diagrams');
   }
-  console.log('PASS full-page screenshot colors at 28 positions on 41 distinct pictures × 4 slots');
+  console.log('PASS catalog text and 28 screenshot colors on 41 distinct pictures × 4 slots');
 }
 
-// Check one case page: 28 sticker colors, and on request every published way.
+// Everything a case page shows: its name and tip, three algorithms, the player and its controls.
+const caseParts = { '#back': 1, '#step-cases a': 1, '#setup-hold': 1, '#case-slots button': 4, '#case-name': 1, '#case-about': 1, '#best .way code': 3, '#best .way span': 3, '#best .mine': 3,
+  '#cube': 1, '.watch .controls button': 4, '#pace': 1, '#setup': 1, '#learned': 1, '#drill-this': 1, '#widen': 1 };
+
+async function casePainted(page, slot, setup, name) {
+  const turns = await page.locator('#moves button').count();
+  assert.ok(turns > 2, 'the player lists its turns');
+  await fits(page, name, { ...caseParts, '#moves button': turns }, true);
+  assert.deepEqual(await readPictures(page, '#case-picture'), [expected(slot, setup)], caseSlug(page) + ' sticker colors');
+  // The cube shows this slot's two sides, outlined in black.
+  const sides = [...['FR', 'LF', 'BL', 'RB'][slot]];
+  const { dark, shares } = await colorShares(page, '#cube', sides.map(face => palette[face]));
+  assert.ok(dark > 0.03 && shares.every(share => share > 0.02), `${caseSlug(page)} cube is painted: ${dark} black, ${shares} side colors`);
+}
+const caseSlug = page => new URL(page.url()).hash.slice(1);
+
+// Check one case page as painted, and on request every published way.
 async function checkCase(page, slot, i, readWays) {
   const faces = ['FRBL', 'LFRB', 'BLFR', 'RBLF'][slot], id = caseId(slot, i);
   await page.locator(`#drill-this[href="#practice-${id}"]`).waitFor();
   const setup = await page.locator('#setup').textContent();
   const ways = pairs[i].map(m => m.replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)]));
   assert.equal(setup, invert(parse(ways[0])).map(m => m.name).join(' '), id);
-  assert.deepEqual(await readPictures(page, '#case-picture'), [expected(slot, parse(setup))], id + ' sticker colors');
+  await casePainted(page, slot, parse(setup));
   if (!readWays) return 0;
 
   // The exact lists checked by Go must be the ones that reach the player.
@@ -128,6 +137,7 @@ async function checkCase(page, slot, i, readWays) {
       ways: [...document.querySelectorAll('#best code, #ways code')].map(n => n.textContent) };
   });
   assert.deepEqual(row.ways, ways, id);
+  await fits(page, undefined, { '#best code': 3, '#ways code': ways.length - 3 }, true);
   assert.match(row.about, /White faces/);
   const start = apply(solved(), parse(setup));
   for (const way of ways) assert.ok(solvedLayers(apply(start, parse(way))), way);
@@ -140,12 +150,13 @@ async function inPage(page) {
   let count = 0, pages = 0;
   for (const slot of slots.keys()) for (const i of pairs.keys()) {
     await page.goto(origin + '#' + caseId(slot, i));
-    count += await checkCase(page, slot, i, width === 390);
+    count += await checkCase(page, slot, i, true);
     pages++;
   }
-  if (count) console.log('PASS all', count, 'published ways');
+  assert.equal(count, 5656);
+  console.log('PASS all', count, 'published ways at', width, 'px');
   assert.equal(pages, 164);
-  console.log('PASS', pages, 'in-page links at', width, 'px, 28 screenshot colors per setup');
+  console.log('PASS', pages, 'in-page links at', width, 'px, painted text, cube and 28 diagram colors');
 }
 
 // Load a new document for every case. The export links to /cube/#F2L-..., and
@@ -167,7 +178,7 @@ async function freshLoads(browser, width, file) {
     await page.finish();
   }
   assert.equal(pages, 164);
-  console.log('PASS', pages, `fresh loads of /cube/${file} at`, width, 'px, 28 screenshot colors per setup');
+  console.log('PASS', pages, `fresh loads of /cube/${file} at`, width, 'px, painted text, cube and 28 diagram colors');
 }
 
 // A focused button can be transparent, clipped or covered. Read what is painted:
@@ -215,6 +226,7 @@ async function firstTurns(page) {
       return way ? [['F2L ' + (i + 1), way]] : [];
     });
     assert.deepEqual(rows, expected, turn);
+    await fits(page, undefined, { '#groups a svg': count, '#groups a code': count }, true);
     console.log('PASS', turn, count, 'cases starting with that turn');
   }
   await search.fill('');
@@ -225,10 +237,10 @@ async function browse(page) {
   await page.goto(origin + '#F2L');
   await search.fill('no such case');
   assert.equal(await cards.count(), 0);
-  await fits(page, 'empty');
+  await fits(page, 'empty', { '#none': 1 });
   await search.fill('27');
   assert.equal(await cards.count(), 1);
-  await fits(page, 'one');
+  await fits(page, 'one', { '#groups a code': 1 });
   await search.fill('Twisted corner');
   assert.ok(await cards.count() > 1);
   await search.fill('F2L-27');
@@ -236,13 +248,13 @@ async function browse(page) {
   await keyboardSlot(page, 'case', 1);
   await page.locator('#drill-this[href="#practice-F2L-27-FL"]').waitFor();
   const setup = parse(await page.locator('#setup').textContent());
-  assert.deepEqual(await readPictures(page, '#case-picture', 'case'), [expected(1, setup)], 'F2L 27 FL case picture');
+  await casePainted(page, 1, setup, 'case');
   console.log('PASS F2L 27 FL case screenshot matches its setup');
   await page.locator('#widen').click();
   assert.equal(await page.locator('#ways li').count(), 30);
   assert.match(await page.locator('#more').textContent(), /^\+\d+ more$/);
   await page.locator('#more').scrollIntoViewIfNeeded();
-  await fits(page, 'limit');
+  await fits(page, 'limit', { '#ways code': 5, '#more': 1 });
   const pick = await page.locator('#ways code').first().textContent();
   await page.locator('#ways .mine').first().click();
   await page.reload();
@@ -266,6 +278,7 @@ async function drill(page, id) {
   for (const duration of [1840, 1120]) {
     await page.locator('#drill-moves').filter({ hasText: /\S/ }).waitFor();
     const setup = parse(await page.locator('#drill-moves').textContent());
+    await fits(page, undefined, { '#drill-say': 1, '#drill-moves': 1, '#drill-go': 1, '#drill-help': 1 }, true);
     await page.clock.runFor(500);
     await click();
     assert.equal(await button.textContent(), 'Stop');
@@ -344,13 +357,13 @@ async function visit(browser, width) {
   await browse(page);
   await exactMove(page);
   await drill(page, 'F2L-27');
-  await fits(page, 'practice');
+  await fits(page, 'practice', { '#drill-time': 1, '#drill-answer svg': 1, '#drill-answer code': 1, '#drill-go': 1, '#drill-times td': 4 }, true);
   await page.locator('header a[href="#practice"]').click();
   await page.locator('[data-drill=F2L]').click();
   await keyboardSlot(page, 'practice', 3);
   assert.match(await page.locator('#drill-say').textContent(), /back right pair/);
   await page.locator('#drill-help').click();
-  assert.ok(await page.locator('#drill-answer svg').isVisible());
+  await fits(page, undefined, { '#drill-answer svg': 1, '#drill-moves': 1 }, true);
   await page.clock.runFor(500);
   await page.locator('#drill-go').click();
   await page.locator('#drill-help').click();

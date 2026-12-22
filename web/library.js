@@ -64,10 +64,10 @@ for (const c of cases) {
 
 const pictureOf = (c, state = c.start, kind = c.kind) => c.kind === 'F2L' ? pairView(state, c.slot) : topView(state, kind);
 let slot = 0;
-const pairLists = () => pairGroups.map(([end, title], i) =>
-  [title, pairsBySlot[slot].slice(pairGroups[i - 1]?.[0] ?? 0, end).map(c => c.id)]);
+const pairLists = (at = slot) => pairGroups.map(([end, title], i) =>
+  [title, pairsBySlot[at].slice(pairGroups[i - 1]?.[0] ?? 0, end).map(c => c.id)]);
 const slotTitle = c => c.kind === 'F2L' ? c.title + ' · ' + slots[c.slot] : c.title;
-function chooseSlot(id, visible, select) {
+function chooseSlot(id, visible, select, at = slot) {
   const box = $(id);
   box.hidden = !visible;
   if (!visible) return;
@@ -76,7 +76,7 @@ function chooseSlot(id, visible, select) {
     ...slotNames.map((textContent, i) => make('button', { textContent, title: slots[i] })));
   box.querySelectorAll('button').forEach((button, i) => {
     button.onclick = () => select(i);
-    button.setAttribute('aria-pressed', String(slot === i));
+    button.setAttribute('aria-pressed', String(at === i));
   });
 }
 
@@ -127,11 +127,18 @@ function card(c, four, match) {
   link.append(picture, make('span', {}, name, make('code', { textContent: match?.moves ?? written(chosen(c)) })));
   return make('li', {}, link);
 }
+/** A slot named in a search ("F2L 27 BL", "back left") and the rest of it. Two letters
+ *  alone are moves, so a short slot name needs F2L or a number before it. */
+function slotAsked(text) {
+  const code = /^\s*(f2l[\s-]*\d*|\d+)[\s·-]*(FR|FL|BL|BR)\s*$/i.exec(text), words = /\b(front|back)[\s-]+(right|left)\b/i.exec(text);
+  if (code) return { slot: slots.indexOf(code[2].toUpperCase()), rest: code[1] };
+  if (words) return { slot: slots.indexOf((words[1][0] + words[2][0]).toUpperCase()), rest: text.replace(words[0], ' ').trim() };
+}
 /** What the search box asks for: a number, a PLL letter, moves, or part of a name. */
-function question(text) {
+function question(text, set) {
   const query = text.trim().replace(/[’‘′`]/g, "'").replace(/[()[\]]/g, ' ').replace(/([RUFLDB])w/g, (_, letter) => letter.toLowerCase()).trim(), word = squash(query);
   // Outside F2L a bare letter is a name, as with T or W, so L means the L shapes and not a left turn.
-  if (set !== 'F2L' && /^l$/i.test(text.trim())) return question('L shape');
+  if (set !== 'F2L' && /^l$/i.test(text.trim())) return question('L shape', set);
   if (!word) return undefined;
   const number = /^(oll|f2l)?0*(\d+)$/.exec(word), letter = /^(?:pll)?([a-z]{1,2}?)(?:perm|permutation)?s?$/.exec(word)?.[1];
   if (number) return c => (!number[1] || c.kind.toLowerCase() === number[1]) && c.key === number[2];
@@ -167,17 +174,21 @@ function question(text) {
   };
 }
 function browse() {
-  const asked = question($('search').value);
-  const narrowed = !!$('search').value.trim(), show = narrowed && set !== 'F2L' ? 'all' : set;
+  const text = $('search').value, narrowed = !!text.trim(), named = slotAsked(text), at = named?.slot ?? slot;
+  // Search the F2L cases first in their own view, then all of them.
+  let show = narrowed && set !== 'F2L' ? 'all' : set, asked = question(named?.rest ?? text, set);
+  if (narrowed && show === 'F2L' && asked && !pairsBySlot[at].some(asked)) { show = 'all'; asked = question(named?.rest ?? text, show); }
+  if (named) { const inner = asked; asked = c => c.kind === 'F2L' && (!inner || inner(c)); }
   $('tap-open').hidden = show === 'F2L';
   chooseSlot('browse-slots', show === 'F2L', i => {
     // A native jump to #F2L would focus the tab instead of Front right.
-    if (slot === i) return;
+    if (at === i) return;
+    if (named) $('search').value = named.rest;
     history.pushState(null, '', '#F2L' + slotSuffix(i));
     slot = i;
     browse();
-  });
-  const lists = show === 'first' ? FIRST : show === 'F2L' ? pairLists() : groups[show] ?? [...groups.PLL, ...groups.OLL, ...pairLists()];
+  }, at);
+  const lists = show === 'first' ? FIRST : show === 'F2L' ? pairLists(at) : groups[show] ?? [...groups.PLL, ...groups.OLL, ...pairLists(at)];
   const nodes = [], exact = [];
   let total = 0;
   const section = (name, cards) => [make('h2', { textContent: name }), make('ul', { className: 'cards wide' }, ...cards)];
