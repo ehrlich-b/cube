@@ -28,7 +28,8 @@ try {
   // Two-look names can overlap a different group. Keep the named case first.
   for (const [query, numbers] of [
     ['T shape', [33, 45]], ['C shape', [34, 46]], ['P shape', [31, 32, 43, 44]],
-    ['L shape', [44, 47, 48, 49, 50, 53, 54]], ['knight', [13, 14, 15, 16]], ['kn', [13, 14, 15, 16]],
+    ['L shape', [44, 47, 48, 49, 50, 53, 54]], ['L', [44, 47, 48, 49, 50, 53, 54]], ['l', [44, 47, 48, 49, 50, 53, 54]],
+    ['knight', [13, 14, 15, 16]], ['kn', [13, 14, 15, 16]],
     ['dot', [2]], ['line', [45, 51, 52, 55, 56]], ['W', [36, 38]], ['pi', [22]],
     ['yellow corners', [21, 22, 23, 24, 25, 26, 27]], ['big lightning', [39, 40]],
   ]) assert.deepEqual(await results(query), numbers.map(n => 'OLL-' + n), query);
@@ -48,6 +49,8 @@ try {
   assert.deepEqual(await results('un'), [], 'no mid-word matches in Sune or Gun');
   for (const [query, first] of [['t perm', 'PLL-T'], ['J perm', 'PLL-Ja'], ['27', 'OLL-27'],
     ['rur', 'PLL-T'], ['Rw U R′ U′', 'OLL-24']]) assert.equal((await results(query))[0], first, query);
+  assert.deepEqual(await results("L'"), ['OLL-36'], 'a marked turn is still a move');
+  assert.deepEqual(await results('L U'), ['PLL-Na'], 'two turns are still moves');
   await input.fill('sune');
   await input.press('Enter');
   await page.locator('#case-name').waitFor();

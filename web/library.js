@@ -130,6 +130,8 @@ function card(c, four, match) {
 /** What the search box asks for: a number, a PLL letter, moves, or part of a name. */
 function question(text) {
   const query = text.trim().replace(/[’‘′`]/g, "'").replace(/[()[\]]/g, ' ').replace(/([RUFLDB])w/g, (_, letter) => letter.toLowerCase()).trim(), word = squash(query);
+  // Outside F2L a bare letter is a name, as with T or W, so L means the L shapes and not a left turn.
+  if (set !== 'F2L' && /^l$/i.test(text.trim())) return question('L shape');
   if (!word) return undefined;
   const number = /^(oll|f2l)?0*(\d+)$/.exec(word), letter = /^(?:pll)?([a-z]{1,2}?)(?:perm|permutation)?s?$/.exec(word)?.[1];
   if (number) return c => (!number[1] || c.kind.toLowerCase() === number[1]) && c.key === number[2];
