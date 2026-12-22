@@ -19,6 +19,7 @@
 .view-toggle button,.text-button,.history-bar button,.tabs button,.move-grid button.prime,.advanced summary,.sequence-moves button{color:#5b6268}
 /* Keep text and fill changes together when the playback selection changes. */
 .sequence-moves button,.checkpoints button,.move-log button{transition:opacity .15s}
+.sequence-stage a{color:var(--pick);text-underline-offset:2px}
 :is(button,a,input,textarea,select,summary,[tabindex]):focus-visible{outline-color:#1756c4}
 /* Async tasks can return focus to their trigger after a pointer activation. */
 button:focus{outline:3px solid #1756c4;outline-offset:3px}

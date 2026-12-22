@@ -433,6 +433,29 @@ async function sequenceFrames(moves, stages, expected, preparedFrames, start = s
   return frames;
 }
 
+// A setup can free a different pair. Compare the two side columns immediately
+// before and after the insertion to identify the slot the algorithm filled.
+function insertedSlot(before, after) {
+  const matches = (face, edge) => face[edge] === face[4] && face[edge + 3] === face[4];
+  for (const [slot, a, b] of [["FR", 5, 3], ["FL", 3, 5], ["BL", 5, 3], ["BR", 3, 5]]) {
+    const solved = faces => matches(faces[slot[0]], a) && matches(faces[slot[1]], b);
+    if (!solved(before.faces) && solved(after.faces)) return slot;
+  }
+}
+
+function caseLabel(name, before, after) {
+  if (before.size !== 3) return name;
+  const id = name.split(" · ", 1)[0];
+  if (!/^F2L-([1-9]|[1-3]\d|4[01])$/.test(id) &&
+      !/^OLL-([1-9]|[1-4]\d|5[0-7])$/.test(id) &&
+      !/^PLL-([EFHTVYZ]|[AJNRU][ab]|G[a-d])$/.test(id)) return name;
+  const slot = id.startsWith("F2L-") && insertedSlot(before, after);
+  const link = document.createElement("a");
+  link.href = "./index.html#" + id + (slot && slot !== "FR" ? "-" + slot : "");
+  link.textContent = name;
+  return link;
+}
+
 async function prepareSequence(moves, kind, title, expected, stages = [], preparedFrames) {
   clearReceipt();
   const limit=dimension===4?HYPER_MOVE_LIMIT:MOVE_LIMIT;
@@ -485,7 +508,10 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
         heading.textContent = `${stage.name} · ${stage.turns} turns`;
         const cases = document.createElement("p");
         cases.className = "case-name";
-        cases.textContent = stage.cases.join(" + ");
+        stage.cases.forEach((name, i) => {
+          if (i) cases.append(" + ");
+          cases.append(caseLabel(name, stage.actions.at(-1)?.before ?? frames[start], frames[end]));
+        });
         const buttons = document.createElement("div");
         group.append(heading, cases);
         if (stage.explanation) {
@@ -515,7 +541,7 @@ async function prepareSequence(moves, kind, title, expected, stages = [], prepar
             const detail = document.createElement("div");
             const label = document.createElement("p");
             label.className = "action-name";
-            label.textContent = action.name;
+            label.append(caseLabel(action.name, action.before, frames[index + action.moves.length]));
             const turns = document.createElement("div");
             turns.className = "action-moves";
             for (const move of action.moves) appendMove(turns, move, index++);

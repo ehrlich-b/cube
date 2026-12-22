@@ -451,8 +451,25 @@ pages: try {
   await assertCachedSolve(3);
   blockSolverAssets = false;
   assert.deepEqual(cacheErrors, [], "Asset cache and cancellation have no uncaught errors");
-  await cachePage.close();
   console.log("PASS Pages: offline repeat solves for 2x2–7x7, size-switch reuse, 3x3 search termination and offline retry");
+
+  // The same scramble uses all four pair slots and both last-layer steps.
+  await cachePage.locator("#cfen").fill(hard);
+  await cachePage.locator("#import").click();
+  await cachePage.locator("#solve-method").selectOption("cfop");
+  await cachePage.locator("#solve").click();
+  await idle(cachePage);
+  const caseIds = ["F2L-10-BL", "F2L-12", "F2L-23-BR", "F2L-17-FL", "OLL-46", "PLL-Aa"];
+  for (const selector of [".case-name a", ".action-name a"]) {
+    const links = cachePage.locator(selector);
+    assert.deepEqual(await links.evaluateAll(rows => rows.map(a => a.hash.slice(1))), caseIds, selector);
+  }
+  await cachePage.locator(".action-name a").first().click();
+  await cachePage.locator('#drill-this[href="#practice-F2L-10-BL"]').waitFor();
+  assert.equal(await cachePage.locator("#case-name").textContent(), "F2L 10");
+  assert.deepEqual(cacheErrors, [], "CFOP playback and case navigation have no uncaught errors");
+  await cachePage.close();
+  console.log("PASS Pages: CFOP playback links to four F2L slots, OLL and PLL and opens the back left case");
 
   const recoveryPage = await context.newPage();
   const recoveryErrors = [];
