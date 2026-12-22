@@ -108,47 +108,87 @@ async function pictures(page) {
   console.log('PASS full-page screenshot colors at 28 positions on 41 distinct pictures × 4 slots');
 }
 
-async function published(page, direct) {
-  let count = 0, pages = 0;
-  for (const [slot, faces] of ['FRBL', 'LFRB', 'BLFR', 'RBLF'].entries()) {
-    for (const [i, list] of pairs.entries()) {
-      const id = 'F2L-' + (i + 1) + (slot ? '-' + slots[slot] : '');
-      if (direct) {
-        // Moving between fragments alone would reuse the previous document.
-        await page.goto('about:blank');
-        assert.ok(await page.goto(origin + 'index.html#' + id), id + ' loaded a new document');
-      } else {
-        await page.goto(origin + '#' + id);
-      }
-      await page.locator(`#drill-this[href="#practice-${id}"]`).waitFor();
-      const setup = await page.locator('#setup').textContent();
-      const ways = list.map(m => m.replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)]));
-      assert.equal(setup, invert(parse(ways[0])).map(m => m.name).join(' '), id);
-      assert.deepEqual(await readPictures(page, '#case-picture'), [expected(slot, parse(setup))], id + ' sticker colors');
-      pages++;
+// Check one case page: 28 sticker colors, and on request every published way.
+async function checkCase(page, slot, i, readWays) {
+  const faces = ['FRBL', 'LFRB', 'BLFR', 'RBLF'][slot], id = caseId(slot, i);
+  await page.locator(`#drill-this[href="#practice-${id}"]`).waitFor();
+  const setup = await page.locator('#setup').textContent();
+  const ways = pairs[i].map(m => m.replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)]));
+  assert.equal(setup, invert(parse(ways[0])).map(m => m.name).join(' '), id);
+  assert.deepEqual(await readPictures(page, '#case-picture'), [expected(slot, parse(setup))], id + ' sticker colors');
+  if (!readWays) return 0;
 
-      // The exact lists checked by Go must be the ones that reach the player.
-      if (direct || page.viewportSize().width !== 390) continue;
-      const row = await page.evaluate(() => {
-        const el = id => document.getElementById(id);
-        if (!el('search-ways').hidden || el('best').children.length !== 3) throw Error(location.hash);
-        el('widen').click();
-        if (!el('more').hidden) el('more').click();
-        return { about: el('case-about').textContent,
-          ways: [...document.querySelectorAll('#best code, #ways code')].map(n => n.textContent) };
-      });
-      assert.deepEqual(row.ways, ways, id);
-      assert.match(row.about, /White faces/);
-      const start = apply(solved(), parse(setup));
-      for (const way of ways) {
-        assert.ok(solvedLayers(apply(start, parse(way))), way);
-        count++;
-      }
-    }
+  // The exact lists checked by Go must be the ones that reach the player.
+  const row = await page.evaluate(() => {
+    const el = id => document.getElementById(id);
+    if (!el('search-ways').hidden || el('best').children.length !== 3) throw Error(location.hash);
+    el('widen').click();
+    if (!el('more').hidden) el('more').click();
+    return { about: el('case-about').textContent,
+      ways: [...document.querySelectorAll('#best code, #ways code')].map(n => n.textContent) };
+  });
+  assert.deepEqual(row.ways, ways, id);
+  assert.match(row.about, /White faces/);
+  const start = apply(solved(), parse(setup));
+  for (const way of ways) assert.ok(solvedLayers(apply(start, parse(way))), way);
+  return ways.length;
+}
+const caseId = (slot, i) => 'F2L-' + (i + 1) + (slot ? '-' + slots[slot] : '');
+
+async function inPage(page) {
+  const { width } = page.viewportSize();
+  let count = 0, pages = 0;
+  for (const slot of slots.keys()) for (const i of pairs.keys()) {
+    await page.goto(origin + '#' + caseId(slot, i));
+    count += await checkCase(page, slot, i, width === 390);
+    pages++;
   }
   if (count) console.log('PASS all', count, 'published ways');
   assert.equal(pages, 164);
-  console.log('PASS', pages, direct ? 'direct links' : 'in-page links', 'at', page.viewportSize().width, 'px, 28 screenshot colors per setup');
+  console.log('PASS', pages, 'in-page links at', width, 'px, 28 screenshot colors per setup');
+}
+
+// Load a new document for every case. The export links to /cube/#F2L-..., and
+// /cube/index.html#F2L-... remains a public address.
+async function freshLoads(browser, width, file) {
+  let pages = 0;
+  for (const slot of slots.keys()) {
+    // Chromium keeps memory from old documents until their page closes.
+    const page = await openPage(browser, width);
+    for (const i of pairs.keys()) {
+      const id = caseId(slot, i), url = origin + file + '#' + id;
+      // Moving between fragments alone would reuse the previous document.
+      await page.goto('about:blank');
+      assert.ok(await page.goto(url), id + ' loaded a new document');
+      assert.equal(page.url(), url);
+      await checkCase(page, slot, i);
+      pages++;
+    }
+    await page.finish();
+  }
+  assert.equal(pages, 164);
+  console.log('PASS', pages, `fresh loads of /cube/${file} at`, width, 'px, 28 screenshot colors per setup');
+}
+
+// A focused button can be transparent, clipped or covered. Read what is painted:
+// the selected slot is white text on a dark fill. Skip the edge and round corners.
+async function buttonPixels(button) {
+  const png = (await button.screenshot({ scale: 'css' })).toString('base64');
+  return button.evaluate(async (_, png) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(5, 5, image.width - 10, image.height - 10);
+    let dark = 0, light = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const rgb = [...data.slice(i, i + 3)];
+      if (Math.max(...rgb) < 64) dark++;
+      if (Math.min(...rgb) > 191) light++;
+    }
+    return { dark: dark * 4 / data.length, light: light * 4 / data.length };
+  }, png);
 }
 
 async function keyboardSlot(page, group, slot) {
@@ -157,7 +197,9 @@ async function keyboardSlot(page, group, slot) {
   await button.waitFor({ state: 'visible' });
   await button.press('Enter');
   await button.and(page.locator('[aria-pressed=true]')).waitFor();
-  assert.ok(await button.evaluate(b => b === document.activeElement && b.checkVisibility()), group + ' slot retains focus');
+  assert.ok(await button.evaluate(b => b === document.activeElement), group + ' slot retains focus');
+  const { dark, light } = await buttonPixels(button);
+  assert.ok(dark > 0.5 && light > 0.005, `${group} focused slot is visible: ${dark} dark, ${light} light pixels`);
   console.log('PASS Enter keeps focus on', group, slots[slot]);
 }
 
@@ -260,54 +302,68 @@ async function exactMove(page) {
   console.log('PASS exact F2L 27 first and Enter loads the exact turns');
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
-try {
-  for (const width of [390, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 } });
-    page.setDefaultTimeout(5000);
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/*', async route => {
-      const url = route.request().url();
-      assert.ok(url.startsWith(origin));
-      const file = url.slice(origin.length);
-      await route.fulfill({ path: path.join(root, url.endsWith('/') ? file + 'index.html' : file) });
-    });
-    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
-    console.log(width, root);
-    if (process.argv[2]) {
-      await page.goto(origin + 'library/#OLL-27');
-      assert.equal(await page.locator('#case-name').textContent(), 'OLL 27');
-      await page.goto(origin + 'library/index.html#PLL-T');
-      assert.equal(await page.locator('#case-name').textContent(), 'T perm');
-      await page.goto(origin + 'index.html#all');
-      assert.equal(await page.locator('#groups a').count(), 119);
-      console.log('PASS index.html and library/ with old OLL and PLL links');
-    }
-    await page.goto(origin + '#F2L');
-    await firstTurns(page);
-    await keyboardSlot(page, 'browse', 1);
-    await keyboardSlot(page, 'browse', 0);
-    await pictures(page);
-    await published(page, false);
-    await published(page, true);
-    await browse(page);
-    await exactMove(page);
-    await drill(page, 'F2L-27');
-    await fits(page, 'practice');
-    await page.locator('header a[href="#practice"]').click();
-    await page.locator('[data-drill=F2L]').click();
-    await keyboardSlot(page, 'practice', 3);
-    assert.match(await page.locator('#drill-say').textContent(), /back right pair/);
-    await page.locator('#drill-help').click();
-    assert.ok(await page.locator('#drill-answer svg').isVisible());
-    await page.clock.runFor(500);
-    await page.locator('#drill-go').click();
-    await page.locator('#drill-help').click();
-    assert.match(await page.locator('#drill-answer strong').textContent(), /F2L .*BR/);
-    assert.equal(await page.locator('#drill-times tbody tr').count(), 1, 'skips do not record times');
+// Each page has its own browser context, storage and paused clock.
+async function openPage(browser, width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', async route => {
+    const url = route.request().url();
+    assert.ok(url.startsWith(origin));
+    const file = url.slice(origin.length);
+    await route.fulfill({ path: path.join(root, url.endsWith('/') ? file + 'index.html' : file) });
+  });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  page.finish = async () => {
     assert.deepEqual(errors, []);
     await page.close();
+  };
+  return page;
+}
+
+async function visit(browser, width) {
+  const page = await openPage(browser, width);
+  console.log(width, root);
+  if (process.argv[2]) {
+    await page.goto(origin + 'library/#OLL-27');
+    assert.equal(await page.locator('#case-name').textContent(), 'OLL 27');
+    await page.goto(origin + 'library/index.html#PLL-T');
+    assert.equal(await page.locator('#case-name').textContent(), 'T perm');
+    await page.goto(origin + 'index.html#all');
+    assert.equal(await page.locator('#groups a').count(), 119);
+    console.log('PASS index.html and library/ with old OLL and PLL links');
   }
+  await page.goto(origin + '#F2L');
+  await firstTurns(page);
+  await keyboardSlot(page, 'browse', 1);
+  await keyboardSlot(page, 'browse', 0);
+  await pictures(page);
+  await inPage(page);
+  await browse(page);
+  await exactMove(page);
+  await drill(page, 'F2L-27');
+  await fits(page, 'practice');
+  await page.locator('header a[href="#practice"]').click();
+  await page.locator('[data-drill=F2L]').click();
+  await keyboardSlot(page, 'practice', 3);
+  assert.match(await page.locator('#drill-say').textContent(), /back right pair/);
+  await page.locator('#drill-help').click();
+  assert.ok(await page.locator('#drill-answer svg').isVisible());
+  await page.clock.runFor(500);
+  await page.locator('#drill-go').click();
+  await page.locator('#drill-help').click();
+  assert.match(await page.locator('#drill-answer strong').textContent(), /F2L .*BR/);
+  assert.equal(await page.locator('#drill-times tbody tr').count(), 1, 'skips do not record times');
+  await page.finish();
+}
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
+try {
+  await Promise.all([390, 1440].flatMap(width => [
+    visit(browser, width),
+    freshLoads(browser, width, ''),
+    freshLoads(browser, width, 'index.html'),
+  ]));
 } finally { await browser.close(); }
