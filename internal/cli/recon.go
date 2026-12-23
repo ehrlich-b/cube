@@ -17,7 +17,7 @@ var genSolvesCmd = &cobra.Command{
 	Long: `Write random scrambles and complete solves as JSON lines. Each line has the true
 start, end and case of every step, taken from the solver that made it. The same
 method, count and seed always write the same file.`,
-	Example: `  cube gen-solves --method cfop --count 2000 --seed 1223 --out testdata/recon/cfop-2000.jsonl`,
+	Example: `  cube gen-solves --method cfop --count 3 --seed 1223`,
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		method, _ := cmd.Flags().GetString("method")

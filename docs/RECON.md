@@ -166,9 +166,16 @@ Three limits keep this from inventing steps:
 - The cross and the first block must end at an open moment.
 - A hidden moment must lead to a later step. Nothing after it, no name.
 
-When two or more turns in a row vanish, the end is out of sight. The two steps
-then read as one, and what was swallowed reads as a skip. The turns that are
-left really do go straight from one to the other, so the text cannot say more.
+When several turns in a row vanish, the true end is out of sight, and the reader
+gives the best reading of what is left. That can be:
+
+- two steps read as one, or a step read as a skip because it was swallowed;
+- the end placed at another state that also finishes the step. The pair is then
+  a turn or more shorter, and the OLL that follows has another name.
+
+Each such reading is true of the turns as written, but it may not be what the
+solver had in mind. So trust a *shared* or *cancelled* end less than one the
+solve stood in.
 
 This cuts both ways. A last pair inserted to force an OLL skip can be
 turn-for-turn the same as an insertion and an OLL with a cancelled turn. The
@@ -192,7 +199,7 @@ reader then names the two steps.
 - **One top turn short:** PLL keeps its name and the note says the turn is missing.
 
 The reader judges steps, not schools. A layer-by-layer solve goes through a
-cross, pairs and a last layer, so it reads as CFOP steps with many looks.
+cross, pairs and a last layer, so it reads as CFOP, often with long steps and many looks.
 
 ## Worked examples
 
@@ -378,4 +385,24 @@ handed to the next step.
 `testdata/recon/hard.jsonl` holds hand-built solves for the edges of the rule,
 each with its answer and one line of why.
 
-@@RESULTS@@
+Results, counting a solve as right only if every step, start, end and skip
+matches the solver's own. Merged solves have no true ends left to compare, so
+there it means the same steps, the same pairs and the same OLL and PLL names:
+
+| Solves | Right |
+| --- | --- |
+| `cfop-2000.jsonl` | 2,000 of 2,000 |
+| `roux-200.jsonl` | 200 of 200 |
+| CFOP, seed 79, 2,000 solves not used while writing the rule | 2,000 |
+| Roux, seed 79, 2,000 solves not used while writing the rule | 1,999 |
+| `cfop-2000.jsonl` with cancelling turns merged | 1,953 of 2,000 |
+
+- The Roux miss is a refusal, not a wrong name. CMLL and left-right were both
+  skipped, which leaves only four separate moments.
+- Of the 47 merged misses, 19 read a skip, 15 join the cross with a pair or two
+  pairs together, and 13 keep the same steps but end one at another state.
+- 40 Kociemba solutions and 500 scrambles simply undone all come back `unread`.
+
+These solves are cleaner than a person's. They have no wrong turns and few
+partial steps, so expect less on real solves. The hand-built file covers those
+cases, but it is small and was written by the author of the rule.

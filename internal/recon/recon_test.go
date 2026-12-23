@@ -353,8 +353,8 @@ func sameSteps(r Record, got Reading) bool {
 
 // Merging turns across steps hides a step's end inside a turn, or removes the
 // turns around it altogether. The same steps must still be found in nearly
-// every solve; the rest lost two or more turns in a row, and the state at the
-// step's end is nowhere near the turns that are left.
+// every solve. The rest lost several turns in a row, so the true end is out of
+// sight and the turns that are left allow another reading.
 func TestMergedTurns(t *testing.T) {
 	t.Parallel()
 	same, hidden, touched := 0, 0, 0
