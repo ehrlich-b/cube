@@ -32,6 +32,10 @@ const samples = [];
 for (const y of [26, 50, 74]) for (const x of [26, 50, 74]) samples.push([x, y]);
 for (const x of [26, 50, 74]) samples.push([x, 4], [x, 91], [4, x], [91, x]);
 samples.push([114, 36], [138, 36], [114, 60], [138, 60], [126, 79], [114, 20], [138, 20]);
+// Two points on each arm of the bracket, at all four corners. Only the corner
+// over the slot may be drawn. These are read as 'dark' or 'light'.
+const brackets = slots.map(name => [name.includes('R') ? 1 : -1, name.includes('F') ? 1 : -1]);
+const marks = brackets.flatMap(([x, z]) => [[48 + 37 * x, 48 + 48 * z], [48 + 48 * x, 48 + 37 * z]]);
 
 function expected(slot, setup) {
   const [a, b] = ['FR', 'LF', 'BL', 'RB'][slot];
@@ -52,13 +56,15 @@ function expected(slot, setup) {
     result[index] = palette[face];
   }
   assert.equal(result.filter(color => color !== blank).length, 7);
+  // Then the bracket at each corner, and the two face letters from left to right.
+  result.push(...brackets.flatMap((_, at) => at === slot ? ['dark', 'dark'] : ['light', 'light']), a + b);
   return result;
 }
 
 // Read the diagrams from the last screenshot so CSS, clipping and overlays affect
 // the colors we check. The diagram's view box starts at (-1, -1) and spans 152 × 98.
 function readPictures(page, selector) {
-  return page.locator(selector).evaluateAll((containers, samples) => {
+  return page.locator(selector).evaluateAll((containers, { samples, marks }) => {
     const { ctx, x: offsetX, y: offsetY, width, height } = globalThis.shot;
     return containers.map(container => {
       const svg = container.querySelector('svg');
@@ -72,14 +78,18 @@ function readPictures(page, selector) {
         throw Error(id + ' is outside the screenshot');
       }
       const rect = svg.getBoundingClientRect();
-      return samples.map(([x, y]) => {
+      const letters = [...svg.querySelectorAll('text')]
+        .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+        .map(text => text.textContent).join('');
+      return [...samples, ...marks].map(([x, y], i) => {
         const px = Math.floor(rect.left + offsetX + (x + 1) * rect.width / 152);
         const py = Math.floor(rect.top + offsetY + (y + 1) * rect.height / 98);
         const rgb = ctx.getImageData(px, py, 1, 1).data.slice(0, 3);
+        if (i >= samples.length) return Math.max(...rgb) < 128 ? 'dark' : 'light';
         return '#' + [...rgb].map(c => c.toString(16).padStart(2, '0')).join('');
-      });
+      }).concat(letters);
     });
-  }, samples);
+  }, { samples, marks });
 }
 
 async function pictures(page) {
@@ -171,6 +181,73 @@ async function casePainted(page, slot, setup, name) {
 }
 const caseSlug = page => new URL(page.url()).hash.slice(1);
 
+// What a case page says in words, written out here rather than taken from the site.
+const tips = [
+  [2, 'Paired', 'Move the pair out of the way, open the slot and bring it back.'],
+  [4, 'Split pair', 'Open the slot to meet the edge, then close it on the pair.'],
+  [8, 'Matching colors', 'Hide the corner and bring the edge alongside it. Keep the matching stickers together as you insert.'],
+  [10, 'Different colors', 'Hide the corner and move the edge across from it. They join as you open the slot.'],
+  [14, 'Mismatched pair', 'Separate the pieces first. Line up the edge while the corner is out of the way.'],
+  [16, 'Backwards pair', 'The top stickers match but the edge is on the wrong side. Split the pair before inserting.'],
+  [18, 'White up, touching', 'Turn the corner onto its side with a half turn of the top while the slot is open.'],
+  [22, 'White up, apart', 'Bring the edge over the slot and swing the corner onto its side to join it.'],
+  [24, 'White up, reversed', 'Separate the pieces and turn white to the side before bringing them back together.'],
+  [26, 'Corner solved', 'Lift the corner to meet the edge, then put them back together.'],
+  [30, 'Twisted corner', 'Lift the corner out so white can turn down as the edge goes in.'],
+  [31, 'Flipped edge', 'Lift the edge out under the white sticker and bring the pair back together.'],
+  [32, 'Edge solved', 'Take the edge out briefly to turn white away from the top.'],
+  [34, 'Edge solved', 'Move the corner aside, lift the edge to join it and insert the pair.'],
+  [36, 'Flipped edge', 'Lift the edge out and line it up with the corner before inserting.'],
+  [37, 'Flipped edge', 'The corner is solved. Take both pieces out to reverse the edge.'],
+  [39, 'Twisted corner', 'The edge is solved. Lift both pieces to turn white down.'],
+  [41, 'Twisted and flipped', 'Take both pieces out. Separate them to fix the edge and turn white down.'],
+];
+const slotWords = ['Front right', 'Front left', 'Back left', 'Back right'];
+const sideColor = { F: 'blue', R: 'red', L: 'orange', B: 'green' };
+const toward = n => [['left', 'right'], ['down', 'up'], ['back', 'front']].flatMap(([low, high], axis) => n[axis] ? [n[axis] > 0 ? high : low] : [])[0];
+
+/** The sentence under the case's name, read off the setup's cube. */
+function words(slot, i, setup) {
+  const [x, z] = brackets[slot], front = 'FLBR'[slot];
+  const pieces = apply(solved(), setup).filter(s => s.home[0] === x && s.home[2] === z);
+  const white = pieces.find(s => s.home[1] === -1 && s.face === 'D');
+  const edge = pieces.find(s => s.home[1] === 0 && s.face === front);
+  const [, nick, tip] = tips.find(([last]) => last > i);
+  return `${nick} · White faces ${toward(white.n)}. The edge’s ${sideColor[front]} sticker faces ${toward(edge.n)}. ${tip}`;
+}
+
+async function caseSays(page, slot, i, setup) {
+  const says = await page.evaluate(() => ({
+    name: document.querySelector('#case-name').textContent,
+    about: document.querySelector('#case-about').textContent,
+    pressed: [...document.querySelectorAll('#case-slots button[aria-pressed=true]')].map(button => button.textContent),
+  }));
+  assert.deepEqual(says, { name: 'F2L ' + (i + 1), about: words(slot, i, setup), pressed: [slotWords[slot]] }, caseSlug(page));
+}
+
+// The practice picture must show the turns listed beside it, and those turns
+// must make the case in the address after some turn of the top.
+async function practicePictures(page, width) {
+  const numbers = width > 800 ? [...pairs.keys()] : [0, 13, 26, 40];
+  let count = 0;
+  for (const slot of slots.keys()) for (const i of numbers) {
+    const id = caseId(slot, i), faces = ['FRBL', 'LFRB', 'BLFR', 'RBLF'][slot];
+    const setup = invert(parse(pairs[i][0].replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)])));
+    await page.goto(origin + '#practice-' + id);
+    await page.waitForFunction(title => document.querySelector('#drill-title').textContent === title &&
+      document.querySelector('#drill-moves').textContent, `Practice: F2L ${i + 1} · ${slots[slot]}`);
+    await page.locator('#drill-help').click();
+    await fits(page, undefined, { '#drill-answer svg': 1, '#drill-moves': 1 }, true);
+    const [shown] = await readPictures(page, '#drill-answer');
+    const moves = parse(await page.locator('#drill-moves').textContent());
+    assert.deepEqual(shown, expected(slot, moves), id + ' practice picture matches its turns');
+    const turned = ['', 'U', 'U2', "U'"].map(turn => expected(slot, [...setup, ...turn ? parse(turn) : []]).join());
+    assert.ok(turned.includes(shown.join()), id + ' practice picture shows the case in the address');
+    count++;
+  }
+  console.log('PASS', count, 'practice pictures show the case in the address at', width, 'px');
+}
+
 // Check one case page as painted, and on request every published way.
 async function checkCase(page, slot, i, readWays) {
   const faces = ['FRBL', 'LFRB', 'BLFR', 'RBLF'][slot], id = caseId(slot, i);
@@ -178,6 +255,7 @@ async function checkCase(page, slot, i, readWays) {
   const setup = await page.locator('#setup').textContent();
   const ways = pairs[i].map(m => m.replace(/[FRBL]/g, f => faces['FRBL'.indexOf(f)]));
   assert.equal(setup, invert(parse(ways[0])).map(m => m.name).join(' '), id);
+  await caseSays(page, slot, i, parse(setup));
   await casePainted(page, slot, parse(setup));
   if (!readWays) return 0;
   await playCase(page, slot, parse(setup), ways.slice(0, 3));
@@ -193,7 +271,7 @@ async function checkCase(page, slot, i, readWays) {
   });
   assert.deepEqual(row.ways, ways, id);
   await fits(page, undefined, { '#best code': 3, '#ways code': ways.length - 3 }, true);
-  assert.match(row.about, /White faces/);
+  assert.equal(row.about, words(slot, i, parse(setup)), id);
   const start = apply(solved(), parse(setup));
   for (const way of ways) assert.ok(solvedLayers(apply(start, parse(way))), way);
   return ways.length;
@@ -381,7 +459,7 @@ async function exactMove(page) {
 // Each page has its own browser context, storage and paused clock.
 async function openPage(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(60000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', async route => {
@@ -391,7 +469,8 @@ async function openPage(browser, width) {
     await route.fulfill({ path: path.join(root, url.endsWith('/') ? file + 'index.html' : file) });
   });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  // A loaded machine can take over a second to get here; the clock cannot pause in its past.
+  await page.clock.pauseAt(new Date('2026-01-01T00:10:00Z'));
   page.finish = async () => {
     assert.deepEqual(errors, []);
     await page.close();
@@ -498,16 +577,20 @@ async function visit(browser, width) {
   assert.match(await page.locator('#drill-answer strong').textContent(), /F2L .*BR/);
   assert.equal(await page.locator('#drill-times tbody tr').count(), 1, 'skips do not record times');
   await controls(page);
+  await practicePictures(page, width);
   await page.finish();
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
 try {
-  await Promise.all([390, 1440].flatMap(width => [
-    visit(browser, width),
-    inPage(browser, width, [0, 1]),
-    inPage(browser, width, [2, 3]),
-    freshLoads(browser, width, ''),
-    freshLoads(browser, width, 'index.html'),
-  ]));
+  const jobs = [390, 1440].flatMap(width => [
+    () => visit(browser, width),
+    () => inPage(browser, width, [0, 1]),
+    () => inPage(browser, width, [2, 3]),
+    () => freshLoads(browser, width, ''),
+    () => freshLoads(browser, width, 'index.html'),
+  ]);
+  // Four pages at a time: ten at once starve each other on a shared machine.
+  let next = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => { while (next < jobs.length) await jobs[next++](); }));
 } finally { await browser.close(); }

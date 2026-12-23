@@ -22,7 +22,7 @@ try {
     page.on('dialog', dialog => { errors.push(`Unexpected dialog: ${dialog.message()}`); dialog.dismiss(); });
     page.on('console', msg => { if (msg.type()==='error') errors.push(msg.text()); });
     await page.addInitScript(() => { new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.name === 'first-contentful-paint') window.firstPaintTime = e.startTime; }).observe({type:'paint',buffered:true}); });
-    await page.goto('http://127.0.0.1:18765/', {waitUntil:'domcontentloaded'});
+    await page.goto('http://127.0.0.1:18765/solver.html', {waitUntil:'domcontentloaded'});
     await assertHomepageViewport(page);
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
     assert.equal(await page.locator('#cube').getAttribute('data-solved'), 'true');
@@ -71,7 +71,7 @@ try {
     const { width } = viewport;
     const context = await browser.newContext({viewport});
     const page = await context.newPage();
-    await page.goto('http://127.0.0.1:18765/');
+    await page.goto('http://127.0.0.1:18765/solver.html');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:120000});
     for (const size of [2, 4, 5, 6, 7]) {
       await page.locator('#size').selectOption(String(size));
@@ -111,7 +111,7 @@ try {
       }
       return route.continue();
     });
-    await page.goto('http://127.0.0.1:18765/');
+    await page.goto('http://127.0.0.1:18765/solver.html');
     await page.waitForFunction(() => document.body.dataset.demoState === 'failed');
     assert.ok(failed > 0);
     assert.notEqual(await page.locator('#status').textContent(), 'Solved');
@@ -125,7 +125,7 @@ try {
   }
   const context = await browser.newContext(); const page = await context.newPage();
   await page.route('**/worker*.js', route => route.abort());
-  await page.goto('http://127.0.0.1:18765/');
+  await page.goto('http://127.0.0.1:18765/solver.html');
   let passed = true;
   try { await page.waitForFunction(() => document.querySelector('#status').textContent === 'Solved', null, {timeout:5000}); } catch { passed = false; }
   assert.equal(passed, false, 'journey must fail without worker');
