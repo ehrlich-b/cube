@@ -20,9 +20,8 @@ func (m moment) time() int {
 // finished parts grow, each set holding all of the one before.
 type chain struct {
 	points []point
-	first  point // first open moment at rest
-	hidden int   // how far the reading leans on moments that merging hid
-	lost   int   // open moments, before the blocks or pairs are complete, that had lost a finished part
+	hidden int // how far the reading leans on moments that merging hid
+	lost   int // open moments, before the blocks or pairs are complete, that had lost a finished part
 }
 
 // better orders readings: name the most separate steps; then lean least on
@@ -87,13 +86,15 @@ func restsOf(p plan, all []moment, look bool) (rests []point) {
 		if !look {
 			continue
 		}
-		for f := range faceTurns {
-			s := m.state
+		for f := range facePowers {
+			if m.beside[f] {
+				continue // that turn would have merged, not vanished
+			}
 			for n := 1; n < 4; n++ {
-				s = mul(s, faceTurns[f])
-				for _, done := range p.parts(s) {
+				turn := &facePowers[f][n]
+				for _, done := range p.partsAfter(&m.state, turn) {
 					if !holds(ahead[i], done) && !holds(last, done) && !holds(here, done) {
-						rests = append(rests, point{moment{m.token, m.inside, true, s}, done})
+						rests = append(rests, point{moment{token: m.token, inside: m.inside, undone: true, state: mul(m.state, *turn)}, done})
 					}
 				}
 			}
@@ -109,6 +110,16 @@ func readChain(p plan, all []moment, look bool) (chain, bool) {
 		complete = bothBlocks
 	}
 	rests := restsOf(p, all, look)
+	for len(rests) > 0 && !rests[0].open() {
+		rests = rests[1:]
+	}
+	if p.method == "cfop" && len(rests) > 0 && rests[0].done != 0 {
+		// A pair met at the cross may be knocked out for good and done again
+		// later. Then the cross counts without it.
+		alone := rests[0]
+		alone.done = 0
+		rests = append([]point{alone}, rests...)
+	}
 	follows := func(here, next point) bool {
 		gained := next.done &^ here.done
 		return gained != 0 && next.done&here.done == here.done && next.time() > here.time() &&
@@ -121,9 +132,12 @@ func readChain(p plan, all []moment, look bool) (chain, bool) {
 		best[i] = chain{points: []point{here}}
 		lost, kept := 0, false
 		var had [64]bool // sets of parts already seen standing since here
+		if i == 0 && len(rests) > 1 && here.token == rests[1].token {
+			had[rests[1].done] = true
+		}
 		for j := i + 1; j < len(rests); j++ {
 			next := rests[j]
-			if follows(here, next) && !seenBefore(&had, next.done) {
+			if follows(here, next) && best[j].points != nil && !seenBefore(&had, next.done) {
 				tail := best[j]
 				try := chain{points: append([]point{here}, tail.points...), hidden: tail.hidden, lost: tail.lost + lost}
 				if better(try, best[i]) {
@@ -147,14 +161,14 @@ func readChain(p plan, all []moment, look bool) (chain, bool) {
 		if here.undone {
 			best[i].hidden += 2
 		}
-		if here.open() {
-			// The first step must end where the cube really stood. A cross kept
-			// one turn off while a pair goes in is an x-cross, not a cross.
-			answer.first = here
-			if answer.points == nil || better(best[i], answer) {
-				best[i].first = here
-				answer = best[i]
-			}
+		if !here.open() && len(best[i].points) == 1 {
+			best[i].points = nil // nothing came of it, so nothing shows the turn was made
+			continue
+		}
+		// The first step must end where the cube really stood. A cross kept
+		// one turn off while a pair goes in is an x-cross, not a cross.
+		if here.open() && (p.method != "cfop" || here.token == rests[0].token) && (answer.points == nil || better(best[i], answer)) {
+			answer = best[i]
 		}
 	}
 	return answer, answer.points != nil

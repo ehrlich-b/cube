@@ -1,0 +1,381 @@
+# Reading a solve: where each step starts and ends
+
+This is the rule the solve reader follows (`internal/recon`, `cube recon`). Give
+it a scramble and the turns that followed. It names each step, says which turns
+belong to it, and gives the known case it began from.
+
+The rule looks at cube states and nothing else. It never counts turns to decide
+anything, never matches your turns against a list of algorithms, and never uses
+comments in the solve. When no step fits, it says so.
+
+## What the reader looks at
+
+**The cube as its centers see it.** Before anything is judged, the cube is held
+so that every center is home. A rotation then changes nothing. A wide turn is
+the opposite face's turn plus a rotation (`r` is an `L`). A slice is two outer
+turns (`M` is `R L'`). So "home" always means "matches the centers", whatever
+the grip, and steps are named by colours, not by hand positions.
+
+**Moments.** An *open moment* is a state the cube really stood in: before the
+first token, and after each one. A *hidden moment* is explained under
+[Merged turns](#merged-turns).
+
+**Rest.** Algorithms take finished pieces out and put them back. The reader only
+judges a moment when the foundation is standing:
+
+- CFOP: the four cross edges of one colour are home.
+- Roux: at least one block stands.
+
+In between, a state says nothing, and the reader draws nothing from it.
+
+**A step ends the first time its result stands** at rest together with
+everything finished before it. The next step starts right there. So:
+
+- Top turns and rotations between two steps belong to the step that follows.
+- After the last step, closing top turns and rotations belong to that last step.
+- A pair that is knocked out later and put back keeps its first finish. The
+  detour belongs to the step being worked on.
+
+## CFOP
+
+| Step | Starts | Ends at the first moment when |
+|---|---|---|
+| cross | at the first token | the four cross edges are home |
+| pair (up to four) | where the last step ended | the cross is home and one more corner and edge are home in their slot, with all earlier pairs still home |
+| OLL | when the fourth pair is home | the cross and pairs are home and the last-layer face is one colour |
+| PLL | when OLL ended | the cube is solved but for a turn of the top; closing top turns are included |
+
+### Cross, and pairs built during it
+
+The cross ends when it stands, not when the solver stopped thinking about it.
+
+- **Pairs already home at that moment belong to the cross.** One makes it an
+  x-cross, two an xx-cross. It does not matter whether that was planned.
+- **If the cross stood first and the pair went in later**, it is a cross and a
+  pair, even if both were planned together.
+- **A pair that is only built** (corner and edge joined in the top layer) is not
+  finished. The cross step notes "pair already joined", and the pair's own step
+  ends when it is in its slot.
+- **A cross in the right order but turned off its centers does not stand** until
+  the turn that lines it up.
+- If a pair home at the cross is knocked out for good and solved again later,
+  the cross is read without it.
+
+### What counts as a pair inserted
+
+Both pieces home, the right way round, with the cross standing. One piece is
+never enough.
+
+- **Keyhole:** one piece was already home at the last rest, and only the other
+  went in. It is still one pair step. The note says which piece went in last.
+- **Two pairs at one moment** are one step with two names.
+- **Three or more at one moment** is not CFOP. See [No step fits](#when-no-step-fits).
+
+The case (F2L-1 to F2L-41) is read at the first rest in the step where both
+pieces are in the top layer or in their own slot, at any top turn. If a piece
+starts in another slot the note says so, and the case is the one met once it is
+out. If that never happens at rest, the step has no case.
+
+### Last layer: one known case or two
+
+OLL is named by the case the cube shows when the fourth pair is home, and PLL by
+the case it shows when OLL ends. Each step has one name, however it was solved.
+
+Within a step, every open moment where the earlier parts all stand again is a
+new *look*, unless only the top was turned since the last one:
+
+- during OLL, the cross and all four pairs are home;
+- during PLL, the last-layer face is one colour as well.
+
+One look means one algorithm, as far as the cube can show. With more than one,
+the reader lists the case met at each look. A two-look OLL is one OLL step with
+two looks; it is not two OLL steps.
+
+Five listed algorithms are two shorter ones in a row, and do stand with every
+pair home in between: OLL-2, OLL-3, OLL-4, OLL-41, OLL-42. They read as two
+looks, because no state can show whether the solver saw one case or two. The
+step's own name is right either way. The Y permutation is also two OLL
+algorithms, but the top is not one colour between them, so it is one PLL look.
+
+### Skips, and edge control
+
+- **OLL skip:** the last-layer face is one colour when the fourth pair goes in.
+- **PLL skip:** the cube is solved, but for a top turn, when OLL ends. An
+  algorithm that finishes both at once reads as OLL and a PLL skip.
+- **Cross skip:** the scramble left the cross done.
+- A skip takes no turns, except a closing top turn on a PLL skip, and has no case.
+- **Edge control:** if all four top edges are oriented when OLL starts, the note
+  says "edges already oriented". The cube cannot show whether that was skill or
+  luck, so the reader reports the fact. If only two are, it is an ordinary case.
+
+## Roux
+
+A block is a side center, the three edges and the two corners around it: the
+bottom edge, the two middle edges and the two bottom corners.
+
+| Step | Starts | Ends at the first moment when |
+|---|---|---|
+| first block | at the first token | one block stands |
+| second block | where the last step ended | the opposite block, on the same bottom colour, stands lined up with the first |
+| CMLL | when both blocks stand | both blocks stand and the four top corners are right with them, but for a top turn |
+| EO | when CMLL ended | the top and bottom centers are on top and bottom, and each of the six edges left shows a top or bottom colour there |
+| left-right | when EO ended | the top-left and top-right edges are also right with their corners |
+| last four | when left-right ended | the cube is solved |
+
+- **A block stands when its own pieces agree with each other and their side
+  center.** The middle layer's centers may be off, because Roux puts them right
+  last. Turning the block's own side carries it along whole, so that turn cannot
+  finish it or break it.
+- Any part already done when its turn comes is a skip.
+- CMLL is named by how the corners are twisted: O, H, Pi, U, T, L, AS or S. The
+  reader does not number the forty-two full cases. Looks work as in OLL.
+
+## CFOP or Roux, and which colours
+
+The reader tries all six cross colours and all twelve pairs of blocks, using open
+moments only, and keeps the readings that fit. A solved cube must be carried to
+its end. For each choice, and then between choices:
+
+1. The reading with the most separate steps wins.
+2. Within one choice, next comes the reading that lost finished pairs least
+   often, then the one whose steps finish earliest.
+3. Between colours, the choice whose four pairs (or two blocks) were complete
+   first wins.
+4. Between CFOP and Roux, it is CFOP if the cross stood before both blocks did.
+
+Every CFOP first two layers contains two blocks, and a Roux block can make a
+stray cross by luck. This is what tells them apart.
+
+## Merged turns
+
+People leave out turns that cancel. `… R'` then `R2 …` is written `R`, so the
+state at the end of the first step was never stood in. After method and colours
+are settled, the reader also looks at hidden moments:
+
+- **Inside a turn.** The end lies part-way through a written turn. That token is
+  *shared*: it is the last token of one step and the first of the next. Turns in
+  a row on one axis commute, so they are searched together. That covers slices
+  and wide turns too: `r'` then `M2` written `R' M'` ends inside the `M'`.
+- **One turn off the path.** `… R'` then `R …` vanished. The end is one turn away
+  from where the solve stood. The step is marked as having *a closing turn
+  cancelled*.
+
+Three limits keep this from inventing steps:
+
+- A hidden moment counts only if no open moment beside it has the same parts.
+- The cross and the first block must end at an open moment.
+- A hidden moment must lead to a later step. Nothing after it, no name.
+
+When two or more turns in a row vanish, the end is out of sight. The two steps
+then read as one, and what was swallowed reads as a skip. The turns that are
+left really do go straight from one to the other, so the text cannot say more.
+
+This cuts both ways. A last pair inserted to force an OLL skip can be
+turn-for-turn the same as an insertion and an OLL with a cancelled turn. The
+reader then names the two steps.
+
+## When no step fits
+
+- **The whole solve:** one step called `unread`, with "fits no CFOP or Roux
+  step". This is the answer for other methods, computer solutions and stray
+  turns. A solve that ends solved must also show its steps at separate moments:
+  - CFOP: at most two pairs with the cross, at most two at any later moment, and
+    at least two moments that add pairs.
+  - Roux: the first block before the second, corners and edges not both finished
+    with the second block, and at least four separate moments in all, or five
+    when the corners came with the second block.
+- **The end of a solve:** if the turns after the last finished step complete
+  nothing, they are `unread`, with "no step finishes in these turns". They are
+  not named after what they look like the start of. Turns made after the cube
+  was solved are `unread` too.
+- **A case:** if the state is not one of the known cases, the step has no case.
+- **One top turn short:** PLL keeps its name and the note says the turn is missing.
+
+The reader judges steps, not schools. A layer-by-layer solve goes through a
+cross, pairs and a last layer, so it reads as CFOP steps with many looks.
+
+## Worked examples
+
+These come from the generated files in `testdata/recon`; the number is the
+solve's `id`. Each line gives the tokens covered (from, to), the step, its turns
+and any notes. A test checks every block against the reader.
+
+A cross with a pair already joined, four pairs, and one OLL look. The PLL algorithm stood at a second case half-way, so it took two looks. The last `U'` closes the PLL step.
+
+```recon cfop-2000 48
+0-7 | cross white | B' D2 L' F' D L B | green-orange pair already joined
+7-10 | pair blue-orange F2L-3 | L' U' L
+10-14 | pair green-orange F2L-1 | U L U' L'
+14-22 | pair green-red F2L-14 | U' B U' B' U B U B'
+22-30 | pair blue-red F2L-17 | U' R U2 R' U' R U R'
+30-41 | oll OLL-19 | S' U F U F' U' S F' L F L'
+41-61 | pll PLL-Ra | L2 D L D' L B2 Lw' B Lw B2 L F' L B2 L' F L B2 L2 U' | ends with a top turn; looks: PLL-Ra, then PLL-Ab
+```
+
+An x-cross: blue-orange was home when the cross first stood. Only three pair steps follow.
+
+```recon cfop-2000 191
+0-5 | cross white, blue-orange | B' L' F' B2 D | x-cross
+5-14 | pair green-orange F2L-12 | U Dw L' U2 L Dw' L U L'
+14-19 | pair green-red F2L-1 | U2 U B U' B'
+19-28 | pair blue-red F2L-22 | U2 U2 F' U' F U' F' U F
+28-34 | oll OLL-45 | L F U F' U' L'
+34-48 | pll PLL-Na | F U' B U2 F' U B' F U' B U2 F' U B'
+```
+
+An x-cross, with a second pair joined on top but not yet in. That pair is its own step.
+
+```recon cfop-2000 1034
+0-6 | cross white, blue-red | B' U' F2 B' L2 R | x-cross; blue-orange pair already joined
+6-10 | pair blue-orange F2L-2 | U' L' U L
+10-19 | pair green-red F2L-8 | U2 U R' U2 R U R' U2 R
+19-28 | pair green-orange F2L-8 | U' U B' U2 B U B' U2 B
+28-36 | oll OLL-24 | Bw U B' U' Bw' R B R' | edges already oriented
+36-46 | pll PLL-Z | U M2 U M2 U M' U2 M2 U2 M'
+```
+
+Both pieces of the second pair were stuck in other slots. The case is the one met after they were freed. The last pair happened to leave the top all yellow: OLL skip.
+
+```recon cfop-2000 595
+0-7 | cross white | F B' U' D' F2 B' R
+7-18 | pair blue-red F2L-28 | R U' R' U' F' U2 F U' F' U F
+18-30 | pair green-orange F2L-9 | B U' B' U' U B' U' B U' B' U' B | started with the corner and edge in another slot
+30-39 | pair blue-orange F2L-7 | U' U' F U2 F' U' F U2 F'
+39-48 | pair green-red F2L-20 | U2 U' R' U2 R U' R' U R
+48-48 | oll (skip)
+48-62 | pll PLL-T | L U L' U' L' B L2 U' L' U' L U L' B'
+```
+
+OLL left the cube solved: PLL skip. OLL-39 was done as two algorithms, and the cube stood at OLL-44 between them.
+
+```recon cfop-2000 91
+0-6 | cross white | R' D2 R' B' D F'
+6-18 | pair green-orange F2L-26 | L U L' U' U B' U' B U' B' U' B
+18-30 | pair blue-red F2L-8 | F U F' U U F' U2 F U F' U2 F | started with the edge in another slot
+30-41 | pair blue-orange F2L-5 | B U B' U' F U F' U' F U2 F' | started with the edge in another slot
+41-49 | pair green-red F2L-28 | B U B' U' U' R' U R
+49-62 | oll OLL-39 | F U F' U F U2 F' Fw R U R' U' Fw' | looks: OLL-39, then OLL-44
+62-62 | pll (skip)
+```
+
+Two looks in OLL. The step keeps the name of the case it began from.
+
+```recon cfop-2000 21
+0-6 | cross white | F2 B R' B' L' R2
+6-14 | pair green-red F2L-6 | U R' U' R U R' U2 R
+14-22 | pair blue-orange F2L-17 | U2 F U2 F' U' F U F'
+22-26 | pair blue-red F2L-4 | U R U R'
+26-35 | pair green-orange F2L-14 | U2 U' L U' L' U L U L'
+35-47 | oll OLL-5 | F R U R' U' F' L F U F' U' L' | looks: OLL-5, then OLL-45
+47-59 | pll PLL-Gd | L U L' B2 Uw' B U' B' U B' Uw B2
+```
+
+The `y` between the second and third pair belongs to the third. `Dw` inside a pair is a top turn and a rotation. PLL skip.
+
+```recon cfop-2000 154
+0-7 | cross white | F' R D' B L D' F
+7-15 | pair blue-orange F2L-14 | U' F U' F' U F U F'
+15-23 | pair green-orange F2L-16 | L U' L' U Dw L' U' L
+23-32 | pair green-red F2L-17 | y U B U2 B' U' B U B'
+32-41 | pair blue-red F2L-21 | U' U2 R U R' U R U' R'
+41-48 | oll OLL-27 | F U F' U F U2 F' | edges already oriented
+48-48 | pll (skip)
+```
+
+OLL ends before the `x'`, which only changes the grip, so it opens PLL.
+
+```recon cfop-2000 164
+0-7 | cross white | F L' U' B L' F2 R'
+7-16 | pair green-orange F2L-7 | U' U' L U2 L' U' L U2 L'
+16-25 | pair blue-orange F2L-20 | U2 U' L' U2 L U' L' U L
+25-34 | pair blue-red F2L-15 | U2 F' U F U' Dw' F U F'
+34-46 | pair green-red F2L-31 | y' B U B' U R' U R U' R' U' R
+46-58 | oll OLL-36 | L' U' L U' L' U L U Rw U' L' U
+58-70 | pll PLL-Ub | x' L2 U L U L' U' L' U' L' U L'
+```
+
+OLL skip. The `U'` after the last pair belongs to PLL.
+
+```recon cfop-2000 3
+0-6 | cross white | B' R' F D' B2 L
+6-14 | pair green-red F2L-7 | U' B U2 B' U' B U2 B'
+14-23 | pair blue-orange F2L-12 | U Dw F' U2 F Dw' F U F'
+23-34 | pair green-orange F2L-24 | R U' R' U B' U' B U B' U2 B
+34-46 | pair blue-red F2L-24 | R U' R' U U2 F' U' F U' F' U F
+46-46 | oll (skip)
+46-59 | pll PLL-Ga | U' R2 Uw R' U R' U' R Uw' R2 F' U F
+```
+
+A plain Roux solve. The `x` that rolls the first block to the bottom left opens the second block.
+
+```recon roux-200 5
+0-7 | first block orange, white | L B' U' L' F2 D B2
+7-19 | second block red, white | x R2 U2 R' U' R' U M2 U Rw2 U R2
+19-30 | cmll CMLL-S | F U R U' R2 F' R U R U' R'
+30-36 | eo | U M' U' M U M
+36-39 | left-right | M2 U M2
+39-45 | last four | U M U2 M2 U2 M
+```
+
+CMLL in two looks.
+
+```recon roux-200 1
+0-7 | first block orange, white | F2 L' D2 R B' U' B2
+7-18 | second block red, white | x U2 Rw2 U' R U2 R U' Rw U R2
+18-32 | cmll CMLL-AS | Fw R U R' U' Fw' F' Rw U R' U' Rw' F R | looks: CMLL-AS, then CMLL-L
+32-39 | eo | M' U M U2 M' U M
+39-43 | left-right | U M2 U M2
+43-49 | last four | U M2 U2 M' U2 M'
+```
+
+The corners were right when the second block ended: CMLL skip.
+
+```recon roux-200 120
+0-8 | first block orange, white | U' D' B D R' F2 U2 D'
+8-19 | second block red, white | x U2 Rw2 U2 R U2 R' U' Rw U' R
+19-19 | cmll (skip)
+19-22 | eo | M U M
+22-28 | left-right | U' M U2 M U M2
+28-32 | last four | U' M U2 M
+```
+
+The six edges were all oriented after CMLL: EO skip.
+
+```recon roux-200 62
+0-7 | first block orange, white | D L' R' F' B' L2 U
+7-18 | second block red, white | x U Rw2 U M' U' R U' R2 U2 R'
+18-34 | cmll CMLL-U | U' F' Rw U R' U' Rw' F R U' Fw' L' U' L U Fw | looks: CMLL-U, then CMLL-U
+34-34 | eo (skip)
+34-37 | left-right | M2 U' M2
+37-43 | last four | U' M2 U2 M U2 M
+```
+
+The turn that finished EO also put both side edges right: left-right skip. The `y` belongs to EO.
+
+```recon roux-200 140
+0-8 | first block orange, white | U D2 R2 F' L' D' B U'
+8-18 | second block red, white | x U R M U Rw U' M2 U' R2
+18-30 | cmll CMLL-AS | U R' F R U R' F' R y' R U' R'
+30-32 | eo | y M
+32-32 | left-right (skip)
+32-35 | last four | U' M2 U2
+```
+
+## How it is tested
+
+`testdata/recon/cfop-2000.jsonl` holds 2,000 solves from this repo's CFOP
+solver, with each step's bounds and case taken from the solver, not the reader:
+
+```bash
+go run ./cmd/cube gen-solves --method cfop --count 2000 --seed 1223 --out testdata/recon/cfop-2000.jsonl
+go run ./cmd/cube gen-solves --method roux --count 200 --seed 1223 --out testdata/recon/roux-200.jsonl
+```
+
+The repo has no Roux solver, so the generator has a small one for this purpose.
+Both follow one convention: rotations and top turns that close a stage are
+handed to the next step.
+
+`testdata/recon/hard.jsonl` holds hand-built solves for the edges of the rule,
+each with its answer and one line of why.
+
+@@RESULTS@@

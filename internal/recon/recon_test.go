@@ -417,3 +417,199 @@ func TestOtherMethodsAreRefused(t *testing.T) {
 		}
 	}
 }
+
+// Hard is a solve built by hand to sit on an edge of the rule.
+type Hard struct {
+	ID       int      `json:"id"`
+	Kind     string   `json:"kind"`
+	Scramble string   `json:"scramble"`
+	Solve    string   `json:"solve"`
+	Answer   []Answer `json:"answer"`
+	Why      string   `json:"why"`
+}
+
+// Answer is one step as written by hand. A turn shared by two steps is
+// written in both.
+type Answer struct {
+	Turns     string   `json:"turns"`
+	Step      string   `json:"step"`
+	Parts     []string `json:"parts"`
+	Case      string   `json:"case"`
+	Skip      bool     `json:"skip"`
+	Shared    bool     `json:"shared"`
+	Cancelled bool     `json:"cancelled"`
+	Looks     []string `json:"looks"`
+	Notes     []string `json:"notes"`
+}
+
+func TestRuleExamples(t *testing.T) {
+	examples := readLines[Hard](t, "hard.jsonl")
+	kinds := map[string]int{}
+	for _, h := range examples {
+		kinds[h.Kind]++
+		t.Run(fmt.Sprintf("%02d %s", h.ID, h.Kind), func(t *testing.T) {
+			if strings.TrimSpace(h.Why) == "" || strings.Contains(h.Why, "\n") {
+				t.Error("the why must be one line")
+			}
+			solve := parse(t, h.Solve)
+			got, err := Read(parse(t, h.Scramble), solve)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Solved != after(t, parse(t, h.Scramble), solve).IsSolved() {
+				t.Errorf("solved is %v", got.Solved)
+			}
+			if len(got.Steps) != len(h.Answer) {
+				t.Fatalf("%d steps, want %d:\n%s", len(got.Steps), len(h.Answer), got.Text(solve))
+			}
+			at := 0
+			for i, want := range h.Answer {
+				s := got.Steps[i]
+				if s.Start != at {
+					t.Errorf("step %d starts at %d, want %d", i+1, s.Start, at)
+				}
+				at = s.End - btoi(s.Shared)
+				have := Answer{cube.FormatMoves(solve[s.Start:s.End]), s.Step, s.Parts, s.Case, s.Skip, s.Shared, s.Cancelled, s.Looks, s.Notes}
+				if a, b := fmt.Sprintf("%+v", have), fmt.Sprintf("%+v", want); a != b {
+					t.Errorf("step %d\n got %s\nwant %s", i+1, a, b)
+				}
+			}
+			if at != len(solve) {
+				t.Errorf("steps end at %d of %d turns", at, len(solve))
+			}
+		})
+	}
+	if len(examples) < 40 {
+		t.Errorf("%d examples, want at least 40", len(examples))
+	}
+	for _, kind := range []string{"x-cross", "keyhole pair", "pair built during the cross", "OLL skip", "PLL skip", "partial edge control", "cancelling turns", "rotations mid-solve"} {
+		if kinds[kind] < 2 {
+			t.Errorf("only %d examples of %s", kinds[kind], kind)
+		}
+	}
+}
+
+// The hand answers are also checked without the reader: the engine's own
+// fixtures must agree that the turns given for a numbered case solve it, and
+// that a pair said to be joined drops in with one three-turn insertion.
+func TestRuleAnswersAgainstEngine(t *testing.T) {
+	names := []string{"blue-red", "blue-orange", "green-orange", "green-red"}
+	inserts := [4][2]string{{"R U' R'", "F' U F"}, {"F U' F'", "L' U L"}, {"L U' L'", "B' U B"}, {"B U' B'", "R' U R"}}
+	cases, joined := 0, 0
+	for _, h := range readLines[Hard](t, "hard.jsonl") {
+		scramble, at := parse(t, h.Scramble), 0
+		solve := parse(t, h.Solve)
+		sharedIn := false
+		for _, a := range h.Answer {
+			turns := parse(t, a.Turns)
+			plain := !sharedIn && !a.Shared && !a.Cancelled
+			keyhole := strings.Contains(strings.Join(a.Notes, " "), "keyhole") || strings.Contains(strings.Join(a.Notes, " "), "another slot")
+			if a.Case != "" && !strings.HasPrefix(a.Case, "CMLL") && plain && !keyhole {
+				if err := cube.VerifyStandardCase(cube.Algorithm{Moves: cube.FormatMoves(turns)}, a.Case); err != nil {
+					t.Errorf("example %d: %s for %q: %v", h.ID, a.Case, a.Turns, err)
+				}
+				cases++
+			}
+			at += len(turns) - btoi(sharedIn)
+			sharedIn = a.Shared
+			if a.Step != Cross || a.Parts[0] != "white" {
+				continue
+			}
+			for slot, name := range names {
+				if slices.Contains(a.Parts, name) {
+					continue
+				}
+				drops := false
+				for _, insert := range inserts[slot] {
+					for _, top := range []string{"", "U", "U2", "U'"} {
+						c := upright(t, after(t, scramble, solve[:at]))
+						if err := c.ApplyMoves(parse(t, top+" "+insert)); err != nil {
+							t.Fatal(err)
+						}
+						drops = drops || cube.F2LSlotSolved(c, slot)
+					}
+				}
+				if said := slices.Contains(a.Notes, name+" pair already joined"); said != drops {
+					t.Errorf("example %d: %s joined is %v, answer says %v", h.ID, name, drops, said)
+				}
+				joined++
+			}
+		}
+	}
+	t.Logf("%d cases and %d pairs at the cross agree with the engine", cases, joined)
+}
+
+// Every worked example in the document must be what the reader says today
+// about the generated solve it names.
+func TestDocumentExamples(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/RECON.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := map[string][]Record{}
+	count := map[string]int{}
+	for _, block := range strings.Split(string(raw), "\n```recon ")[1:] {
+		title, rest, _ := strings.Cut(block, "\n")
+		shown, _, closed := strings.Cut(rest, "\n```")
+		var file string
+		var id int
+		if _, err := fmt.Sscanf(title, "%s %d", &file, &id); err != nil || !closed {
+			t.Fatalf("example %q: want a file and a solve number", title)
+		}
+		if records[file] == nil {
+			records[file] = readLines[Record](t, file+".jsonl")
+		}
+		r := records[file][id-1]
+		got, err := ReadText(r.Scramble, r.Solve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := strings.TrimSpace(got.Text(parse(t, r.Solve))); strings.TrimSpace(shown) != want {
+			t.Errorf("%s: the document shows\n%s\nthe reader says\n%s", title, shown, want)
+		}
+		count[r.Method]++
+	}
+	if count["cfop"]+count["roux"] < 12 || count["cfop"] < 6 || count["roux"] < 4 {
+		t.Errorf("worked examples: %v", count)
+	}
+}
+
+// Some listed algorithms are two shorter ones in a row and stand with every
+// pair home in between. The document lists them, since they read as two looks.
+func TestAlgorithmsReadAsTwoLooks(t *testing.T) {
+	library, err := cube.LastLayerLibrary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var twice []string
+	check := func(id, kind, moves string) {
+		solve := parse(t, moves)
+		s := byCenters(mustTurn(moves)).inverse()
+		needs := allPairs
+		if kind == "PLL" {
+			needs |= oriented
+		}
+		looks, last := 0, state{}
+		for i := range solve {
+			at := byCenters(mul(s, mustTurn(cube.FormatMoves(solve[:i]))))
+			for _, done := range cfopRest(at) {
+				if done&needs == needs && done&cfopFinish != cfopFinish && (kind == "PLL" || done&oriented == 0) && (looks == 0 || !sameButTop(last, at, false)) {
+					looks, last = looks+1, at
+				}
+			}
+		}
+		if looks > 1 {
+			twice = append(twice, id)
+		}
+	}
+	for _, entry := range library {
+		check(entry.ID, entry.Kind, entry.Moves)
+	}
+	raw, err := os.ReadFile("../../docs/RECON.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line := strings.Join(twice, ", "); !strings.Contains(strings.Join(strings.Fields(string(raw)), " "), line) {
+		t.Errorf("docs/RECON.md does not list the two-look algorithms: %s", line)
+	}
+}

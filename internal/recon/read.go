@@ -74,8 +74,17 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 	reading := Reading{Tokens: len(solve), Solved: all[len(all)-1].state.solved()}
 	cfop, cfopPlan, isCFOP := choose("cfop", all, reading.Solved)
 	roux, rouxPlan, isRoux := choose("roux", all, reading.Solved)
-	// Method and colours are settled by where the cube really stood. Only then
-	// are the turns searched for ends that merging hid.
+	// Method and colours are settled by where the cube really stood. Every
+	// finished CFOP first two layers also holds two blocks, and a Roux block
+	// can make a cross by luck, so some solves fit both. Then the reading with
+	// more separate steps holds; if they tie, it is CFOP when the cross stood
+	// before both blocks did.
+	if isRoux && isCFOP {
+		isCFOP = len(cfop.points) > len(roux.points) ||
+			len(cfop.points) == len(roux.points) && cfop.points[0].time() < roux.built(bothBlocks)
+		isRoux = !isCFOP
+	}
+	// Only then are the turns searched for ends that merging hid.
 	if isCFOP {
 		cfop, _ = readChain(cfopPlan, all, true)
 	}
@@ -83,9 +92,7 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 		roux, _ = readChain(rouxPlan, all, true)
 	}
 	switch {
-	// Every finished CFOP first two layers also holds two blocks. It is Roux
-	// when the blocks stood before the cross between them did.
-	case isRoux && (!isCFOP || roux.built(bothBlocks) < cfop.built(allPairs)):
+	case isRoux:
 		reading.Method, reading.Steps = "roux", describe(rouxPlan, roux, all, len(solve))
 	case isCFOP:
 		reading.Method, reading.Steps = "cfop", describe(cfopPlan, cfop, all, len(solve))
@@ -260,9 +267,6 @@ func (w *writer) cfop(c chain) {
 
 func (w *writer) cross(c chain, with parts) {
 	end := c.points[0].moment
-	if c.first.time() < end.time() {
-		end = c.first.moment // a pair met here was lost again, but the cross was done
-	}
 	s := Step{Step: Cross, Parts: []string{w.plan.colour(d)}, Skip: end.token == 0}
 	for slot := range pairCorner {
 		if with&(1<<slot) != 0 {
@@ -503,7 +507,7 @@ func (w *writer) block(gained parts) []string {
 func (w *writer) finish() {
 	last := &w.steps[len(w.steps)-1]
 	if last.Step == PLL {
-		topped := false
+		topped, ended := !w.at.state.solved(), false
 		for _, m := range w.all {
 			if m.time() <= w.at.time() {
 				continue
@@ -511,12 +515,14 @@ func (w *writer) finish() {
 			if !solvedButTop(view(m.state, w.plan.hold)) {
 				break
 			}
+			topped = topped || !m.state.solved()
 			if m.state.solved() {
 				last.End, w.at = m.token, m
-				last.Shared, topped = false, true
+				last.Shared = false
+				ended = true
 			}
 		}
-		if topped {
+		if topped && ended {
 			last.Notes = append(last.Notes, "ends with a top turn")
 		}
 	}
@@ -564,7 +570,10 @@ func (r Reading) Text(solve []cube.Move) string {
 		if s.Cancelled {
 			turns += " (a closing turn cancelled)"
 		}
-		fmt.Fprintf(&out, "%d-%d | %s | %s", s.Start, s.End, name, turns)
+		fmt.Fprintf(&out, "%d-%d | %s", s.Start, s.End, name)
+		if turns != "" {
+			out.WriteString(" | " + turns)
+		}
 		notes := append([]string(nil), s.Notes...)
 		if len(s.Looks) > 0 {
 			notes = append(notes, "looks: "+strings.Join(s.Looks, ", then "))

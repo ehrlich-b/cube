@@ -20,16 +20,23 @@ type plan struct {
 
 // parts says which parts are finished, or nothing when the cube is not at rest.
 func (p plan) parts(s state) []parts {
+	still := identity()
+	return p.partsAfter(&s, &still)
+}
+
+// partsAfter is parts for the state one more turn on. Nearly every state fails
+// the shapes, so they are tested before that state is worked out.
+func (p plan) partsAfter(s, turn *state) []parts {
 	for _, shape := range p.shapes {
 		fits := true
 		for _, want := range shape {
-			if s[want[0]] != want[1] {
+			if s[turn[want[0]]] != want[1] {
 				fits = false
 				break
 			}
 		}
 		if fits {
-			return p.rest(view(s, p.hold))
+			return p.rest(view(mul(*s, *turn), p.hold))
 		}
 	}
 	return nil

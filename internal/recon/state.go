@@ -96,6 +96,7 @@ func mustTurn(text string) state {
 var (
 	rotations    [24]state          // every way to hold the cube
 	faceTurns    [6]state           // one clockwise quarter turn, by face
+	facePowers   [6][4]state        // each face turned 0-3 quarters
 	layerPairs   = [3][2]int{}      // opposite faces: R/L, U/D, F/B
 	axisTurns    map[state]axisTurn // outer-layer turns on one axis, by effect
 	yaw, pitch   state              // y and x
@@ -125,6 +126,9 @@ func init() {
 	}
 	for f := cube.Front; f <= cube.Down; f++ {
 		faceTurns[f] = mustTurn(f.String())
+		for n := range facePowers[f] {
+			facePowers[f][n] = power(faceTurns[f], n)
+		}
 	}
 	layerPairs = [3][2]int{{int(cube.Right), int(cube.Left)}, {int(cube.Up), int(cube.Down)}, {int(cube.Front), int(cube.Back)}}
 	axisTurns = map[state]axisTurn{}
@@ -191,6 +195,7 @@ type moment struct {
 	inside bool // part-way through the next token
 	undone bool // one turn off the written path: a turn made and taken straight back
 	state  state
+	beside [6]bool // faces turned by the runs of turns just before and after; for a part-turn, by its own
 }
 
 // moments returns the states the solve really stood in, and the states hidden
@@ -209,42 +214,84 @@ func moments(scramble, solve []cube.Move) ([]moment, error) {
 			return nil, err
 		}
 	}
-	held := byCenters(s)
-	out := []moment{{0, false, false, held}}
-	// A run is a stretch of turns on one axis: they commute, so "L R2" and
-	// "R2 L" hide the same states. Rotations neither turn nor end a run.
-	run, runAxis, layersA, layersB := held, -1, false, false
+	// First every token as a turn of outer layers, grouped into runs: turns in
+	// a row on one axis. They commute, so "L R2" and "R2 L" hide the same
+	// states. Rotations neither turn nor end a run.
+	held := []state{byCenters(s)}
+	runs := make([]int, len(solve)) // each token's run, or -1 for a rotation
+	var turned [][6]bool            // faces turned in each run
+	axis := -1
 	for i, m := range solve {
-		before := held
 		if err := apply(m); err != nil {
 			return nil, err
 		}
-		held = byCenters(s)
-		if held == before {
-			out = append(out, moment{i + 1, false, false, held})
-			continue
+		now := byCenters(s)
+		runs[i] = -1
+		if now != held[i] {
+			turn, ok := axisTurns[mul(held[i].inverse(), now)]
+			if !ok {
+				return nil, fmt.Errorf("recon: token %d (%s) is not a turn on one axis", i+1, m)
+			}
+			if turn.axis != axis {
+				axis = turn.axis
+				turned = append(turned, [6]bool{})
+			}
+			runs[i] = len(turned) - 1
+			faces := &turned[runs[i]]
+			faces[layerPairs[axis][0]] = faces[layerPairs[axis][0]] || turn.a > 0
+			faces[layerPairs[axis][1]] = faces[layerPairs[axis][1]] || turn.b > 0
 		}
-		turn, ok := axisTurns[mul(before.inverse(), held)]
-		if !ok {
-			return nil, fmt.Errorf("recon: token %d (%s) is not a turn on one axis", i+1, m)
+		held = append(held, now)
+	}
+	// beside collects the faces of the runs on both sides of token count i.
+	beside := func(i int) (out [6]bool) {
+		add := func(run int) {
+			for f, yes := range turned[run] {
+				out[f] = out[f] || yes
+			}
 		}
-		if turn.axis != runAxis {
-			run, runAxis, layersA, layersB = before, turn.axis, false, false
+		for j := i - 1; j >= 0; j-- {
+			if runs[j] >= 0 {
+				add(runs[j])
+				break
+			}
 		}
-		layersA, layersB = layersA || turn.a > 0, layersB || turn.b > 0
-		seen := map[state]bool{before: true, held: true, run: true}
-		for a := 0; a < 4; a++ {
-			for b := 0; b < 4; b++ {
-				if a > 0 && !layersA || b > 0 && !layersB {
-					continue
-				}
-				if hidden := mul(run, axisState(runAxis, a, b)); !seen[hidden] {
-					seen[hidden] = true
-					out = append(out, moment{i, true, false, hidden})
+		for j := i; j < len(runs); j++ {
+			if runs[j] >= 0 {
+				add(runs[j])
+				break
+			}
+		}
+		return out
+	}
+
+	out := []moment{{state: held[0], beside: beside(0)}}
+	start := held[0] // where the current run began
+	var a, b int     // its two faces
+	var layers [6]bool
+	run := -1
+	for i := range solve {
+		if runs[i] >= 0 {
+			turn := axisTurns[mul(held[i].inverse(), held[i+1])]
+			if runs[i] != run {
+				run, start, layers = runs[i], held[i], [6]bool{}
+			}
+			a, b = layerPairs[turn.axis][0], layerPairs[turn.axis][1]
+			layers[a], layers[b] = layers[a] || turn.a > 0, layers[b] || turn.b > 0
+			seen := map[state]bool{held[i]: true, held[i+1]: true, start: true}
+			for n := 0; n < 4; n++ {
+				for k := 0; k < 4; k++ {
+					if n > 0 && !layers[a] || k > 0 && !layers[b] {
+						continue
+					}
+					if hidden := mul(start, axisState(turn.axis, n, k)); !seen[hidden] {
+						seen[hidden] = true
+						out = append(out, moment{token: i, inside: true, state: hidden, beside: turned[run]})
+					}
 				}
 			}
 		}
-		out = append(out, moment{i + 1, false, false, held})
+		out = append(out, moment{token: i + 1, state: held[i+1], beside: beside(i + 1)})
 	}
 	return out, nil
 }
