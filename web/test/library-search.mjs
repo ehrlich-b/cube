@@ -70,6 +70,19 @@ try {
   assert.deepEqual(await results('FR'), await results('F R'), 'FR is still two turns');
   assert.deepEqual((await results('bl')), ['OLL-22'], 'bl starts Blinker');
 
+  // Either order and either way of saying a slot.
+  for (const query of ['BL 27', 'bl27', 'F2L BL 27', 'left back 27', '27 back left slot']) assert.deepEqual(await results(query), ['F2L-27-BL'], query);
+  assert.deepEqual(await results('F2L BR 27'), ['F2L-27-BR']);
+  for (const query of ['left back', 'Left back slot', 'back left slot']) assert.deepEqual(await results(query), pairIds(every, '-BL'), query);
+  const groups = [[1, 4], [5, 10], [11, 16], [17, 24], [25, 30], [31, 36], [37, 41]];
+  const both = (a, b) => groups.flatMap(([from, to]) => [a, b].flatMap(slot => pairIds(every.slice(from - 1, to), slot)));
+  assert.deepEqual(await results('back slot'), both('-BL', '-BR'));
+  assert.equal(await page.locator('#note').textContent(), '82 cases in two slots');
+  assert.deepEqual(await results('left slot'), both('-FL', '-BL'));
+  assert.deepEqual(await results('27 back slot'), ['F2L-27-BL', 'F2L-27-BR']);
+  // Text that is all turns stays moves.
+  for (const [typed, turns] of [['BL2', 'B L2'], ['FR2', 'F R2']]) assert.deepEqual(await results(typed), await results(turns), typed);
+
   // All gives the same answers whichever slot was opened last.
   const answers = [];
   for (const visit of ['F2L-1', 'F2L-10-BL', 'F2L-3-FL', 'F2L-BR', 'practice-F2L-5-BL']) {
@@ -110,6 +123,34 @@ try {
   await page.locator('#browse-slots button').nth(0).click();
   assert.equal(await input.inputValue(), 'F2L 27');
   assert.deepEqual(await page.locator('#groups a').evaluateAll(links => links.map(a => a.hash)), ['#F2L-27']);
+  // Back from a case found outside F2L: All cases lists everything and F2L keeps its slot.
+  await page.goto(origin + '#F2L-BL');
+  await input.fill('sune');
+  await input.press('Enter');
+  await page.locator('#case-name').waitFor();
+  assert.equal(await page.locator('#back').textContent(), 'All cases');
+  await page.locator('#back').click();
+  await page.locator('#browse button[data-set=all][aria-pressed=true]').waitFor();
+  assert.equal(await page.locator('#groups a').count(), 119);
+  await page.locator('#browse button[data-set=F2L]').click();
+  await page.locator('#browse-slots button[aria-pressed=true]').waitFor();
+  assert.equal(new URL(page.url()).hash, '#F2L-BL');
+  assert.deepEqual(await pressed('#browse-slots button'), ['Back left']);
+
+  // "You know" counts a case marked in any slot, and counts it once.
+  const known = async (...ids) => {
+    await page.evaluate(ids => localStorage.setItem('cube-algs', JSON.stringify({ known: ids })), ids);
+    await page.goto('about:blank');
+    await page.goto(origin + '#all');
+    await page.locator('#groups a').first().waitFor();
+    return (await page.locator('#note').textContent()).trim();
+  };
+  assert.equal(await known('F2L-27-BL'), 'You know 1 of 119.');
+  assert.equal(await known('F2L-27-BL', 'F2L-27'), 'You know 1 of 119.');
+  assert.equal(await known('F2L-27-BL', 'F2L-27', 'F2L-28-FL'), 'You know 2 of 119.');
+  assert.equal(await known('F2L-27-BL', 'F2L-28-FL', 'OLL-27'), 'You know 3 of 119.');
+  await page.evaluate(() => localStorage.clear());
+
   await page.goto(origin + '#all');
   await input.fill('sune');
   await input.press('Enter');

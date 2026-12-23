@@ -127,12 +127,22 @@ function card(c, four, match, title = c.title) {
   link.append(picture, make('span', {}, name, make('code', { textContent: match?.moves ?? written(chosen(c)) })));
   return make('li', {}, link);
 }
-/** A slot named in a search ("F2L 27 BL", "back left") and the rest of it. Two letters
- *  alone are moves, so a short slot name needs F2L or a number before it. */
+const TURNS = /^(\s*[RUFLDBMSErlfudxyz]['2]*)+$/;
+/** The slots named in a search ("27 BL", "BL 27", "left back", "back slot") and the rest of it.
+ *  Two letters alone are moves, so a short slot name needs F2L or a number beside it. */
 function slotAsked(text) {
-  const code = /^\s*(f2l[\s-]*\d*|\d+)[\s·-]*(FR|FL|BL|BR)\s*$/i.exec(text), words = /\b(front|back)[\s-]+(right|left)\b/i.exec(text);
-  if (code) return { slot: slots.indexOf(code[2].toUpperCase()), rest: code[1] };
-  if (words) return { slot: slots.indexOf((words[1][0] + words[2][0]).toUpperCase()), rest: text.replace(words[0], ' ').trim() };
+  const named = (rest, ...codes) => ({ at: codes.map(code => slots.indexOf(code.toUpperCase())), rest });
+  const end = word => ({ front: 'F', back: 'B', left: 'L', right: 'R' })[word.toLowerCase()];
+  let m = /^\s*(f2l[\s·-]*\d*|\d+)[\s·-]*([FB][RL])\s*$/i.exec(text);
+  if (m) return named(m[1], m[2]);
+  if (TURNS.test(text)) return;
+  m = /^\s*(f2l)?[\s·-]*([FB][RL])[\s·-]*(\d+)\s*$/i.exec(text);
+  if (m) return named((m[1] ?? '') + m[3], m[2]);
+  const rest = () => text.replace(m[0], ' ').trim();
+  m = /\b(?:(front|back)[\s-]+(left|right)|(left|right)[\s-]+(front|back))\b(\s+slots?\b)?/i.exec(text);
+  if (m) return named(rest(), end(m[1] ?? m[4]) + end(m[2] ?? m[3]));
+  m = /\b(front|back|left|right)\s+slots?\b/i.exec(text);
+  if (m) return named(rest(), ...slots.filter(code => code.includes(end(m[1]))));
 }
 /** What the search box asks for: a number, a PLL letter, moves, or part of a name. */
 function question(text, set, slot) {
@@ -145,7 +155,7 @@ function question(text, set, slot) {
   if (word === 'f2l') return c => c.kind === 'F2L';
   if (set !== 'F2L' && !wide && letter && cases.some(c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter))) return c => c.kind === 'PLL' && c.key.toLowerCase().startsWith(letter);
   const pool = set === 'F2L' ? pairsBySlot[slot] : cases;
-  if (/^(\s*[RUFLDBMSErlfudxyz]['2]*)+$/.test(query)) {
+  if (TURNS.test(query)) {
     const match = text => {
       const typed = text.match(/[a-zA-Z]['2]*/g).join(' ');
       return c => {
@@ -179,7 +189,8 @@ function browse() {
   const text = $('search').value, narrowed = !!text.trim();
   let named = slotAsked(text), show, at, asked;
   const look = view => {
-    show = view; at = named?.slot ?? (view === 'F2L' ? slot : 0); asked = question(named?.rest ?? text, view, at);
+    show = named?.at[1] === undefined ? view : 'all'; // Two slots have no one slot button.
+    at = named?.at[0] ?? (view === 'F2L' ? slot : 0); asked = question(named?.rest ?? text, view, at);
     // Only the F2L view has slot buttons. Elsewhere list Front right, or the first slot these moves fit.
     if (narrowed && !named && view !== 'F2L') at = Math.max(0, pairsBySlot.findIndex(list => list.some(asked)));
     return !asked || pairsBySlot[at].some(asked) || view !== 'F2L' && lastLayer.some(asked);
@@ -189,7 +200,7 @@ function browse() {
   if (narrowed && !found && show === 'F2L') found = look('all');
   // BL is a slot unless some case turns B then L.
   const code = slots.indexOf(text.trim().toUpperCase());
-  if (code >= 0 && (!found || show !== 'F2L' && at && !lastLayer.some(asked))) { named = { slot: code, rest: '' }; look(set === 'F2L' ? 'F2L' : 'all'); }
+  if (code >= 0 && (!found || show !== 'F2L' && at && !lastLayer.some(asked))) { named = { at: [code], rest: '' }; look(set === 'F2L' ? 'F2L' : 'all'); }
   if (named) { const inner = asked; asked = c => c.kind === 'F2L' && (!inner || inner(c)); }
   $('tap-open').hidden = show === 'F2L';
   chooseSlot('browse-slots', show === 'F2L', i => {
@@ -200,7 +211,8 @@ function browse() {
     slot = i;
     browse();
   }, at);
-  const lists = show === 'first' ? FIRST : show === 'F2L' ? pairLists(at) : groups[show] ?? [...groups.PLL, ...groups.OLL, ...pairLists(at)];
+  const two = named?.at[1], lists = two !== undefined ? pairLists(at).map(([name, ids], i) => [name, [...ids, ...pairLists(two)[i][1]]])
+    : show === 'first' ? FIRST : show === 'F2L' ? pairLists(at) : groups[show] ?? [...groups.PLL, ...groups.OLL, ...pairLists(at)];
   const nodes = [], exact = [];
   let total = 0;
   const section = (name, cards) => [make('h2', { textContent: name }), make('ul', { className: 'cards wide' }, ...cards)];
@@ -217,8 +229,9 @@ function browse() {
   if (exact.length) nodes.unshift(...section('Exact match', exact));
   $('groups').replaceChildren(...nodes); $('none').hidden = total > 0;
   $('none').textContent = 'No case matches. Try a shorter name, or a number from 1 to ' + (show === 'F2L' ? 41 : 57) + '.';
-  const known = [...lastLayer, ...pairsBySlot[at]].filter(c => memory.known.has(c.id)).length;
-  $('note').textContent = narrowed ? `${total} of ${show === 'F2L' ? pairsBySlot[slot].length : catalogSize} cases` : NOTES[set] + (known ? ` You know ${known} of ${catalogSize}.` : '');
+  // A pair you know in any slot is one case known.
+  const has = c => memory.known.has(c.id), known = lastLayer.filter(has).length + pairsBySlot[0].filter((_, i) => pairsBySlot.some(list => has(list[i]))).length;
+  $('note').textContent = narrowed ? two !== undefined ? `${total} cases in two slots` : `${total} of ${show === 'F2L' ? pairsBySlot[slot].length : catalogSize} cases` : NOTES[set] + (known ? ` You know ${known} of ${catalogSize}.` : '');
   $('note').hidden = !$('note').textContent;
   for (const tab of document.querySelectorAll('button[data-set]')) tab.setAttribute('aria-pressed', String(tab.dataset.set === show));
 }
@@ -334,7 +347,7 @@ async function showCase(c, wayIndex) {
   };
   $('setup').textContent = spell(c.setup ?? invert(c.steps)); $('setup-hold').textContent = c.algorithms ? 'Setup, with blue in front' : c.front && c.front !== 'F' ? `Setup, with ${colors[c.front].toLowerCase()} in front` : 'Setup'; $('setup').title = $('setup-hold').title = `${hold(c)}, then do these turns`;
   $('learned').checked = memory.known.has(c.id); $('drill-this').href = `#practice-${c.route ?? c.id}`;
-  $('back').href = found ? '#finder' : c.algorithms ? '#F2L' + slotSuffix(slot) : `#${set}`;
+  $('back').href = found ? '#finder' : c.algorithms ? '#F2L' + slotSuffix(slot) : set === 'F2L' ? '#all' : `#${set}`; // #F2L would forget the slot.
   $('back').textContent = found ? 'Back to finder' : c.algorithms ? 'All F2L' : 'All cases';
   const group = (c.algorithms ? pairLists() : [...groups.PLL, ...groups.OLL]).flatMap(([, ids]) => ids), at = group.indexOf(c.id);
   $('step-cases').replaceChildren(...[[group[at - 1], 'Previous'], [group[at + 1], 'Next']].filter(([id]) => id).map(([id, word]) => { const { title } = byId.get(id), link = make('a', { href: `#${id}`, textContent: word === 'Next' ? `${title} →` : `← ${title}` }); link.setAttribute('aria-label', `${word}: ${title}`); return link; }));
