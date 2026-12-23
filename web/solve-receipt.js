@@ -77,7 +77,19 @@ export function createReceiptView(root, {moves, time}) {
   const close = () => {details.open = false; summary.focus();};
   root.querySelector('[data-receipt-close]').onclick = close;
   details.addEventListener('keydown', event => {if (event.key === 'Escape') {event.preventDefault(); close();}});
+  // The check covers the whole solution; the line says where the cube is in it.
+  let shown = null, at = null;
+  const line = () => {
+    if (!shown) return;
+    const text = shown.recorded ? `Recorded on another run · Verified replay${shown.sourceMatches ? '' : ' · Different source version'}`
+      : `This run · ${at && at.index === at.total ? 'Replayed to solved'
+        : `Solution checked${!at ? '' : at.index ? ' · Part way through' : ' · At the start'}`}`;
+    // A live region: announce a change of place, not every move.
+    if (status.textContent !== text) status.textContent = text;
+  };
+  const place = (index, total) => {at = {index,total}; line();};
   const clear = (message = 'No solve yet') => {
+    shown = at = null;
     moves.textContent = time.textContent = '—'; status.textContent = `This run · ${message}`;
     details.open = false; details.hidden = true; fields.replaceChildren();
   };
@@ -86,7 +98,7 @@ export function createReceiptView(root, {moves, time}) {
     const counts = receipt.counts;
     moves.textContent = receipt.size === 3 ? `${counts.faceTurns} turns · ${counts.gripRotations} grips` : `${counts.moves} moves`;
     time.textContent = `${Math.round(receipt.computeMs)} ms`;
-    status.textContent = receipt.recorded ? `Recorded on another run · Verified replay${receipt.sourceMatches ? '' : ' · Different source version'}` : 'This run · Replayed to solved';
+    shown = receipt; line();
     const row = (name, value) => {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = name; dd.textContent = value; fields.append(dt,dd); return dd;
@@ -105,8 +117,8 @@ export function createReceiptView(root, {moves, time}) {
     else row('Moves',counts.moves);
     row(receipt.recorded ? 'Recorded compute' : 'Compute',`${receipt.computeMs.toFixed(2)} ms`);
     if (receipt.setupMs !== null) row('Setup', `${receipt.setupMs.toFixed(2)} ms`);
-    row('Replay',receipt.recorded ? (receipt.sourceMatches ? 'Verified replay' : 'Verified replay · Different source version') : 'Replayed to solved');
+    row('Replay',receipt.recorded ? (receipt.sourceMatches ? 'Verified replay' : 'Verified replay · Different source version') : 'Checked · ends solved');
     details.hidden = false;
   };
-  clear(); return {clear,show};
+  clear(); return {clear,show,place};
 }

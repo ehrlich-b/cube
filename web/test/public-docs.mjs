@@ -87,7 +87,7 @@ try {
     const receipt = page.locator('#run-receipt');
     await receipt.getByText('Run details', { exact: true }).click();
     assert.ok(await receipt.locator('details').evaluate(node => node.open));
-    assert.match(await receipt.locator('dl').textContent(), /Compute\d+\.\d{2} ms.*Replayed to solved/s);
+    assert.match(await receipt.locator('dl').textContent(), /Compute\d+\.\d{2} ms.*Checked · ends solved/s);
     assert.doesNotMatch(await receipt.textContent(), /setup|unavailable|download/i);
     await fits();
     await receipt.locator('details').screenshot({ path: path.join(evidence, `run-details-${width}.png`) });

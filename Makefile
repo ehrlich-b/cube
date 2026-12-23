@@ -97,6 +97,11 @@ test-web-smoke: web-browser-build
 	node web/test/smoke.mjs
 	node web/test/cache-switch.mjs
 
+# The solver's counter, receipt line and "Compare methods" button, as painted.
+.PHONY: test-solver-playback
+test-solver-playback: web-pages
+	node web/test/solver-playback.mjs dist/web
+
 # Run only the documented CLI examples, plus output assertions and workflows.
 test-docs: build
 	python3 -m unittest discover -s test -p 'docs_check_test.py'

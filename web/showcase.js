@@ -103,6 +103,7 @@ function refreshCursor() {
   if (!chosen) return;
   $('demo-cursor').max = chosen.moves.length; $('demo-cursor').value = chosen.index;
   $('demo-progress').textContent = `${chosen.index} / ${chosen.moves.length}`;
+  receiptView.place(chosen.index, chosen.moves.length);
 }
 function sessionData() {
   if (exploreOnly) return structuredClone(exploreOnly);

@@ -149,7 +149,7 @@ try {
     await page.waitForFunction(() => !!cubeExplorer.snapshot().receipt); await idle(page);
     let local = await snap(page);
     assert.equal(local.receipt.recorded, undefined);
-    assert.match(await page.locator('#result-receipt').textContent(), /This run · Replayed to solved/);
+    assert.match(await page.locator('#result-receipt').textContent(), /This run · Solution checked · At the start/);
     assert.notEqual(await page.locator('#cube').getAttribute('data-solve-ms'), null);
     await openFile(page, local.session); await verify(page, local.session);
     // Share the chosen answer from the dependency's paired-method demonstration.

@@ -72,6 +72,7 @@ function clearReceipt() {
 }
 function showReceipt(receipt) {
   inspector.show(receipt); receiptView.show(receipt); $("result-receipt").hidden = false;
+  if (sequence) receiptView.place(sequence.index, sequence.moves.length);
   if (receipt.recorded) {
     $("sequence-kind").textContent = 'VERIFIED REPLAY';
     $("sequence-title").textContent = `Recorded solution · ${receipt.method}`;
@@ -380,6 +381,7 @@ view.onTurnEnd = (token, settle) => safe(() => manualTurn(token, settle));
 function refreshPlayback() {
   if (!sequence) return;
   $("progress").textContent = `${sequence.index} / ${sequence.moves.length}`;
+  receiptView.place(sequence.index, sequence.moves.length);
   $("scrubber").value = sequence.index;
   const first = sequence.highlighted < 0 ? 0 : Math.min(sequence.highlighted, sequence.index);
   const last = sequence.highlighted < 0 ? sequence.moves.length - 1 : Math.max(sequence.highlighted, sequence.index);
