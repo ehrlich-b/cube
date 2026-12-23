@@ -1,0 +1,578 @@
+package recon
+
+import (
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+
+	"github.com/ehrlich-b/cube/internal/cube"
+)
+
+// Step names. Unread marks turns no step explains.
+const (
+	Cross      = "cross"
+	Pair       = "pair"
+	OLL        = "oll"
+	PLL        = "pll"
+	FirstBlock = "first block"
+	NextBlock  = "second block"
+	CMLL       = "cmll"
+	EO         = "eo"
+	Sides      = "left-right"
+	LastFour   = "last four"
+	Unread     = "unread"
+)
+
+// Step is one named stretch of the solve: tokens Start+1 to End. When Shared
+// is set the step finishes part-way through token End, because a turn was
+// merged with the next step's first turn; the next step then starts at End-1.
+// When Cancelled is set its last turn was undone at once by the next step, so
+// both were left out of the written solve.
+type Step struct {
+	Step      string   `json:"step"`
+	Start     int      `json:"start"`
+	End       int      `json:"end"`
+	Shared    bool     `json:"shared,omitempty"`
+	Cancelled bool     `json:"cancelled,omitempty"`
+	Skip      bool     `json:"skip,omitempty"`  // already done when its turn came
+	Parts     []string `json:"parts,omitempty"` // colours of the cross, pairs or block
+	Case      string   `json:"case,omitempty"`  // standard number, or empty when there is none
+	Looks     []string `json:"looks,omitempty"` // cases met on the way, when there was more than one
+	Notes     []string `json:"notes,omitempty"`
+}
+
+// Reading is what the reader says about a whole solve.
+type Reading struct {
+	Method string `json:"method"` // cfop, roux, or empty when neither fits
+	Solved bool   `json:"solved"`
+	Tokens int    `json:"tokens"`
+	Steps  []Step `json:"steps"`
+}
+
+const noFit = "fits no CFOP or Roux step"
+
+// ReadText reads a scramble and solve as written.
+func ReadText(scramble, solve string) (Reading, error) {
+	first, err := ParseSolve(scramble)
+	if err != nil {
+		return Reading{}, fmt.Errorf("scramble: %w", err)
+	}
+	second, err := ParseSolve(solve)
+	if err != nil {
+		return Reading{}, fmt.Errorf("solve: %w", err)
+	}
+	return Read(first, second)
+}
+
+// Read applies the rule in docs/RECON.md.
+func Read(scramble, solve []cube.Move) (Reading, error) {
+	all, err := moments(scramble, solve)
+	if err != nil {
+		return Reading{}, err
+	}
+	reading := Reading{Tokens: len(solve), Solved: all[len(all)-1].state.solved()}
+	cfop, cfopPlan, isCFOP := choose("cfop", all, reading.Solved)
+	roux, rouxPlan, isRoux := choose("roux", all, reading.Solved)
+	// Method and colours are settled by where the cube really stood. Only then
+	// are the turns searched for ends that merging hid.
+	if isCFOP {
+		cfop, _ = readChain(cfopPlan, all, true)
+	}
+	if isRoux {
+		roux, _ = readChain(rouxPlan, all, true)
+	}
+	switch {
+	// Every finished CFOP first two layers also holds two blocks. It is Roux
+	// when the blocks stood before the cross between them did.
+	case isRoux && (!isCFOP || roux.built(bothBlocks) < cfop.built(allPairs)):
+		reading.Method, reading.Steps = "roux", describe(rouxPlan, roux, all, len(solve))
+	case isCFOP:
+		reading.Method, reading.Steps = "cfop", describe(cfopPlan, cfop, all, len(solve))
+	default:
+		reading.Steps = []Step{{Step: Unread, End: len(solve), Notes: []string{noFit}}}
+	}
+	return reading, nil
+}
+
+// choose reads the solve under every colour choice of a method and keeps the best.
+func choose(method string, all []moment, solved bool) (best chain, on plan, found bool) {
+	for _, p := range plans(method) {
+		c, ok := readChain(p, all, false)
+		if ok && fits(method, c, solved) && (!found || preferred(method, c, best)) {
+			best, on, found = c, p, true
+		}
+	}
+	return best, on, found
+}
+
+// built is when the given parts first stood together, or never.
+func (c chain) built(complete parts) int {
+	for _, p := range c.points {
+		if p.done&complete == complete {
+			return p.time()
+		}
+	}
+	return math.MaxInt
+}
+
+// fits refuses a reading that does not carry a solved cube to its end, or
+// whose blocks all arrive at once: that is how any other method looks when it
+// finishes, not evidence of this one.
+func fits(method string, c chain, solved bool) bool {
+	first, last := c.points[0].done, c.points[len(c.points)-1].done
+	if solved && last != finish(method) {
+		return false
+	}
+	built, pairSteps := false, 0
+	for i, p := range c.points {
+		if i > 0 && p.done&allPairs != c.points[i-1].done&allPairs {
+			pairSteps++
+		}
+		built = built || p.done&bothBlocks == bothBlocks && p.done&(corners|edgeFlips) != corners|edgeFlips
+	}
+	if method == "cfop" {
+		return (first&allPairs).count() <= mostPairs && (last&allPairs != allPairs || pairSteps >= 2)
+	}
+	// A solved Roux solve needs four separate moments, five when the corners
+	// came along with the second block.
+	needs := 4
+	for _, p := range c.points {
+		if p.done&bothBlocks == bothBlocks {
+			needs += btoi(p.done&corners != 0)
+			break
+		}
+	}
+	return first&bothBlocks != bothBlocks && (built || last&bothBlocks != bothBlocks) && (!solved || len(c.points) >= needs)
+}
+
+func finish(method string) parts {
+	if method == "roux" {
+		return rouxFinish
+	}
+	return cfopFinish
+}
+
+// preferred picks between colours: more separate steps, then whichever has
+// its blocks or all its pairs first.
+func preferred(method string, a, b chain) bool {
+	if len(a.points) != len(b.points) {
+		return len(a.points) > len(b.points)
+	}
+	complete := allPairs
+	if method == "roux" {
+		complete = bothBlocks
+	}
+	if x, y := a.built(complete), b.built(complete); x != y {
+		return x < y
+	}
+	return a.points[0].time() < b.points[0].time()
+}
+
+var colours = [6]string{"blue", "green", "orange", "red", "yellow", "white"}
+
+func (p plan) colour(side cube.Face) string { return colours[faceOf(int(p.hold[at(side, 1, 1)]))] }
+
+func (p plan) pairName(slot int) string {
+	names := []string{p.colour(pairSides[slot][0]), p.colour(pairSides[slot][1])}
+	sort.Strings(names)
+	return strings.Join(names, "-")
+}
+
+// writer turns the chain's points into steps.
+type writer struct {
+	plan   plan
+	all    []moment
+	steps  []Step
+	at     moment
+	tokens int
+}
+
+// add closes a step at the given moment, starting where the last one ended.
+func (w *writer) add(s Step, end moment) {
+	s.Start, s.End, s.Shared, s.Cancelled = w.at.token, end.token, end.inside, end.undone
+	if end.inside {
+		s.End++
+	}
+	w.at = end
+	w.steps = append(w.steps, s)
+}
+
+// skip records a step that was already done when the last one ended.
+func (w *writer) skip(name string) {
+	w.steps = append(w.steps, Step{Step: name, Start: w.at.token, End: w.at.token, Skip: true})
+}
+
+// between lists the moments the solve really stood at from the step's start
+// up to, not including, its end; the start itself may be inside a turn.
+func (w *writer) between(end moment) []state {
+	out := []state{view(w.at.state, w.plan.hold)}
+	for _, m := range w.all { // w.all has open moments only
+		if m.time() > w.at.time() && m.time() < end.time() {
+			out = append(out, view(m.state, w.plan.hold))
+		}
+	}
+	return out
+}
+
+func describe(p plan, c chain, all []moment, tokens int) []Step {
+	w := &writer{plan: p, at: all[0], tokens: tokens}
+	for _, m := range all {
+		if m.open() {
+			w.all = append(w.all, m)
+		}
+	}
+	if p.method == "cfop" {
+		w.cfop(c)
+	} else {
+		w.roux(c)
+	}
+	w.finish()
+	return w.steps
+}
+
+func (w *writer) cfop(c chain) {
+	done := parts(0)
+	for i, point := range c.points {
+		gained := point.done &^ done
+		if i == 0 {
+			w.cross(c, gained&allPairs)
+		} else if gained&allPairs != 0 {
+			w.pairs(done, gained&allPairs, point.moment)
+		}
+		if gained&oriented != 0 {
+			if gained&allPairs != 0 || i == 0 {
+				w.skip(OLL)
+			} else {
+				w.lastLayer(OLL, allPairs, ollCase, point.moment)
+			}
+		}
+		if gained&placed != 0 {
+			if gained&oriented != 0 {
+				w.skip(PLL)
+			} else {
+				w.lastLayer(PLL, allPairs|oriented, pllCase, point.moment)
+			}
+		}
+		done = point.done
+	}
+}
+
+func (w *writer) cross(c chain, with parts) {
+	end := c.points[0].moment
+	if c.first.time() < end.time() {
+		end = c.first.moment // a pair met here was lost again, but the cross was done
+	}
+	s := Step{Step: Cross, Parts: []string{w.plan.colour(d)}, Skip: end.token == 0}
+	for slot := range pairCorner {
+		if with&(1<<slot) != 0 {
+			s.Parts = append(s.Parts, w.plan.pairName(slot))
+		}
+	}
+	if n := with.count(); n > 0 {
+		s.Notes = append(s.Notes, strings.Repeat("x", n)+"-cross")
+	}
+	now := view(end.state, w.plan.hold)
+	for slot := range pairCorner {
+		if with&(1<<slot) == 0 && joinedOnTop(now, slot) {
+			s.Notes = append(s.Notes, w.plan.pairName(slot)+" pair already joined")
+		}
+	}
+	w.add(s, end)
+}
+
+// joinedOnTop reports whether a pair stands together in the top layer, corner
+// and edge touching with both side colours agreeing.
+func joinedOnTop(s state, slot int) bool {
+	where := s.inverse()
+	corner, edge := pairCorner[slot], pairEdge[slot]
+	for _, p := range corner {
+		if !topLayer(int(where[p])) {
+			return false
+		}
+	}
+	agree := 0
+	for _, e := range edge {
+		if !topLayer(int(where[e])) {
+			return false
+		}
+		for _, c := range corner {
+			// The same colour, on the same face, on two pieces that touch.
+			if faceOf(e) == faceOf(c) && faceOf(int(where[e])) == faceOf(int(where[c])) && besides(int(where[e]), int(where[c])) {
+				agree++
+			}
+		}
+	}
+	return agree == 2
+}
+
+func topLayer(p int) bool { return faceOf(p) == u || faceOf(p) != d && p%9 < 3 }
+
+func besides(p, q int) bool {
+	rows, cols := p%9/3-q%9/3, p%3-q%3
+	return rows*rows+cols*cols == 1
+}
+
+func (w *writer) pairs(before, gained parts, end moment) {
+	s := Step{Step: Pair}
+	path := w.between(end)
+	var rests []state
+	for _, now := range path {
+		for _, done := range cfopRest(now) {
+			if done&before == before {
+				rests = append(rests, now)
+			}
+		}
+	}
+	for slot := range pairCorner {
+		if gained&(1<<slot) == 0 {
+			continue
+		}
+		s.Parts = append(s.Parts, w.plan.pairName(slot))
+		if gained.count() > 1 {
+			continue
+		}
+		start := path[0]
+		if stuck := stuckIn(start, slot); stuck != "" {
+			s.Notes = append(s.Notes, "started with the "+stuck+" in another slot")
+		}
+		for _, now := range rests {
+			if c, ok := pairCase(now, slot); ok {
+				s.Case = c.ID
+				break
+			}
+		}
+		if len(rests) > 0 {
+			last := rests[len(rests)-1]
+			cornerHome, edgeHome := home(last, pairCorner[slot]), home(last, pairEdge[slot])
+			if cornerHome != edgeHome {
+				piece := map[bool]string{true: "edge", false: "corner"}[cornerHome]
+				s.Notes = append(s.Notes, "keyhole: only the "+piece+" went in last")
+			}
+		}
+	}
+	if len(s.Parts) > 1 {
+		s.Notes = append(s.Notes, "finished at the same moment")
+	}
+	w.add(s, end)
+}
+
+// stuckIn names the pieces of a pair that sit in some other slot.
+func stuckIn(s state, slot int) string {
+	where := s.inverse()
+	var stuck []string
+	inOther := func(piece []int, slots [4][]int) bool {
+		for other, positions := range slots {
+			for _, p := range positions {
+				if other != slot && int(where[piece[0]]) == p {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if inOther(pairCorner[slot], pairCorner) {
+		stuck = append(stuck, "corner")
+	}
+	if inOther(pairEdge[slot], pairEdge) {
+		stuck = append(stuck, "edge")
+	}
+	return strings.Join(stuck, " and ")
+}
+
+// lastLayer closes an OLL, PLL or CMLL. Each time the finished parts came back
+// together the cube stood at a case; more than one such case is more than one
+// look, unless only the top was turned in between.
+func (w *writer) lastLayer(name string, needs parts, lookup func(state) (Case, bool), end moment) {
+	var met []state
+	for _, now := range w.between(end) {
+		for _, done := range w.plan.rest(now) {
+			if done&needs != needs {
+				continue
+			}
+			if name == CMLL {
+				now = squared(now)
+			}
+			if len(met) == 0 || !sameButTop(met[len(met)-1], now, name == CMLL) {
+				met = append(met, now)
+			}
+		}
+	}
+	s := Step{Step: name}
+	for _, now := range met {
+		label := "no known case"
+		if c, ok := lookup(now); ok {
+			label = c.ID
+		}
+		s.Looks = append(s.Looks, label)
+	}
+	if len(s.Looks) > 0 {
+		s.Case = s.Looks[0]
+	}
+	if len(s.Looks) == 1 {
+		s.Looks = nil
+	}
+	if name == OLL && len(met) > 0 && topCross(met[0]) {
+		s.Notes = append(s.Notes, "edges already oriented")
+	}
+	w.add(s, end)
+}
+
+func topCross(s state) bool {
+	for _, p := range []int{1, 3, 5, 7} {
+		if faceOf(int(s[at(u, p/3, p%3)])) != u {
+			return false
+		}
+	}
+	return true
+}
+
+func sameButTop(a, b state, cornersOnly bool) bool {
+	for n := 0; n < 4; n++ {
+		same := a == b
+		if cornersOnly {
+			same = true
+			for p := range a {
+				if topCorners[p] && a[p] != b[p] {
+					same = false
+				}
+			}
+		}
+		if same {
+			return true
+		}
+		a = mul(a, upTurn)
+	}
+	return false
+}
+
+// squared holds a Roux state by its blocks, whatever the middle layer does.
+func squared(s state) state {
+	for n, slide := range slides {
+		if placedAs(s, slide, leftSet) && placedAs(s, slide, rightSet) {
+			return mul(s, slides[(4-n)%4])
+		}
+	}
+	return s
+}
+
+func (w *writer) roux(c chain) {
+	done := parts(0)
+	named := []struct {
+		name string
+		part parts
+	}{{CMLL, corners}, {EO, edgeFlips}, {Sides, sideEdges}, {LastFour, everything}}
+	for i, point := range c.points {
+		gained := point.done &^ done
+		used := false // the first step finished here takes the turns; the rest are skips
+		if i == 0 {
+			s := Step{Step: FirstBlock, Parts: w.block(gained), Skip: point.token == 0}
+			w.add(s, point.moment)
+			used = true
+		} else if gained&bothBlocks != 0 {
+			w.add(Step{Step: NextBlock, Parts: w.block(gained)}, point.moment)
+			used = true
+		}
+		for _, next := range named {
+			switch {
+			case gained&next.part == 0:
+			case used:
+				w.skip(next.name)
+			case next.part == corners:
+				w.lastLayer(CMLL, bothBlocks, cmllCase, point.moment)
+				used = true
+			default:
+				w.add(Step{Step: next.name}, point.moment)
+				used = true
+			}
+		}
+		done = point.done
+	}
+}
+
+func (w *writer) block(gained parts) []string {
+	side := l
+	if gained&leftBlock == 0 {
+		side = r
+	}
+	return []string{w.plan.colour(side), w.plan.colour(d)}
+}
+
+// finish gives the last step any closing top turns and rotations, and marks
+// whatever is left as unread.
+func (w *writer) finish() {
+	last := &w.steps[len(w.steps)-1]
+	if last.Step == PLL {
+		topped := false
+		for _, m := range w.all {
+			if m.time() <= w.at.time() {
+				continue
+			}
+			if !solvedButTop(view(m.state, w.plan.hold)) {
+				break
+			}
+			if m.state.solved() {
+				last.End, w.at = m.token, m
+				last.Shared, topped = false, true
+			}
+		}
+		if topped {
+			last.Notes = append(last.Notes, "ends with a top turn")
+		}
+	}
+	if w.at.token == w.tokens {
+		if last.Step == PLL && !w.at.state.solved() {
+			last.Notes = append(last.Notes, "stops one top turn short")
+		}
+		return
+	}
+	still := true
+	for _, m := range w.all {
+		if m.time() > w.at.time() && m.state != w.at.state {
+			still = false
+		}
+	}
+	if still {
+		last.End, w.at.token = w.tokens, w.tokens
+		return
+	}
+	note := "no step finishes in these turns"
+	if w.at.state.solved() {
+		note = "turns after the cube was solved"
+	}
+	w.steps = append(w.steps, Step{Step: Unread, Start: w.at.token, End: w.tokens, Notes: []string{note}})
+}
+
+// Text sets out a reading one step a line, with the turns each step used.
+func (r Reading) Text(solve []cube.Move) string {
+	var out strings.Builder
+	for _, s := range r.Steps {
+		name := s.Step
+		if len(s.Parts) > 0 {
+			name += " " + strings.Join(s.Parts, ", ")
+		}
+		if s.Case != "" {
+			name += " " + s.Case
+		}
+		if s.Skip {
+			name += " (skip)"
+		}
+		turns := cube.FormatMoves(solve[s.Start:s.End])
+		if s.Shared {
+			turns += " (last turn shared)"
+		}
+		if s.Cancelled {
+			turns += " (a closing turn cancelled)"
+		}
+		fmt.Fprintf(&out, "%d-%d | %s | %s", s.Start, s.End, name, turns)
+		notes := append([]string(nil), s.Notes...)
+		if len(s.Looks) > 0 {
+			notes = append(notes, "looks: "+strings.Join(s.Looks, ", then "))
+		}
+		if len(notes) > 0 {
+			out.WriteString(" | " + strings.Join(notes, "; "))
+		}
+		out.WriteByte('\n')
+	}
+	return out.String()
+}

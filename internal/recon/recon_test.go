@@ -1,0 +1,419 @@
+package recon
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/ehrlich-b/cube/internal/cube"
+)
+
+const data = "../../testdata/recon/"
+
+func readLines[T any](t *testing.T, name string) (out []T) {
+	t.Helper()
+	file, err := os.Open(data + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	lines := bufio.NewScanner(file)
+	lines.Buffer(nil, 1<<20)
+	for lines.Scan() {
+		var one T
+		in := json.NewDecoder(bytes.NewReader(lines.Bytes()))
+		in.DisallowUnknownFields()
+		if err := in.Decode(&one); err != nil {
+			t.Fatalf("%s line %d: %v", name, len(out)+1, err)
+		}
+		out = append(out, one)
+	}
+	if err := lines.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func parse(t *testing.T, text string) []cube.Move {
+	t.Helper()
+	moves, err := ParseSolve(text)
+	if err != nil {
+		t.Fatalf("%q: %v", text, err)
+	}
+	return moves
+}
+
+// after is the engine's cube, not this package's, after some turns.
+func after(t *testing.T, moves ...[]cube.Move) *cube.Cube {
+	t.Helper()
+	c := cube.NewCube(3)
+	for _, part := range moves {
+		if err := c.ApplyMoves(part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return c
+}
+
+// upright turns a solver cube back to yellow top, blue front.
+func upright(t *testing.T, c *cube.Cube) *cube.Cube {
+	t.Helper()
+	for _, roll := range []string{"", "x", "x2", "x'", "z", "z'"} {
+		for _, spin := range []string{"", "y", "y2", "y'"} {
+			held := cube.NewCube(3)
+			for f := range held.Faces {
+				for r := range held.Faces[f] {
+					copy(held.Faces[f][r], c.Faces[f][r])
+				}
+			}
+			held.ApplyMoves(parse(t, roll+" "+spin))
+			if held.Faces[cube.Up][1][1] == cube.Yellow && held.Faces[cube.Front][1][1] == cube.Blue {
+				return held
+			}
+		}
+	}
+	t.Fatal("no such grip")
+	return nil
+}
+
+// The truth is checked with the engine's own step tests: every solve ends
+// solved, and every step's end really is that step's finish and not before.
+func TestGeneratedCFOP(t *testing.T) {
+	t.Parallel()
+	records := readLines[Record](t, "cfop-2000.jsonl")
+	if len(records) != 2000 {
+		t.Fatalf("%d solves, want 2000", len(records))
+	}
+	names := [4]string{"blue-red", "blue-orange", "green-orange", "green-red"}
+	for i, r := range records {
+		if r.ID != i+1 || r.Method != "cfop" {
+			t.Fatalf("line %d: id %d method %s", i+1, r.ID, r.Method)
+		}
+		scramble, solve := parse(t, r.Scramble), parse(t, r.Solve)
+		if after(t, scramble).IsSolved() || !after(t, scramble, solve).IsSolved() {
+			t.Fatalf("solve %d does not solve its scramble", r.ID)
+		}
+		var filled []string
+		at := 0
+		for n, s := range r.Steps {
+			if s.Start != at || s.End < s.Start || s.Skip && s.Case != "" {
+				t.Fatalf("solve %d step %d is out of order: %+v", r.ID, n, s)
+			}
+			at = s.End
+			now := upright(t, after(t, scramble, solve[:s.End]))
+			filled = append(filled, s.Pairs...)
+			for slot, name := range names {
+				if cube.F2LSlotSolved(now, slot) != slices.Contains(filled, name) {
+					t.Fatalf("solve %d step %d: pair %s is not as recorded", r.ID, n, name)
+				}
+			}
+			if !cube.WhiteCrossSolved(now) || (s.Step == OLL || s.Step == PLL) && !cube.OLLSolved(now) {
+				t.Fatalf("solve %d: %s is not finished at %d", r.ID, s.Step, s.End)
+			}
+		}
+		if at != len(solve) || len(filled) != 4 {
+			t.Fatalf("solve %d: steps cover %d of %d turns and %d pairs", r.ID, at, len(solve), len(filled))
+		}
+	}
+}
+
+func TestGeneratedRoux(t *testing.T) {
+	t.Parallel()
+	for _, r := range readLines[Record](t, "roux-200.jsonl") {
+		scramble, solve := parse(t, r.Scramble), parse(t, r.Solve)
+		if !after(t, scramble, solve).IsSolved() {
+			t.Fatalf("solve %d does not solve its scramble", r.ID)
+		}
+		at := 0
+		for _, s := range r.Steps {
+			if s.Start != at {
+				t.Fatalf("solve %d: gap at %d", r.ID, at)
+			}
+			at = s.End
+		}
+		if at != len(solve) {
+			t.Fatalf("solve %d: steps cover %d of %d turns", r.ID, at, len(solve))
+		}
+	}
+}
+
+func TestGenerateIsRepeatable(t *testing.T) {
+	t.Parallel()
+	for method, file := range map[string]string{"cfop": "cfop-2000.jsonl", "roux": "roux-200.jsonl"} {
+		want, err := os.ReadFile(data + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got bytes.Buffer
+		if err := Generate(&got, method, 10, 1223); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.HasPrefix(want, got.Bytes()) {
+			t.Errorf("%s: the first 10 solves differ from %s", method, file)
+		}
+	}
+	if Generate(&bytes.Buffer{}, "zz", 1, 1) == nil || Generate(&bytes.Buffer{}, "cfop", 0, 1) == nil {
+		t.Error("accepted an unknown method or an empty count")
+	}
+}
+
+// compare reports how a reading differs from the truth, or "".
+func compare(r Record, got Reading) string {
+	if got.Method != r.Method || !got.Solved {
+		return fmt.Sprintf("method %q solved %v", got.Method, got.Solved)
+	}
+	if len(got.Steps) != len(r.Steps) {
+		return fmt.Sprintf("%d steps, want %d", len(got.Steps), len(r.Steps))
+	}
+	for i, want := range r.Steps {
+		s := got.Steps[i]
+		if s.Step != want.Step || s.Start != want.Start || s.End != want.End || s.Skip != want.Skip || s.Shared || s.Cancelled {
+			return fmt.Sprintf("step %d is %+v, want %+v", i+1, s, want)
+		}
+		if want.Step == Cross || want.Step == Pair {
+			pairs := s.Parts
+			if s.Step == Cross {
+				pairs = pairs[1:]
+			}
+			if strings.Join(pairs, " ") != strings.Join(want.Pairs, " ") {
+				return fmt.Sprintf("step %d pairs %v, want %v", i+1, pairs, want.Pairs)
+			}
+		}
+		if (want.Step == OLL || want.Step == PLL) && s.Case != want.Case {
+			return fmt.Sprintf("step %d case %s, want %s", i+1, s.Case, want.Case)
+		}
+	}
+	return ""
+}
+
+// The reader never sees the truth; it must find the same steps from the turns.
+func TestReaderMatchesTruth(t *testing.T) {
+	t.Parallel()
+	for _, file := range []string{"cfop-2000.jsonl", "roux-200.jsonl"} {
+		records := readLines[Record](t, file)
+		wrong := 0
+		for _, r := range records {
+			got, err := ReadText(r.Scramble, r.Solve)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := compare(r, got); diff != "" {
+				if wrong++; wrong <= 5 {
+					t.Errorf("%s solve %d: %s", file, r.ID, diff)
+				}
+			}
+		}
+		t.Logf("%s: %d of %d read as made", file, len(records)-wrong, len(records))
+	}
+}
+
+// Where the solver began its pair algorithm, the pair stands in the case the
+// solver looked up.
+func TestPairCasesMatchTruth(t *testing.T) {
+	t.Parallel()
+	names := []string{"blue-red", "blue-orange", "green-orange", "green-red"}
+	checked := 0
+	for _, r := range readLines[Record](t, "cfop-2000.jsonl") {
+		all, err := moments(parse(t, r.Scramble), parse(t, r.Solve))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range r.Steps {
+			if s.Step != Pair || len(s.Pairs) != 1 {
+				continue
+			}
+			for _, m := range all {
+				if m.inside || m.token != s.CaseAt {
+					continue
+				}
+				c, ok := pairCase(m.state, slices.Index(names, s.Pairs[0]))
+				if !ok || c.ID != s.Case {
+					t.Fatalf("solve %d at %d: %v, want %s", r.ID, s.CaseAt, c, s.Case)
+				}
+				checked++
+			}
+		}
+	}
+	t.Logf("%d pair cases agree", checked)
+}
+
+func TestPairNumbers(t *testing.T) {
+	for i, text := range pairAlgorithms {
+		id := fmt.Sprintf("F2L-%d", i+1)
+		if err := cube.VerifyStandardCase(cube.Algorithm{Moves: text}, id); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if n := len(tables().f2l); n != 36*4+5 {
+		t.Errorf("%d pair states, want 36 cases at 4 top turns and 5 wholly in the slot", n)
+	}
+}
+
+// Every last-layer state must have exactly one name: 216 orientations and 288
+// placements, less the finished ones.
+func TestLastLayerNamesAreComplete(t *testing.T) {
+	if n := len(tables().oll); n != 215 {
+		t.Errorf("%d OLL states, want 215", n)
+	}
+	if n := len(tables().pll); n != 288-4 {
+		t.Errorf("%d PLL states, want 284", n)
+	}
+	if n := len(tables().cmll); n != 27 {
+		t.Errorf("%d CMLL corner patterns, want 27", n)
+	}
+}
+
+// The same solve held, written and merged differently must read the same.
+func TestReadingIgnoresGripAndSpelling(t *testing.T) {
+	t.Parallel()
+	spelling := strings.NewReplacer("Rw", "r", "Lw", "l", "Uw", "u", "Dw", "d", "Fw", "f", "Bw", "b")
+	for _, file := range []string{"cfop-2000.jsonl", "roux-200.jsonl"} {
+		for _, r := range readLines[Record](t, file)[:200] {
+			random := rand.New(rand.NewPCG(7, uint64(r.ID)))
+			solve := parse(t, r.Solve)
+			plain, err := Read(parse(t, r.Scramble), solve)
+			if err != nil {
+				t.Fatal(err)
+			}
+			held, places := regrip(random, solve)
+			got, err := ReadText(r.Scramble, "("+spelling.Replace(cube.FormatMoves(held))+") // done")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Steps) != len(plain.Steps) {
+				t.Fatalf("%s solve %d regripped: %d steps, want %d", file, r.ID, len(got.Steps), len(plain.Steps))
+			}
+			for i, s := range got.Steps {
+				want := plain.Steps[i]
+				last := i == len(got.Steps)-1
+				if s.Step != want.Step || s.Case != want.Case || strings.Join(s.Parts, " ") != strings.Join(want.Parts, " ") || !last && !want.Skip && s.End != places[want.End] {
+					t.Fatalf("%s solve %d regripped: %+v, want %+v", file, r.ID, s, want)
+				}
+			}
+		}
+	}
+}
+
+// regrip slips in random rotations and respells every later turn to suit, so
+// the same layers move. places maps old token counts to new ones, before any
+// rotation slipped in there.
+func regrip(random *rand.Rand, solve []cube.Move) (out []cube.Move, places []int) {
+	grip := identity()
+	words := []string{}
+	for _, word := range strings.Fields("U D L R F B Uw Dw Lw Rw Fw Bw M E S x y z") {
+		words = append(words, word, word+"2", word+"'")
+	}
+	spell := func(turn state) cube.Move {
+		for _, word := range words {
+			if mustTurn(word) == turn {
+				m, _ := cube.ParseMove(word)
+				return m
+			}
+		}
+		panic("no spelling")
+	}
+	places = append(places, 0)
+	for _, m := range solve {
+		if random.IntN(5) == 0 {
+			word := []string{"x", "y", "z", "x'", "y2", "z2"}[random.IntN(6)]
+			grip = mul(grip, mustTurn(word))
+			move, _ := cube.ParseMove(word)
+			out = append(out, move)
+		}
+		turn, err := turnState(m)
+		if err != nil {
+			panic(err)
+		}
+		out = append(out, spell(view(turn, grip)))
+		places = append(places, len(out))
+	}
+	return out, places
+}
+
+// sameSteps compares names, pairs, skips and last-layer cases, not places.
+func sameSteps(r Record, got Reading) bool {
+	if got.Method != r.Method || len(got.Steps) != len(r.Steps) {
+		return false
+	}
+	for i, want := range r.Steps {
+		s := got.Steps[i]
+		if s.Step != want.Step || s.Skip != want.Skip || s.Step == Pair && !slices.Equal(s.Parts, want.Pairs) ||
+			(s.Step == OLL || s.Step == PLL) && s.Case != want.Case {
+			return false
+		}
+	}
+	return true
+}
+
+// Merging turns across steps hides a step's end inside a turn, or removes the
+// turns around it altogether. The same steps must still be found in nearly
+// every solve; the rest lost two or more turns in a row, and the state at the
+// step's end is nowhere near the turns that are left.
+func TestMergedTurns(t *testing.T) {
+	t.Parallel()
+	same, hidden, touched := 0, 0, 0
+	for _, r := range readLines[Record](t, "cfop-2000.jsonl") {
+		merged := cube.OptimizeMoves(parse(t, r.Solve))
+		got, err := Read(parse(t, r.Scramble), merged)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Solved || got.Method != "cfop" {
+			t.Fatalf("solve %d merged: %q", r.ID, got.Method)
+		}
+		if len(merged) < len(parse(t, r.Solve)) {
+			touched++
+		}
+		if sameSteps(r, got) {
+			same++
+			if slices.ContainsFunc(got.Steps, func(s Step) bool { return s.Shared || s.Cancelled }) {
+				hidden++
+			}
+		}
+	}
+	t.Logf("2000 solves, %d shortened by merging: %d read with the same steps, %d of them with an end merging had hidden", touched, same, hidden)
+	if same < 1950 || hidden < 100 {
+		t.Errorf("merged solves read correctly: %d of 2000, %d with hidden ends", same, hidden)
+	}
+}
+
+// Solves by other means must not be dressed up as CFOP or Roux: a two-phase
+// computer solve, and a scramble simply undone.
+func TestOtherMethodsAreRefused(t *testing.T) {
+	t.Parallel()
+	solver, err := cube.GetSolver("kociemba")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 540; i++ {
+		scramble := parse(t, randomScramble(rand.New(rand.NewPCG(99, uint64(i)))))
+		var solve []cube.Move
+		if i < 40 {
+			result, err := solver.Solve(after(t, scramble))
+			if err != nil {
+				t.Fatal(err)
+			}
+			solve = result.Solution
+		} else {
+			for _, m := range slices.Backward(scramble) {
+				if !m.Double {
+					m.Clockwise = !m.Clockwise
+				}
+				solve = append(solve, m)
+			}
+		}
+		got, err := Read(scramble, solve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Method != "" || !got.Solved || len(got.Steps) != 1 || got.Steps[0].Step != Unread {
+			t.Errorf("%s | %s\n%s", cube.FormatMoves(scramble), cube.FormatMoves(solve), got.Text(solve))
+		}
+	}
+}

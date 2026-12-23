@@ -22,6 +22,7 @@ func init() {
 	rootCmd.AddCommand(verifyCmd)
 	rootCmd.AddCommand(showCmd)
 	rootCmd.AddCommand(lookupCmd)
+	rootCmd.AddCommand(genSolvesCmd, reconCmd)
 	// optimizeCmd and findCmd register themselves in their own init() functions
 	// (optimize.go, find.go); registering them here too would duplicate them.
 }
