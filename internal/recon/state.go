@@ -164,7 +164,7 @@ func byCenters(s state) state {
 
 func (s state) solved() bool { return s == identity() }
 
-var brackets = strings.NewReplacer("(", " ", ")", " ", "[", " ", "]", " ", "’", "'", "‘", "'", "`", "'", ",", " ")
+var brackets = strings.NewReplacer("(", " ", ")", " ", "[", " ", "]", " ", "’", "'", "′", "'", "‘", "'", "`", "'", ",", " ")
 var lowerWide = regexp.MustCompile(`^([0-9]*)([rludfb])(['0-9]*)$`)
 var comment = regexp.MustCompile(`//[^\n]*`)
 

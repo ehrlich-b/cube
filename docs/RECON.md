@@ -167,15 +167,34 @@ Three limits keep this from inventing steps:
 - A hidden moment must lead to a later step. Nothing after it, no name.
 
 When several turns in a row vanish, the true end is out of sight, and the reader
-gives the best reading of what is left. That can be:
+gives the best reading of what is left. That goes wrong in two ways.
 
-- two steps read as one, or a step read as a skip because it was swallowed;
-- the end placed at another state that also finishes the step. The pair is then
-  a turn or more shorter, and the OLL that follows has another name.
+**Two steps read as one.** The first swallows the second, which then reads as a
+skip, or as an x-cross or two pairs at once. The turns alone cannot tell this
+from a real one, so every such reading carries a caution. To write it, the
+reader puts cancelled turns back at each moment of the stretch: up to three, or
+two when a pair joined the cross or another pair, since three turns take out any
+pair. The caution says one of two things:
 
-Each such reading is true of the turns as written, but it may not be what the
-solver had in mind. So trust a *shared* or *cancelled* end less than one the
-solve stood in.
+- *may be more than one step*: with those turns back, the cube stands with only
+  some of the steps done. The caution names what would be left to do.
+- *right unless more than 3 turns cancelled out here*: nothing was found.
+
+Solve 21 of `cfop-2000.jsonl`, with its cancelling turns merged, is OLL-5 and
+then PLL-Gd. The reading loses the PLL and says so:
+
+```
+34-54 | oll OLL-5 | F R U R' U' F' L F U F' L' B2 Uw' B U' B' U B' Uw B2 | looks: OLL-5, then OLL-45; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with oll done and PLL-Gd to do
+54-54 | pll (skip) | CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with oll done and PLL-Gd to do
+```
+
+**The same steps, one ended elsewhere.** The written turns also pass through
+another state that finishes the step. The pair is then a turn or more shorter,
+and the case after it has another name. That name is right for the state the
+solve stood in, but it may not be the case the solver saw. A *shared* or
+*cancelled* mark is often a sign of it, but not always, and there is no caution
+for it: a search near the path finds another such state in almost half of the
+solves that were read correctly.
 
 This cuts both ways. A last pair inserted to force an OLL skip can be
 turn-for-turn the same as an insertion and an OLL with a cancelled turn. The
@@ -222,7 +241,7 @@ A cross with a pair already joined, four pairs, and one OLL look. The PLL algori
 An x-cross: blue-orange was home when the cross first stood. Only three pair steps follow.
 
 ```recon cfop-2000 191
-0-5 | cross white, blue-orange | B' L' F' B2 D | x-cross
+0-5 | cross white, blue-orange | B' L' F' B2 D | x-cross; CAUTION: right unless more than 2 turns cancelled out here
 5-14 | pair green-orange F2L-12 | U Dw L' U2 L Dw' L U L'
 14-19 | pair green-red F2L-1 | U2 U B U' B'
 19-28 | pair blue-red F2L-22 | U2 U2 F' U' F U' F' U F
@@ -233,7 +252,7 @@ An x-cross: blue-orange was home when the cross first stood. Only three pair ste
 An x-cross, with a second pair joined on top but not yet in. That pair is its own step.
 
 ```recon cfop-2000 1034
-0-6 | cross white, blue-red | B' U' F2 B' L2 R | x-cross; blue-orange pair already joined
+0-6 | cross white, blue-red | B' U' F2 B' L2 R | x-cross; blue-orange pair already joined; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with only the cross done
 6-10 | pair blue-orange F2L-2 | U' L' U L
 10-19 | pair green-red F2L-8 | U2 U R' U2 R U R' U2 R
 19-28 | pair green-orange F2L-8 | U' U B' U2 B U B' U2 B
@@ -248,8 +267,8 @@ Both pieces of the second pair were stuck in other slots. The case is the one me
 7-18 | pair blue-red F2L-28 | R U' R' U' F' U2 F U' F' U F
 18-30 | pair green-orange F2L-9 | B U' B' U' U B' U' B U' B' U' B | started with the corner and edge in another slot
 30-39 | pair blue-orange F2L-7 | U' U' F U2 F' U' F U2 F'
-39-48 | pair green-red F2L-20 | U2 U' R' U2 R U' R' U R
-48-48 | oll (skip)
+39-48 | pair green-red F2L-20 | U2 U' R' U2 R U' R' U R | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
+48-48 | oll (skip) | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
 48-62 | pll PLL-T | L U L' U' L' B L2 U' L' U' L U L' B'
 ```
 
@@ -262,7 +281,7 @@ OLL left the cube solved: PLL skip. OLL-39 was done as two algorithms, and the c
 30-41 | pair blue-orange F2L-5 | B U B' U' F U F' U' F U2 F' | started with the edge in another slot
 41-49 | pair green-red F2L-28 | B U B' U' U' R' U R
 49-62 | oll OLL-39 | F U F' U F U2 F' Fw R U R' U' Fw' | looks: OLL-39, then OLL-44
-62-62 | pll (skip)
+62-62 | pll (skip) | CAUTION: right unless more than 3 turns cancelled out here
 ```
 
 Two looks in OLL. The step keeps the name of the case it began from.
@@ -286,7 +305,7 @@ The `y` between the second and third pair belongs to the third. `Dw` inside a pa
 23-32 | pair green-red F2L-17 | y U B U2 B' U' B U B'
 32-41 | pair blue-red F2L-21 | U' U2 R U R' U R U' R'
 41-48 | oll OLL-27 | F U F' U F U2 F' | edges already oriented
-48-48 | pll (skip)
+48-48 | pll (skip) | CAUTION: right unless more than 3 turns cancelled out here
 ```
 
 OLL ends before the `x'`, which only changes the grip, so it opens PLL.
@@ -308,8 +327,8 @@ OLL skip. The `U'` after the last pair belongs to PLL.
 6-14 | pair green-red F2L-7 | U' B U2 B' U' B U2 B'
 14-23 | pair blue-orange F2L-12 | U Dw F' U2 F Dw' F U F'
 23-34 | pair green-orange F2L-24 | R U' R' U B' U' B U B' U2 B
-34-46 | pair blue-red F2L-24 | R U' R' U U2 F' U' F U' F' U F
-46-46 | oll (skip)
+34-46 | pair blue-red F2L-24 | R U' R' U U2 F' U' F U' F' U F | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
+46-46 | oll (skip) | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
 46-59 | pll PLL-Ga | U' R2 Uw R' U R' U' R Uw' R2 F' U F
 ```
 
@@ -340,7 +359,7 @@ The corners were right when the second block ended: CMLL skip.
 ```recon roux-200 120
 0-8 | first block orange, white | U' D' B D R' F2 U2 D'
 8-19 | second block red, white | x U2 Rw2 U2 R U2 R' U' Rw U' R
-19-19 | cmll (skip)
+19-19 | cmll (skip) | CAUTION: right unless more than 3 turns cancelled out here
 19-22 | eo | M U M
 22-28 | left-right | U' M U2 M U M2
 28-32 | last four | U' M U2 M
@@ -351,8 +370,8 @@ The six edges were all oriented after CMLL: EO skip.
 ```recon roux-200 62
 0-7 | first block orange, white | D L' R' F' B' L2 U
 7-18 | second block red, white | x U Rw2 U M' U' R U' R2 U2 R'
-18-34 | cmll CMLL-U | U' F' Rw U R' U' Rw' F R U' Fw' L' U' L U Fw | looks: CMLL-U, then CMLL-U
-34-34 | eo (skip)
+18-34 | cmll CMLL-U | U' F' Rw U R' U' Rw' F R U' Fw' L' U' L U Fw | looks: CMLL-U, then CMLL-U; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with cmll done
+34-34 | eo (skip) | CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with cmll done
 34-37 | left-right | M2 U' M2
 37-43 | last four | U' M2 U2 M U2 M
 ```
@@ -363,8 +382,8 @@ The turn that finished EO also put both side edges right: left-right skip. The `
 0-8 | first block orange, white | U D2 R2 F' L' D' B U'
 8-18 | second block red, white | x U R M U Rw U' M2 U' R2
 18-30 | cmll CMLL-AS | U R' F R U R' F' R y' R U' R'
-30-32 | eo | y M
-32-32 | left-right (skip)
+30-32 | eo | y M | CAUTION: may be more than one step: with 1 cancelled turn put back, the cube stands with eo done
+32-32 | left-right (skip) | CAUTION: may be more than one step: with 1 cancelled turn put back, the cube stands with eo done
 32-35 | last four | U' M2 U2
 ```
 
@@ -387,7 +406,8 @@ each with its answer and one line of why.
 
 Results, counting a solve as right only if every step, start, end and skip
 matches the solver's own. Merged solves have no true ends left to compare, so
-there it means the same steps, the same pairs and the same OLL and PLL names:
+there it means the same steps, the same pairs and the same OLL and PLL names.
+F2L names are not part of the count; they are checked apart, below.
 
 | Solves | Right |
 | --- | --- |
@@ -399,8 +419,17 @@ there it means the same steps, the same pairs and the same OLL and PLL names:
 
 - The Roux miss is a refusal, not a wrong name. CMLL and left-right were both
   skipped, which leaves only four separate moments.
-- Of the 47 merged misses, 19 read a skip, 15 join the cross with a pair or two
-  pairs together, and 13 keep the same steps but end one at another state.
+- Of the 47 merged misses, 34 read two steps as one. All 34 say *may be more than
+  one step*, and where a PLL was lost the caution names it. The other 13 keep the
+  same steps but end one at another state; one of them has no mark at all.
+- On seed 79 merged, 1,932 of 2,000 CFOP solves are right. Of the 68 misses, 52
+  read two steps as one: 47 say *may be more than one step* and 5 say *right
+  unless*. The other 16 end a step elsewhere, 9 of them with no mark.
+- A caution is not a verdict. Of the 2,000 solves as written, 50 have a real skip
+  or x-cross: 11 say *may be more than one step* and 39 say *right unless*.
+- The engine confirms all 7,988 F2L names the reader gives. 1,890 of them differ
+  from the name in the file. The reader names the case where the step starts;
+  the file has the case the solver looked up after its set-up turns (`case_at`).
 - 40 Kociemba solutions and 500 scrambles simply undone all come back `unread`.
 
 These solves are cleaner than a person's. They have no wrong turns and few

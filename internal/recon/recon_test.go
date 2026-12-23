@@ -61,17 +61,22 @@ func after(t *testing.T, moves ...[]cube.Move) *cube.Cube {
 	return c
 }
 
+func copied(c *cube.Cube) *cube.Cube {
+	out := cube.NewCube(3)
+	for f := range out.Faces {
+		for r := range out.Faces[f] {
+			copy(out.Faces[f][r], c.Faces[f][r])
+		}
+	}
+	return out
+}
+
 // upright turns a solver cube back to yellow top, blue front.
 func upright(t *testing.T, c *cube.Cube) *cube.Cube {
 	t.Helper()
 	for _, roll := range []string{"", "x", "x2", "x'", "z", "z'"} {
 		for _, spin := range []string{"", "y", "y2", "y'"} {
-			held := cube.NewCube(3)
-			for f := range held.Faces {
-				for r := range held.Faces[f] {
-					copy(held.Faces[f][r], c.Faces[f][r])
-				}
-			}
+			held := copied(c)
 			held.ApplyMoves(parse(t, roll+" "+spin))
 			if held.Faces[cube.Up][1][1] == cube.Yellow && held.Faces[cube.Front][1][1] == cube.Blue {
 				return held
@@ -83,7 +88,8 @@ func upright(t *testing.T, c *cube.Cube) *cube.Cube {
 }
 
 // The truth is checked with the engine's own step tests: every solve ends
-// solved, and every step's end really is that step's finish and not before.
+// solved, and every step's end really is that step's finish. That it is not finished sooner is checked
+// through the reader, in TestReaderMatchesTruth.
 func TestGeneratedCFOP(t *testing.T) {
 	t.Parallel()
 	records := readLines[Record](t, "cfop-2000.jsonl")
@@ -123,6 +129,73 @@ func TestGeneratedCFOP(t *testing.T) {
 	}
 }
 
+// rouxDone says how many of the six Roux steps stand finished, reading the
+// engine's coloured cube in every grip. It shares no code or sticker list with
+// the generator or the reader.
+func rouxDone(t *testing.T, c *cube.Cube) int {
+	t.Helper()
+	if c.IsSolved() { // the last step alone leaves no top turn over
+		return 6
+	}
+	best := 0
+	for _, side := range []string{"", "y", "y2", "y'", "z", "z'"} {
+		for _, roll := range []string{"", "x", "x2", "x'"} {
+			held := copied(c)
+			if err := held.ApplyMoves(parse(t, side+" "+roll)); err != nil {
+				t.Fatal(err)
+			}
+			for range 4 { // the top turned to fit
+				best = max(best, rouxDoneHeld(held))
+				held.ApplyMoves(parse(t, "U"))
+			}
+		}
+	}
+	return best
+}
+
+// rouxDoneHeld counts the steps with the orange block at the left, white down.
+func rouxDoneHeld(c *cube.Cube) int {
+	is := func(f cube.Face, want cube.Color, places ...[2]int) bool {
+		for _, p := range places {
+			if c.Faces[f][p[0]][p[1]] != want {
+				return false
+			}
+		}
+		return true
+	}
+	lower := [][2]int{{1, 0}, {1, 1}, {1, 2}, {2, 0}, {2, 1}, {2, 2}}
+	left, right := [][2]int{{1, 0}, {2, 0}}, [][2]int{{1, 2}, {2, 2}}
+	if !is(cube.Left, cube.Orange, lower...) || !is(cube.Front, cube.Blue, left...) || !is(cube.Back, cube.Green, right...) ||
+		!is(cube.Down, cube.White, [2]int{0, 0}, [2]int{1, 0}, [2]int{2, 0}) {
+		return 0
+	}
+	if !is(cube.Right, cube.Red, lower...) || !is(cube.Front, cube.Blue, right...) || !is(cube.Back, cube.Green, left...) ||
+		!is(cube.Down, cube.White, [2]int{0, 2}, [2]int{1, 2}, [2]int{2, 2}) {
+		return 1
+	}
+	top := [][2]int{{0, 0}, {0, 2}}
+	if !is(cube.Up, cube.Yellow, [2]int{0, 0}, [2]int{0, 2}, [2]int{2, 0}, [2]int{2, 2}) || !is(cube.Left, cube.Orange, top...) ||
+		!is(cube.Right, cube.Red, top...) || !is(cube.Front, cube.Blue, top...) || !is(cube.Back, cube.Green, top...) {
+		return 2
+	}
+	for _, face := range []cube.Face{cube.Up, cube.Down} {
+		for _, row := range c.Faces[face] {
+			for _, colour := range row {
+				if colour != cube.Yellow && colour != cube.White {
+					return 3
+				}
+			}
+		}
+	}
+	if !is(cube.Left, cube.Orange, [2]int{0, 1}) || !is(cube.Right, cube.Red, [2]int{0, 1}) ||
+		!is(cube.Up, cube.Yellow, [2]int{1, 0}, [2]int{1, 2}) {
+		return 4
+	}
+	return 5
+}
+
+// Every recorded Roux step is finished at its end, and not before its last
+// turn, by the engine's colours.
 func TestGeneratedRoux(t *testing.T) {
 	t.Parallel()
 	for _, r := range readLines[Record](t, "roux-200.jsonl") {
@@ -130,12 +203,23 @@ func TestGeneratedRoux(t *testing.T) {
 		if !after(t, scramble, solve).IsSolved() {
 			t.Fatalf("solve %d does not solve its scramble", r.ID)
 		}
+		if len(r.Steps) != 6 {
+			t.Fatalf("solve %d has %d steps, want 6", r.ID, len(r.Steps))
+		}
 		at := 0
-		for _, s := range r.Steps {
-			if s.Start != at {
-				t.Fatalf("solve %d: gap at %d", r.ID, at)
+		for i, s := range r.Steps {
+			if s.Start != at || s.Skip != (s.Start == s.End) {
+				t.Fatalf("solve %d: %s is out of order at %d", r.ID, s.Step, at)
 			}
 			at = s.End
+			for end := s.Start; end < s.End; end++ {
+				if n := rouxDone(t, after(t, scramble, solve[:end])); n > i {
+					t.Fatalf("solve %d: %s is finished at %d, recorded at %d", r.ID, s.Step, end, s.End)
+				}
+			}
+			if n := rouxDone(t, after(t, scramble, solve[:s.End])); n <= i {
+				t.Fatalf("solve %d: %s is not finished at %d", r.ID, s.Step, s.End)
+			}
 		}
 		if at != len(solve) {
 			t.Fatalf("solve %d: steps cover %d of %d turns", r.ID, at, len(solve))
@@ -163,7 +247,8 @@ func TestGenerateIsRepeatable(t *testing.T) {
 	}
 }
 
-// compare reports how a reading differs from the truth, or "".
+// compare reports how a reading differs from the truth, or "". F2L names are
+// left to pairNamesHold: the record names those cases after any set-up turns.
 func compare(r Record, got Reading) string {
 	if got.Method != r.Method || !got.Solved {
 		return fmt.Sprintf("method %q solved %v", got.Method, got.Solved)
@@ -192,12 +277,79 @@ func compare(r Record, got Reading) string {
 	return ""
 }
 
+// pairNamesHold checks the F2L names in a reading with the engine: from where
+// the step starts, the algorithm that fixes that number (TestPairNumbers) must
+// put the pair in and keep the cross and the pairs already done. A pair with a
+// piece in another slot is named where it first had a case, so there it must
+// do so from some later point of the step. It returns the names checked, and
+// how many differ from the record, which names the case after any set-up.
+func pairNamesHold(t *testing.T, r Record, got Reading) (checked, differ int) {
+	t.Helper()
+	slots := []string{"blue-red", "blue-orange", "green-orange", "green-red"}
+	scramble, solve := parse(t, r.Scramble), parse(t, r.Solve)
+	var filled []int
+	for i, s := range got.Steps {
+		if s.Step == Cross {
+			for _, name := range s.Parts[1:] {
+				filled = append(filled, slices.Index(slots, name))
+			}
+		}
+		if s.Step != Pair {
+			continue
+		}
+		for _, name := range s.Parts {
+			filled = append(filled, slices.Index(slots, name))
+		}
+		if len(s.Parts) != 1 {
+			continue
+		}
+		differ += btoi(s.Case != r.Steps[i].Case)
+		if s.Case == "" {
+			continue // no name, so nothing to be wrong
+		}
+		var number int
+		if _, err := fmt.Sscanf(s.Case, "F2L-%d", &number); err != nil {
+			t.Fatal(err)
+		}
+		fits := func(c *cube.Cube) bool {
+			for _, spin := range []string{"", "y", "y2", "y'"} {
+				for _, top := range []string{"", "U", "U2", "U'"} {
+					try := copied(c)
+					try.ApplyMoves(parse(t, spin+" "+top+" "+pairAlgorithms[number-1]))
+					try = upright(t, try)
+					good := cube.WhiteCrossSolved(try)
+					for _, slot := range filled {
+						good = good && cube.F2LSlotSolved(try, slot)
+					}
+					if good {
+						return true
+					}
+				}
+			}
+			return false
+		}
+		late := s.Start
+		if strings.Contains(strings.Join(s.Notes, " "), "another slot") {
+			late = s.End - 1
+		}
+		held := false
+		for from := s.Start; from <= late && !held; from++ {
+			held = fits(upright(t, after(t, scramble, solve[:from])))
+		}
+		if !held {
+			t.Errorf("solve %d: %s does not start %s", r.ID, s.Case, cube.FormatMoves(solve[s.Start:s.End]))
+		}
+		checked++
+	}
+	return checked, differ
+}
+
 // The reader never sees the truth; it must find the same steps from the turns.
 func TestReaderMatchesTruth(t *testing.T) {
 	t.Parallel()
 	for _, file := range []string{"cfop-2000.jsonl", "roux-200.jsonl"} {
 		records := readLines[Record](t, file)
-		wrong := 0
+		wrong, names, differ := 0, 0, 0
 		for _, r := range records {
 			got, err := ReadText(r.Scramble, r.Solve)
 			if err != nil {
@@ -207,9 +359,12 @@ func TestReaderMatchesTruth(t *testing.T) {
 				if wrong++; wrong <= 5 {
 					t.Errorf("%s solve %d: %s", file, r.ID, diff)
 				}
+				continue
 			}
+			n, other := pairNamesHold(t, r, got)
+			names, differ = names+n, differ+other
 		}
-		t.Logf("%s: %d of %d read as made", file, len(records)-wrong, len(records))
+		t.Logf("%s: %d of %d read as made; %d F2L names agree with the engine, %d pairs are recorded under the name after set-up", file, len(records)-wrong, len(records), names, differ)
 	}
 }
 
@@ -357,7 +512,13 @@ func sameSteps(r Record, got Reading) bool {
 // sight and the turns that are left allow another reading.
 func TestMergedTurns(t *testing.T) {
 	t.Parallel()
-	same, hidden, touched := 0, 0, 0
+	doc, err := os.ReadFile("../../docs/RECON.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, hidden, touched, quiet := 0, 0, 0, 0
+	// The PLL is lost in these two; the reading must say where it may be.
+	lost := map[int]string{4: "PLL-Jb", 21: "PLL-Gd"}
 	for _, r := range readLines[Record](t, "cfop-2000.jsonl") {
 		merged := cube.OptimizeMoves(parse(t, r.Solve))
 		got, err := Read(parse(t, r.Scramble), merged)
@@ -370,6 +531,27 @@ func TestMergedTurns(t *testing.T) {
 		if len(merged) < len(parse(t, r.Solve)) {
 			touched++
 		}
+		last := got.Steps[len(got.Steps)-1]
+		if want := lost[r.ID]; want != "" && (!last.Skip || !strings.Contains(last.Caution, want) || !strings.Contains(got.Text(merged), "CAUTION: "+last.Caution)) {
+			t.Errorf("solve %d merged hides %s without saying so:\n%s", r.ID, want, got.Text(merged))
+		}
+		if r.ID == 21 {
+			if lines := strings.SplitAfterN(got.Text(merged), "\n", 6); !strings.Contains(string(doc), lines[5]) {
+				t.Errorf("docs/RECON.md does not show solve 21 merged as it reads:\n%s", lines[5])
+			}
+		}
+		joined := false
+		for i, s := range got.Steps {
+			several := s.Skip || (s.Step == Pair || s.Step == Cross) && len(s.Parts) > 1
+			followed := i+1 < len(got.Steps) && got.Steps[i+1].Skip // then the caution may stand there
+			if several && !followed && s.Caution == "" {
+				t.Errorf("solve %d merged: %s finished several things at once without a caution", r.ID, s.Step)
+			}
+			joined = joined || several
+		}
+		if !joined && !sameSteps(r, got) {
+			quiet++ // the same steps, one of them ended at another state
+		}
 		if sameSteps(r, got) {
 			same++
 			if slices.ContainsFunc(got.Steps, func(s Step) bool { return s.Shared || s.Cancelled }) {
@@ -377,9 +559,9 @@ func TestMergedTurns(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("2000 solves, %d shortened by merging: %d read with the same steps, %d of them with an end merging had hidden", touched, same, hidden)
-	if same < 1950 || hidden < 100 {
-		t.Errorf("merged solves read correctly: %d of 2000, %d with hidden ends", same, hidden)
+	t.Logf("2000 solves, %d shortened by merging: %d read with the same steps, %d of them with an end merging had hidden; %d end a step elsewhere without a caution", touched, same, hidden, quiet)
+	if same < 1950 || hidden < 100 || quiet > 15 {
+		t.Errorf("merged solves read correctly: %d of 2000, %d with hidden ends, %d elsewhere without a caution", same, hidden, quiet)
 	}
 }
 
@@ -440,6 +622,7 @@ type Answer struct {
 	Cancelled bool     `json:"cancelled"`
 	Looks     []string `json:"looks"`
 	Notes     []string `json:"notes"`
+	Caution   string   `json:"caution"`
 }
 
 func TestRuleExamples(t *testing.T) {
@@ -469,7 +652,7 @@ func TestRuleExamples(t *testing.T) {
 					t.Errorf("step %d starts at %d, want %d", i+1, s.Start, at)
 				}
 				at = s.End - btoi(s.Shared)
-				have := Answer{cube.FormatMoves(solve[s.Start:s.End]), s.Step, s.Parts, s.Case, s.Skip, s.Shared, s.Cancelled, s.Looks, s.Notes}
+				have := Answer{cube.FormatMoves(solve[s.Start:s.End]), s.Step, s.Parts, s.Case, s.Skip, s.Shared, s.Cancelled, s.Looks, s.Notes, s.Caution}
 				if a, b := fmt.Sprintf("%+v", have), fmt.Sprintf("%+v", want); a != b {
 					t.Errorf("step %d\n got %s\nwant %s", i+1, a, b)
 				}

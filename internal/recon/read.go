@@ -40,6 +40,7 @@ type Step struct {
 	Case      string   `json:"case,omitempty"`  // standard number, or empty when there is none
 	Looks     []string `json:"looks,omitempty"` // cases met on the way, when there was more than one
 	Notes     []string `json:"notes,omitempty"`
+	Caution   string   `json:"caution,omitempty"` // why this may be more than one step
 }
 
 // Reading is what the reader says about a whole solve.
@@ -189,7 +190,8 @@ func (p plan) pairName(slot int) string {
 // writer turns the chain's points into steps.
 type writer struct {
 	plan   plan
-	all    []moment
+	all    []moment // where the solve really stood
+	hidden []moment // those, and the moments inside turns
 	steps  []Step
 	at     moment
 	tokens int
@@ -223,7 +225,7 @@ func (w *writer) between(end moment) []state {
 }
 
 func describe(p plan, c chain, all []moment, tokens int) []Step {
-	w := &writer{plan: p, at: all[0], tokens: tokens}
+	w := &writer{plan: p, hidden: all, at: all[0], tokens: tokens}
 	for _, m := range all {
 		if m.open() {
 			w.all = append(w.all, m)
@@ -241,7 +243,7 @@ func describe(p plan, c chain, all []moment, tokens int) []Step {
 func (w *writer) cfop(c chain) {
 	done := parts(0)
 	for i, point := range c.points {
-		gained := point.done &^ done
+		gained, from, step := point.done&^done, w.at, len(w.steps)
 		if i == 0 {
 			w.cross(c, gained&allPairs)
 		} else if gained&allPairs != 0 {
@@ -261,7 +263,27 @@ func (w *writer) cfop(c chain) {
 				w.lastLayer(PLL, allPairs|oriented, pllCase, point.moment)
 			}
 		}
+		w.doubt(from, step, done, point.done, i == 0)
 		done = point.done
+	}
+}
+
+// doubt puts a caution on a stretch that ended several steps at once: on each
+// of its steps when another end was found, else only on the last.
+func (w *writer) doubt(from moment, step int, before, after parts, first bool) {
+	units := (after &^ before).count()
+	if first && w.plan.method == "cfop" {
+		units++ // the cross itself
+	}
+	if units < 2 || w.at.time() == from.time() {
+		return
+	}
+	text, found := w.caution(from, before, after, first)
+	if !found {
+		step = len(w.steps) - 1
+	}
+	for ; step < len(w.steps); step++ {
+		w.steps[step].Caution = text
 	}
 }
 
@@ -467,7 +489,7 @@ func (w *writer) roux(c chain) {
 		part parts
 	}{{CMLL, corners}, {EO, edgeFlips}, {Sides, sideEdges}, {LastFour, everything}}
 	for i, point := range c.points {
-		gained := point.done &^ done
+		gained, from, step := point.done&^done, w.at, len(w.steps)
 		used := false // the first step finished here takes the turns; the rest are skips
 		if i == 0 {
 			s := Step{Step: FirstBlock, Parts: w.block(gained), Skip: point.token == 0}
@@ -490,6 +512,7 @@ func (w *writer) roux(c chain) {
 				used = true
 			}
 		}
+		w.doubt(from, step, done, point.done, i == 0)
 		done = point.done
 	}
 }
@@ -577,6 +600,9 @@ func (r Reading) Text(solve []cube.Move) string {
 		notes := append([]string(nil), s.Notes...)
 		if len(s.Looks) > 0 {
 			notes = append(notes, "looks: "+strings.Join(s.Looks, ", then "))
+		}
+		if s.Caution != "" {
+			notes = append(notes, "CAUTION: "+s.Caution)
 		}
 		if len(notes) > 0 {
 			out.WriteString(" | " + strings.Join(notes, "; "))
