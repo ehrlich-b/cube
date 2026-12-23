@@ -205,7 +205,7 @@ try{
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
   const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
   page.on('dialog',async dialog=>{errors.push('Unexpected dialog');await dialog.dismiss();});
-  await page.goto(origin);await page.waitForFunction(()=>window.cubeShowcase?.snapshot().state);
+  await page.goto(origin+'/solver.html');await page.waitForFunction(()=>window.cubeShowcase?.snapshot().state);
   assert.equal((await page.evaluate(()=>cubeShowcase.snapshot())).comparison.active,false);
   await page.locator('#demo-control').click();await page.waitForFunction(()=>cubeShowcase.snapshot().ownership.completed);
   const before=await page.evaluate(()=>cubeShowcase.snapshot());

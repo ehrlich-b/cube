@@ -31,7 +31,7 @@ async function current(page) {
 }
 
 async function homepage(page) {
-  await page.goto(origin);
+  await page.goto(origin + '/solver.html');
   const solved = () => page.waitForFunction(() =>
     document.getElementById('status').textContent === 'Solved' && document.getElementById('cube').dataset.solved === 'true');
   await solved();

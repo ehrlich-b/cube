@@ -128,7 +128,7 @@ async function session(width, options = {}) {
       }
     };
   },{delayInitial:options.delayInitial ?? 50,fail:!!options.fail});
-  const page = await context.newPage(); await page.goto(origin);
+  const page = await context.newPage(); await page.goto(origin+'/solver.html');
   return {page,context,errors,width};
 }
 async function closeSession(s,label) {

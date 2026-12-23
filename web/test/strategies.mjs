@@ -75,7 +75,7 @@ try {
     const page=await context.newPage(); const errors=[];
     const stopRecording=check==='A4'&&width===390 ? await recordViewport(context,page,`${evidence}/strategies-390-walkthrough.webm`) : null;
     page.on('pageerror',e=>errors.push(e.message)); page.on('dialog',d=>{errors.push(`dialog: ${d.message()}`);void d.dismiss();});
-    await page.goto(`http://127.0.0.1:${port}/`); await idle(page);
+    await page.goto(`http://127.0.0.1:${port}/solver.html`); await idle(page);
     await page.locator('#lesson-speed').selectOption('60');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal page overflow');
     if(check==='A1'||check==='all') {

@@ -189,7 +189,7 @@ try {
     const page = await context.newPage(), errors = []; page.setDefaultTimeout(20000);
     page.on('pageerror',error => {errors.push(error.message); console.log('PAGE ERROR',error.message);});
     page.on('dialog',async dialog => {errors.push('Unexpected dialog'); await dialog.dismiss();});
-    await page.goto(origin); await idleDemo(page);
+    await page.goto(origin+'/solver.html'); await idleDemo(page);
     await page.evaluate(() => {window.name = 'roundtrip-window';});
     assert.equal((await demoSnap(page)).session.sequence,null);
     await page.screenshot({path:path.join(evidence,`roundtrip-empty-${viewport.width}.png`)});

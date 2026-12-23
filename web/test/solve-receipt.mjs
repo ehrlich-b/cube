@@ -153,7 +153,7 @@ async function session(width,mutation='none', reduced=false) {
   const page=await context.newPage(), errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('dialog',async dialog=>{errors.push('Unexpected dialog');await dialog.dismiss();});
-  await page.goto(origin);
+  await page.goto(origin+'/solver.html');
   return {context,page,errors,width,mutation};
 }
 async function done(s,label) {

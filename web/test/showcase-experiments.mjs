@@ -136,7 +136,7 @@ try {
   const page=await context.newPage(),requests=[],errors=[];
   page.on('request',r=>requests.push(new URL(r.url()).pathname));page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',async d=>{errors.push('Unexpected dialog');await d.dismiss();});
-  await page.goto(origin);await idleDemo(page);
+  await page.goto(origin+'/solver.html');await idleDemo(page);
   const beforeRequests=[...requests];
   assert.equal(beforeRequests.filter(n=>n.endsWith('.gz')).length,0,'no tables before interaction');
   assert.equal(beforeRequests.filter(n=>/cube\.[a-f0-9]+\.wasm$/.test(n)).length,2,'demo and lesson engines');
