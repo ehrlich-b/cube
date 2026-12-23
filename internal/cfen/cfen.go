@@ -177,6 +177,10 @@ func parseFaces(facesStr string) ([6]CFENFace, int, error) {
 	return faces, dimension, nil
 }
 
+// maxFaceStickers bounds one face (20x20, as on the website), so a long run
+// count is rejected before anything is allocated for it.
+const maxFaceStickers = 400
+
 // parseFace parses a single face string with run-length encoding
 func parseFace(faceStr string) (*CFENFace, error) {
 	var stickers []cube.Color
@@ -205,6 +209,10 @@ func parseFace(faceStr string) (*CFENFace, error) {
 			if err != nil || count < 1 {
 				return nil, fmt.Errorf("invalid count '%s': must be positive integer", countStr)
 			}
+		}
+
+		if count > maxFaceStickers-len(stickers) {
+			return nil, fmt.Errorf("face has more than %d stickers", maxFaceStickers)
 		}
 
 		// Add stickers

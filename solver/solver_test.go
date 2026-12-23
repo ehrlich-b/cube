@@ -44,6 +44,8 @@ func TestInvalidInputs(t *testing.T) {
 		kind  solver.ErrorKind
 	}{
 		{"bad", solver.InvalidCFEN},
+		{"WG|W401/R9/G9/Y9/O9/B9", solver.InvalidCFEN}, // Fails first if the cap is lost.
+		{"WG|W9999999999/R9/G9/Y9/O9/B9", solver.InvalidCFEN},
 		{"YB|?9/R9/B9/W9/O9/G9", solver.InvalidState},
 		{"YB|Y4/R4/B4/W4/O4/G4", solver.UnsupportedSize},
 		{"YB|Y9/R9/B9/W9/O9/B9", solver.InvalidState},

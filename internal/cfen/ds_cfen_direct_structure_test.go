@@ -291,6 +291,13 @@ func TestDsCFENDirectStructure(t *testing.T) {
 				}
 				text := state.String()
 				parsed, err := ParseCFEN(text)
+				if size*size > maxFaceStickers {
+					// Direct states stay usable, but their text is over the parser's cap.
+					if err == nil {
+						t.Fatal("ParseCFEN accepted a face over the sticker cap")
+					}
+					return
+				}
 				if err != nil {
 					t.Fatalf("ParseCFEN(%q): %v", text, err)
 				}
