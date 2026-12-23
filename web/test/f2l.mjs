@@ -1,4 +1,4 @@
-// Run against the library source, or pass the static export directory.
+// Run against the library source, or pass the static export directory, then optionally the names of the parts to run.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -581,16 +581,31 @@ async function visit(browser, width) {
   await page.finish();
 }
 
+// The suite is slow on a shared machine, so each part can also be run on its own.
+const parts = Object.fromEntries([390, 1440].flatMap(width => [
+  [`${width}-visit`, browser => visit(browser, width)],
+  [`${width}-play-1`, browser => inPage(browser, width, [0, 1])],
+  [`${width}-play-2`, browser => inPage(browser, width, [2, 3])],
+  [`${width}-fresh`, browser => freshLoads(browser, width, '')],
+  [`${width}-index`, browser => freshLoads(browser, width, 'index.html')],
+]));
+const names = Object.keys(parts);
+const asked = process.argv.slice(3);
+const unknown = asked.filter(name => !Object.hasOwn(parts, name));
+assert.deepEqual(unknown, [], `unknown part; the parts are ${names.join(' ')}`);
+const chosen = asked.length ? [...new Set(asked)] : names;
+
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
 try {
-  const jobs = [390, 1440].flatMap(width => [
-    () => visit(browser, width),
-    () => inPage(browser, width, [0, 1]),
-    () => inPage(browser, width, [2, 3]),
-    () => freshLoads(browser, width, ''),
-    () => freshLoads(browser, width, 'index.html'),
-  ]);
   // Four pages at a time: ten at once starve each other on a shared machine.
   let next = 0;
-  await Promise.all(Array.from({ length: 4 }, async () => { while (next < jobs.length) await jobs[next++](); }));
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (next < chosen.length) {
+      const name = chosen[next++], started = Date.now();
+      await parts[name](browser);
+      console.log('PASS part', name, Math.round((Date.now() - started) / 1000) + 's');
+    }
+  }));
 } finally { await browser.close(); }
+console.log(chosen.length === names.length ? `PASS all ${names.length} parts`
+  : `PASS ${chosen.length} of ${names.length} parts: ${chosen.join(' ')}`);
