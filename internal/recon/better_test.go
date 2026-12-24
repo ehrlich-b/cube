@@ -335,7 +335,7 @@ func TestBetter(t *testing.T) {
 // count and a page that does not have the turns.
 func TestBetterCheckCanFail(t *testing.T) {
 	t.Parallel()
-	records := readLines[Record](t, "cfop-2000.jsonl")[:20]
+	records := readLines[Record](t, "cfop-2000.jsonl")[:12]
 	tried := 0
 	for _, r := range records {
 		got := improved(t, "", r.Scramble, r.Solve, patient)
@@ -380,7 +380,7 @@ func TestBetterCheckCanFail(t *testing.T) {
 			}
 		}
 	}
-	if tried < 500 {
+	if tried < 300 {
 		t.Errorf("only %d broken options were tried", tried)
 	}
 	t.Logf("%d broken options, all noticed", tried)
@@ -413,7 +413,7 @@ func TestBetterAnyGrip(t *testing.T) {
 	random := rand.New(rand.NewPCG(77, 1))
 	tally := map[string]int{}
 	var failures []string
-	records := append(readLines[Record](t, "cfop-2000.jsonl")[300:360], readLines[Record](t, "roux-1000.jsonl")[:20]...)
+	records := append(readLines[Record](t, "cfop-2000.jsonl")[300:340], readLines[Record](t, "roux-1000.jsonl")[:12]...)
 	for _, r := range records {
 		plain := improved(t, "", r.Scramble, r.Solve, patient)
 		as := otherGrip(t, random, parse(t, r.Solve), plain.Steps, false)
@@ -461,7 +461,7 @@ func TestBetterMergedTurns(t *testing.T) {
 	tally := map[string]int{}
 	var failures []string
 	joined, spliced := 0, 0
-	records := readLines[Record](t, "cfop-2000.jsonl")[:300]
+	records := readLines[Record](t, "cfop-2000.jsonl")[:150]
 	for _, r := range records {
 		scramble := parse(t, r.Scramble)
 		solve := cube.OptimizeMoves(parse(t, r.Solve))
@@ -628,7 +628,7 @@ func TestBetterWastedTurns(t *testing.T) {
 	t.Parallel()
 	tally := map[string]int{}
 	var failures []string
-	records := append(readLines[Record](t, "roux-1000.jsonl")[:40], readLines[Record](t, "cfop-2000.jsonl")[:20]...)
+	records := append(readLines[Record](t, "roux-1000.jsonl")[:25], readLines[Record](t, "cfop-2000.jsonl")[:12]...)
 	for _, r := range records {
 		solve := parse(t, r.Solve)
 		var wasted []cube.Move

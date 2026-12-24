@@ -415,6 +415,88 @@ GPL, this project MIT). The files `cstimer.txt`, `cstimer.csv`,
 generated solves, not from anyone's session; a test rebuilds them, reads all of
 them and compares every step with the generator's record.
 
+## A better option for each step
+
+`cube recon --better` adds, under each step, what would have done it in fewer
+turns. Every suggestion is replayed on the cube as it stood when the step began,
+and is left out unless it gets the step done.
+
+**What a suggestion must do.** Everything the step got must be there at its end:
+the cross, every pair that stood, the top turned if it was, and the solved cube
+if the step left it solved. So a pair that also gave an OLL skip is only
+replaced by turns that keep the skip, and an OLL that solved the cube only by
+turns that solve it.
+
+**What is shorter.** Turns are counted as for the steps, in HTM and STM
+([What each step gives](#what-each-step-gives)). A suggestion is shorter if it
+uses fewer in one and no more in the other: an H perm done with slices is 7
+slice turns, so a 10-turn face-turn one is not an improvement. Rotations are
+free. "Saves" is the step's turns less the suggestion's, less any turn that had
+merged with a neighbouring step and would have to be made after all. Where a
+step began part-way through a written turn, the line says which turn to make
+first (`first` in JSON), and that turn is counted. Turns are written for the
+way the cube is held when the step begins, with a rotation first only if one is
+needed.
+
+**What is looked at, by step.**
+
+| Step | Listed by the site | Searched |
+| --- | --- | --- |
+| cross | — | `cube find`: face turns |
+| pair | the page of its case | `cube find`: face turns |
+| OLL, PLL | the pages' algorithms | — |
+| OLL, against OLL and PLL together | any listed algorithm that solves the whole last layer | — |
+| first block | — | face turns |
+| second block | — | `U`, `M` and the other block's side, single or wide |
+| CMLL | any listed last-layer algorithm that gets the corners | — |
+| EO, left-right, last four | — | `U` and `M` |
+
+- **The published algorithm** is the first one on the page of the case that was
+  read. It is always named, with its turns, and written out only when it, or
+  another way on that page, is shorter once the top turns that set it up are
+  counted. For a pair the page is the one for the slot the pair goes into *as
+  you hold the cube*, such as `F2L-7-BL`. The `link` of the step goes by colour
+  and can name another slot. If a piece had to be got out of another slot, the
+  case is met part-way, and the suggestion is your turns up to then followed by
+  the page's.
+- **Whose algorithm it is.** OLL and PLL pages mark a few of their ways as well
+  known; the rest were found by the site's computer search. The two are kept
+  apart everywhere: a computer-found one is shown only when it beats the known
+  ones. F2L pages mark none, so their ways other than the first count as listed.
+- **One look** ends the last layer with one algorithm in place of an OLL and a
+  PLL. `one_look` is one people know; `one_look_computer` is a computer-found
+  sequence that the site lists under an OLL case, and is not something to learn
+  as that case. It is an alternative to the OLL and PLL suggestions, and its
+  saving is never added to theirs.
+- **The searches** find the fewest turns for that step alone, at most 10 (14 for
+  the last six edges), and never more than the step used. `cube find` is used
+  because the optimal tables planned for this repo are not part of it yet. It
+  takes face turns only, and so does the first-block search.
+- **Time.** One search runs at most `--better-limit`, 1s unless you say
+  otherwise. A step whose search was cut off says so, in text and as
+  `search_stopped`; it then says "nothing shorter found in 1s", never just
+  "nothing shorter found".
+
+**The other answers.** `nothing shorter found` means everything above was looked
+at. `not searched` means it was not: turns no step explains, two blocks finished
+by the same turns, or merged turns that cannot be counted.
+
+**Fewer turns is not always faster in the hand.** A shorter algorithm can need
+awkward turns or a regrip. And a different ending leaves the cube differently for
+the next step, so what the steps save does not add up to a shorter solve.
+
+**Adding up.** `--file solves.jsonl --better --summary` prints, for each kind of
+step, the mean turns as done and with the best suggestion, how often each kind of
+suggestion applies, and the last layer done four ways. `--json` prints the same
+sums.
+
+**The built-in table.** `internal/recon/published.tsv` holds the pages'
+algorithms, by page and by what they solve. It is made from the site's files by
+`RECON_UPDATE=1 go test ./internal/recon -run TestPublishedMatchesSite`, and
+that test fails when the two no longer agree.
+
+RESULTS
+
 ## Worked examples
 
 These come from the generated files in `testdata/recon`; the number is the
