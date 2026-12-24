@@ -87,12 +87,22 @@ solution, so write it in the solve's comment (a smart cube's turns in a backup
 file are read as they are). csTimer lists take --hold white-green unless told
 otherwise, since their scrambles are competition scrambles.
 
+--better adds, under each step, the site's page for the case and how many turns
+its first algorithm takes, and any shorter way: a listed algorithm, turns found
+by a search (--better-limit long at most, 1s unless told otherwise), and at OLL
+one algorithm for the whole last layer. Each is replayed from your cube before
+it is shown. With --file, --summary adds them all up. Fewer turns is not always
+faster in the hand.
+
 Brackets with a repeat count, such as (R U R' U')2, are written out, and "start"
 and "end" count the turns written out. If the cube is not solved at the end, a
 wrong turn can leave later steps standing by luck; the reader then says which
 turn may be wrong, when changing one would solve the cube.`,
 		Example: `  cube recon --hold white-green \
     "B' F R' D U' R2 F U2 L' B U D F' U' F2 D2 B F' L' B' U R' U' L2 R2" \
+    "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"
+  cube recon --better \
+    "B' D L2 U' F2 R B L' D2 F U' R2 B2 D R' F2 L U2 B' R D' F L2 U B" \
     "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"
   cube recon --json \
     --scramble "R2 F2 U2 L D' B' F D' F R2 D R2 L' D' L D' R F R2 F U' B2 U F D" \
