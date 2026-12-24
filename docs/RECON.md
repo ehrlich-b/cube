@@ -509,7 +509,11 @@ F2L names are not part of the count; they are checked apart, below.
   unless*. The other 16 end a step elsewhere: 7 have the
   caution for the whole solve and 9 have nothing. 694 right ones have marks.
 - Merged Roux is weaker. Of the 61 misses in `roux-1000.jsonl`, 10 are refused as
-  `unread`, 6 differ with a caution and 45 differ with none.
+  `unread`, 6 differ with the whole-solve caution and 45 with a caution on a step
+  only. Merging can also make another block look like the first one: whenever a
+  block stood before the one named first, the first step says so. In the merged
+  file that covers all 8 readings with the wrong first block; as written, 4 of
+  the 1,000 solves get the warning by luck of the scramble.
 - A caution is not a verdict. Of the 2,000 solves as written, 50 have a real skip
   or x-cross: 11 say *may be more than one step* and 39 say *right unless*.
 - The engine confirms all 7,988 F2L names the reader gives. 1,890 of them differ

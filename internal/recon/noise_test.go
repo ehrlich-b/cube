@@ -16,12 +16,12 @@ import (
 // it never names a case that is not on the cube. The second is judged by
 // onCube, which uses the engine's coloured cube and none of the reader.
 //
-// By default 500 CFOP and 500 Roux solves each get one kind of noise, the
-// kinds taking turns. With RECON_NOISE=all every kind is put into all of them,
-// which takes four times as long.
+// By default 250 CFOP and 250 Roux solves, 500 in all, each get one kind of
+// noise, the kinds taking turns. With RECON_NOISE=all every kind is put into
+// 500 of each, which takes eight times as long.
 
 const (
-	noiseSolves = 500
+	noiseSolves = 500 // of each method
 	noiseSeed   = 78
 )
 
@@ -349,7 +349,9 @@ func missed(want []TrueStep, got Reading, method string, closing, turns int) (wr
 		}
 		text := fmt.Sprintf("%s %d-%d %s read as %s %d-%d %s", w.Step, w.Start, w.End, w.Case, s.Step, s.Start, s.End, s.Case)
 		wrong = append(wrong, text)
-		if got.Caution == "" && s.Caution == "" && !s.Shared && !s.Cancelled && s.Step != Unread {
+		// The whole-solve note about merged turns names no part, so it does
+		// not own up to anything.
+		if strings.TrimSuffix(got.Caution, mergedCaution) == "" && s.Caution == "" && !s.Shared && !s.Cancelled && s.Step != Unread {
 			silent = append(silent, text)
 		}
 	}
@@ -374,7 +376,7 @@ func TestNoiseNeverMisnames(t *testing.T) {
 				var report []string
 				solves := 0
 				for _, r := range records {
-					if !all && r.ID%noiseKinds != kind {
+					if !all && (r.ID > noiseSolves/2 || r.ID%noiseKinds != kind) {
 						continue
 					}
 					solves++

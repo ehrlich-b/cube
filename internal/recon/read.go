@@ -134,6 +134,9 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 		reading.doubtUnsolved(changes, len(solve))
 	}
 	reading.fill(solve)
+	if reading.Method == "roux" {
+		reading.doubtFirstBlock(all)
+	}
 	if slices.ContainsFunc(reading.Steps, func(s Step) bool { return s.Shared || s.Cancelled }) {
 		if reading.Caution != "" {
 			reading.Caution += "; "
@@ -141,6 +144,40 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 		reading.Caution += mergedCaution
 	}
 	return reading, nil
+}
+
+// doubtFirstBlock warns when a block stood before the one named first. Merged
+// turns can make another block's reading the tidier one, and the steps then
+// carry the wrong colours and cases. Nothing in the turns settles which block
+// was meant, so the reading is kept and the doubt said.
+func (r *Reading) doubtFirstBlock(all []moment) {
+	first := &r.Steps[0]
+	if first.Step != FirstBlock {
+		return
+	}
+	end := 2 * first.End
+	if first.Shared {
+		end-- // it finishes inside its last token
+	}
+	for _, m := range all {
+		if !m.open() || m.time() >= end {
+			continue
+		}
+		for _, p := range plans("roux") {
+			for _, done := range p.parts(m.state) {
+				side := l
+				if done&leftBlock == 0 {
+					side = cube.Right
+				}
+				text := fmt.Sprintf("the %s-%s block already stood after turn %d, before the block named here was done: if that was your first block, the colours and cases from here on are wrong", p.colour(side), p.colour(d), m.token)
+				if first.Caution != "" {
+					text = first.Caution + "; " + text
+				}
+				first.Caution = text
+				return
+			}
+		}
+	}
 }
 
 // Site is where the case pages are. Only OLL and PLL cases have one.

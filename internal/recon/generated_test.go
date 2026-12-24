@@ -318,3 +318,34 @@ func TestCaseIdentifiers(t *testing.T) {
 		}
 	}
 }
+
+// Merged turns can make another block look like the first. Wherever the named
+// first block is not the one the solve was built on, the reading says so.
+func TestGeneratedMergedFirstBlock(t *testing.T) {
+	t.Parallel()
+	warned := func(got Reading) bool {
+		return strings.Contains(got.Steps[0].Caution, "block already stood after turn")
+	}
+	wrong, clean := 0, 0
+	for _, r := range readLines[Record](t, "roux-1000.jsonl") {
+		solve := parse(t, r.Solve)
+		got, err := Read(parse(t, r.Scramble), solve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		clean += btoi(warned(got))
+		if got, err = Read(parse(t, r.Scramble), cube.OptimizeMoves(solve)); err != nil {
+			t.Fatal(err)
+		}
+		if got.Method == "roux" && got.Steps[0].Parts[0] != "orange" {
+			wrong++
+			if !warned(got) {
+				t.Errorf("solve %d merged: the %v block is named first without a warning", r.ID, got.Steps[0].Parts)
+			}
+		}
+	}
+	t.Logf("merged: %d name another block first, all warned; as written: %d of 1000 warned", wrong, clean)
+	if wrong == 0 || clean > 10 {
+		t.Errorf("%d wrong first blocks, %d warnings on solves as written", wrong, clean)
+	}
+}
