@@ -32,7 +32,7 @@ Sizes are at 1440×900. "Controls" counts visible links, buttons, fields and dis
 
 ## Visitors
 
-Times are the site's own, from a scripted run (`web/test/ux-paths.mjs`, median of 3, host load 44 to 56, so upper bounds). Reading and hunting are not timed. An "action" is a click, a paste or a menu pick after the page is opened.
+Times are the site's own, from a scripted run (`web/test/ux-paths.mjs`, median of 3, host load 44 to 56, so upper bounds; a later rerun on a quieter host gave 39.4 s and 32.4 s for the two cuber paths, with the same actions). Reading and hunting are not timed. An "action" is a click, a paste or a menu pick after the page is opened.
 
 ### 1. The experienced cuber with a scramble
 
@@ -82,7 +82,7 @@ Twenty scrambles made with a fixed seed, through every method twice and through 
 | CFOP | 55 to 76 | 7, short names, cases linked |
 | Beginner | 107 to 197 | 12 to 16, long sentences |
 
-Every inconsistency found, by scramble number:
+Every inconsistency found, by scramble number (the twenty are listed at the top of the script; number 1 is `R2 B' D U B U' B2 D2 U2 R D' R2 L2 F B U' B2 L2 B D2 U2 B R2 F2 B`):
 
 | Id | What you see | Scrambles |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ The strongest new way the site has and never shows. For 12 of the 20 solves, one
 What that does not mean:
 
 - It is not a method to learn. An unreviewed count (12/21 study, rerun on this build) has published ways finishing 64.7% of random last layers, across 2,536 cases. My guess is that nobody recognizes that many mid-solve. It tells a cuber afterwards: here, one algorithm would have done it.
-- None of those 12 has an easiest way from any case page's short list. They are computer-found and some are awkward. Show the easiest by the site's hand-effort score, say so, and let the cuber reject it.
+- For none of those 12 is there a one-algorithm way on a case page's short list. They are computer-found and some are awkward. Show the easiest by the site's hand-effort score, say so, and let the cuber reject it.
 - With the same scrambles done white on top and green in front, it is 15 of 20.
 
 ## Keep

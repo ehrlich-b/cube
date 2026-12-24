@@ -166,12 +166,14 @@ async function solverPage(scramble) {
   await page.locator('[data-compare-use=beginner]:enabled').waitFor();
   const compare = await page.evaluate(() => [...document.querySelectorAll('[data-compare-method]')].map(section =>
     ({ method: section.dataset.compareMethod, outcome: section.querySelector('[data-compare-outcome]').textContent })));
+  // The stage row before a lesson starts names Beginner's stages.
+  const practice = await page.evaluate(() => [...document.querySelectorAll('#strategy-stages button')].map(button => button.textContent.replace(/^\s*\d+\s*/, '').trim()));
   await page.locator('#start-guided').click();
   await until(page, () => document.querySelector('#guided-actions').textContent.trim());
   const guided = await page.evaluate(() => ({ stages: [...document.querySelectorAll('#strategy-stages button')].map(button => button.textContent.replace(/\s+/g, ' ').trim()),
     number: document.querySelector('#stage-number').textContent, title: document.querySelector('#stage-title').textContent }));
   await page.context().close();
-  return { solve, compare, guided };
+  return { solve, compare, practice, guided };
 }
 /** Each algorithm page's own heading and its short list, for the cases the solves meet. */
 async function casePages(ids) {
@@ -199,14 +201,39 @@ const lastLayerWays = [];
 for (const c of libraryCases.filter(c => c.kind !== 'F2L')) for (const [text, , , ease, known] of await waysFile(c.id))
   lastLayerWays.push({ id: c.id, text, ease, short: !!known, moves: parse(text) });
 
+// Tens of thousands of ways times four top turns times forty cubes, so turns are
+// kept as permutations of the 54 sticker places: place[i] is where sticker i went.
+const HOME = solved();
+const spot = sticker => sticker.p.join() + '/' + sticker.n.join();
+const PLACE = new Map(HOME.map((sticker, i) => [spot(sticker), i]));
+const placesOf = state => Uint8Array.from(state, sticker => PLACE.get(spot(sticker)));
+const then = (first, second) => first.map(place => second[place]);
+const ROTATIONS = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap(a => ['', 'y', 'y2', "y'"].map(b => `${a} ${b}`.trim()));
+const rotations = ROTATIONS.map(turns => placesOf(apply(solved(), parse(turns))));
+const centers = HOME.flatMap((sticker, i) => sticker.p.filter(v => v).length === 1 ? [i] : []);
+/** The same cube held so the centers are home again. */
+function recentred(places) {
+  for (const rotation of rotations) { const turned = then(places, rotation); if (centers.every(i => turned[i] === i)) return turned; }
+  throw new Error('No grip brings the centers home');
+}
+const upright = state => { const places = recentred(placesOf(state)); return HOME.map((sticker, i) => ({ ...sticker, p: HOME[places[i]].p, n: HOME[places[i]].n })); };
+const layersSolvedAnyGrip = state => layersSolved(upright(state));
+const topPlaces = TOP.map(turn => placesOf(apply(solved(), turn)));
+const UP = HOME.map(sticker => sticker.n[1] === 1);
+const oriented = places => HOME.every((sticker, i) => sticker.home[1] === 1 ? sticker.face !== 'U' || UP[places[i]] : places[i] === i);
+const allHome = places => places.every((place, i) => place === i);
+for (const way of lastLayerWays) way.places = recentred(placesOf(apply(solved(), way.moves)));
+
 /** Every published way that finishes this cube, with the top turned before and after counted. */
 function finishes(state) {
-  const found = [];
-  for (const way of lastLayerWays) for (const before of TOP) {
-    const end = apply(state, [...before, ...way.moves]);
-    if (!isOriented(end)) continue;
-    const after = finish(end);
-    if (after) found.push({ id: way.id, text: way.text, ease: way.ease, short: way.short,
+  const found = [], start = placesOf(state), turned = topPlaces.map(top => then(start, top));
+  for (const way of lastLayerWays) for (const [b, before] of TOP.entries()) {
+    const end = then(turned[b], way.places);
+    if (!oriented(end)) continue;
+    const a = topPlaces.findIndex(top => allHome(then(end, top)));
+    if (a < 0) continue;
+    const after = TOP[a];
+    found.push({ id: way.id, text: way.text, ease: way.ease, short: way.short,
       shown: [...before.map(m => m.name), way.text, ...after.map(m => m.name)].join(' '), turns: before.length + faceTurns(way.moves) + after.length });
   }
   return found;
@@ -225,23 +252,12 @@ function lastLayer(scramble, cfop) {
     easiestShortList: found.filter(way => way.short).sort((a, b) => a.ease - b.ease || a.turns - b.turns)[0] ?? null,
   };
 }
-const ROTATIONS = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap(a => ['', 'y', 'y2', "y'"].map(b => `${a} ${b}`.trim()));
-function upright(state) {
-  const home = solved().filter(s => s.p.filter(v => v).length === 1);
-  for (const turns of ROTATIONS) {
-    const turned = apply(state, parse(turns));
-    if (home.every(c => turned.some(s => s.face === c.face && s.p.join() === c.p.join()))) return turned;
-  }
-  throw new Error('No grip brings the centers home');
-}
-const layersSolvedAnyGrip = state => layersSolved(upright(state));
-
 // ---- Measure ----
 const first = await engineRun();
 console.log('first run done');
 const second = await engineRun();
 console.log('second run done, in a new worker');
-const held = await engineRun(COMPETITION, ['cfop']);
+const held = await engineRun(COMPETITION, ['kociemba', 'cfop']);
 const rows = SCRAMBLES.map((scramble, i) => ({ n: i + 1, scramble, ...first[i] }));
 const sameTwice = Object.fromEntries([...METHODS, 'learn'].map(method =>
   [method, rows.filter((row, i) => row[method].moves.join(' ') === second[i][method].moves.join(' ')).length]));
@@ -293,10 +309,21 @@ for (const n of [1, 2, 3]) {
   console.log(`  Explorer: scramble ${n} read`);
 }
 const solver = await solverPage(SCRAMBLES[0]);
+console.log('matching every published way against each last layer');
 const layer = rows.map(row => ({ n: row.n, ...lastLayer(row.scramble, row.cfop) }));
 
-const competition = held.map((row, i) => ({ n: i + 1, scramble: SCRAMBLES[i], sameCubeHere: COMPETITION[i], turns: row.cfop.turns,
+const competition = held.map((row, i) => ({ n: i + 1, scramble: SCRAMBLES[i], sameCubeHere: COMPETITION[i], turns: row.cfop.turns, kociemba: row.kociemba.turns,
   stages: row.cfop.stages.map(({ name, cases, turns, moves }) => ({ name, cases, turns, moves })), lastLayer: lastLayer(COMPETITION[i], row.cfop) }));
+
+/** Merge neighbouring turns of one layer, as the engine's optimizer does. */
+function trim(moves) {
+  const out = [];
+  for (const move of moves) {
+    const layer = move.replace(/[2']$/, ''), quarters = move.endsWith('2') ? 2 : move.endsWith("'") ? 3 : 1, last = out.at(-1);
+    if (last?.[0] === layer) { out.pop(); const sum = (last[1] + quarters) % 4; if (sum) out.push([layer, sum]); } else out.push([layer, quarters]);
+  }
+  return out.map(([layer, quarters]) => layer + ['', '', '2', "'"][quarters]).join(' ');
+}
 
 // ---- Findings ----
 const findings = [];
@@ -320,7 +347,10 @@ const explorerMismatch = shown.flatMap(s => {
 finding('page-differs-from-engine', 'The Explorer shows something other than what the solver returned', explorerMismatch);
 
 finding('beginner-two-answers', 'Beginner gives two different solutions for one cube (Solve and the guided lesson)',
-  rows.filter(row => row.beginner.moves.join(' ') !== row.learn.moves.join(' ')).map(row => ({ n: row.n, solve: row.beginner.turns, lesson: row.learn.turns })));
+  rows.filter(row => row.beginner.moves.join(' ') !== row.learn.moves.join(' ')).map(row => ({ n: row.n,
+    solveMoves: row.beginner.all, lessonMoves: row.learn.all, solveTurns: row.beginner.turns, lessonTurns: row.learn.turns,
+    // Why: Solve trims each step on its own; the lesson's whole list also trims where one step meets the next.
+    explainedByTrimmingAcrossSteps: trim(row.beginner.moves) === row.learn.moves.join(' ') })));
 
 finding('beginner-step-counts', 'A Beginner step has a different turn count on Solve and in the lesson',
   rows.flatMap(row => row.beginner.stages.flatMap((stage, i) => {
@@ -333,8 +363,8 @@ for (const row of rows) (sequences[row.beginner.stages.map(s => s.name).join(' |
 finding('beginner-step-list', `Beginner's list of steps changes with the scramble (${Object.keys(sequences).length} different lists)`,
   Object.keys(sequences).length > 1 ? rows.map(row => ({ n: row.n, steps: row.beginner.stages.length })) : []);
 
-finding('beginner-two-namings', 'Beginner steps are named one way in the Explorer and another in the Solver page lesson',
-  [{ n: 1, explorer: rows[0].beginner.stages.map(s => s.name), solverPage: solver.guided.stages }]);
+finding('beginner-two-namings', `Beginner's stages have ${solver.practice.length} names on the Solver page and other names, ${Math.min(...rows.map(r => r.beginner.stages.length))} to ${Math.max(...rows.map(r => r.beginner.stages.length))} of them, in a solve`,
+  [{ n: 1, practice: solver.practice, solve: rows[0].beginner.stages.map(s => s.name), lesson: solver.guided.stages }]);
 
 finding('kociemba-no-steps', 'Kociemba shows no steps while CFOP and Beginner do',
   rows.filter(row => !row.kociemba.stages.length).map(row => ({ n: row.n })));
