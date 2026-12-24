@@ -75,7 +75,7 @@ func sameFaces(a, b *cube.Cube) bool {
 
 // keeps reports how got fails to be as good as want: the same cube, or one with
 // everything want has finished.
-func keeps(t *testing.T, method string, want, got *cube.Cube) string {
+func keeps(t *testing.T, method, cross string, want, got *cube.Cube) string {
 	t.Helper()
 	if method == "roux" {
 		if sameFaces(upright(t, got), upright(t, want)) {
@@ -85,6 +85,9 @@ func keeps(t *testing.T, method string, want, got *cube.Cube) string {
 			return fmt.Sprintf("%d Roux steps stand, want %d", a, b)
 		}
 		return ""
+	}
+	if cross != "white" && cross != "" {
+		return keepsOn(t, cross, want, got)
 	}
 	a, b := upright(t, got), upright(t, want)
 	switch {
@@ -102,6 +105,81 @@ func keeps(t *testing.T, method string, want, got *cube.Cube) string {
 		}
 	}
 	return ""
+}
+
+// keepsOn is keeps for a cross of another colour, which the engine has no step
+// tests for: the cube is rolled to put that colour underneath, and the front
+// right pair is looked at from each side in turn.
+func keepsOn(t *testing.T, cross string, want, got *cube.Cube) string {
+	t.Helper()
+	colour, ok := map[string]cube.Color{"white": cube.White, "yellow": cube.Yellow, "red": cube.Red, "orange": cube.Orange, "blue": cube.Blue, "green": cube.Green}[cross]
+	if !ok {
+		return "no such colour as " + cross
+	}
+	stand := func(c *cube.Cube) (edges bool, pairs [4]bool, top, solved bool) {
+		for _, roll := range []string{"", "x", "x2", "x'", "z", "z'"} {
+			held := copied(c)
+			held.ApplyMoves(parse(t, roll))
+			if held.Faces[cube.Down][1][1] != colour {
+				continue
+			}
+			is := func(f cube.Face, row, col int) bool { return held.Faces[f][row][col] == held.Faces[f][1][1] }
+			edges = is(cube.Down, 0, 1) && is(cube.Down, 1, 0) && is(cube.Down, 1, 2) && is(cube.Down, 2, 1) &&
+				is(cube.Front, 2, 1) && is(cube.Right, 2, 1) && is(cube.Back, 2, 1) && is(cube.Left, 2, 1)
+			top = true
+			for row := range 3 {
+				for col := range 3 {
+					top = top && is(cube.Up, row, col)
+				}
+			}
+			solved = held.IsSolved()
+			// The front right slot, from each of the four sides, named by the
+			// colour then in front.
+			for range 4 {
+				done := is(cube.Down, 0, 2) && is(cube.Front, 2, 2) && is(cube.Right, 2, 0) && is(cube.Front, 1, 2) && is(cube.Right, 1, 0)
+				pairs[quarter(held, colour)] = done
+				held.ApplyMoves(parse(t, "y"))
+			}
+			return
+		}
+		t.Fatalf("no roll puts %s underneath", cross)
+		return
+	}
+	e1, p1, top1, s1 := stand(got)
+	e2, p2, top2, s2 := stand(want)
+	switch {
+	case !e2:
+		return "the cross does not stand in the solve itself"
+	case !e1:
+		return "the cross does not stand"
+	case s2 && !s1:
+		return "the cube is not solved"
+	case top2 && p2 == [4]bool{true, true, true, true} && !top1:
+		return "the top is not one colour"
+	}
+	for i := range p2 {
+		if p2[i] && !p1[i] {
+			return fmt.Sprintf("pair %d is gone", i)
+		}
+	}
+	return ""
+}
+
+// quarter numbers the four slots by the colour in front, going round the
+// colours that are not the cross's or its opposite's.
+func quarter(held *cube.Cube, cross cube.Color) int {
+	opposite := held.Faces[cube.Up][1][1]
+	n := 0
+	for _, c := range []cube.Color{cube.White, cube.Yellow, cube.Red, cube.Orange, cube.Blue, cube.Green} {
+		if c == cross || c == opposite {
+			continue
+		}
+		if c == held.Faces[cube.Front][1][1] {
+			return n
+		}
+		n++
+	}
+	return 0
 }
 
 func allSlots(c *cube.Cube) bool {
@@ -196,7 +274,11 @@ func wrongOption(t *testing.T, j judged) (wrong []string) {
 	first := parse(t, o.First)
 	got := after(t, j.scramble, j.was[:s.Start], first, moves)
 	want := after(t, j.scramble, j.was[:last.End])
-	if why := keeps(t, j.reading.Method, want, got); why != "" {
+	cross := ""
+	if j.reading.Method == "cfop" {
+		cross = j.reading.Steps[0].Parts[0]
+	}
+	if why := keeps(t, j.reading.Method, cross, want, got); why != "" {
 		bad("%s", why)
 	}
 	htm, stm := counts(moves)
@@ -653,4 +735,41 @@ func TestBetterWastedTurns(t *testing.T) {
 		}
 	}
 	report(t, tally, failures, len(records))
+}
+
+// Crosses of other colours, and solves written by hand: the hard examples, and
+// generated solves read under other holds, which gives every colour a turn.
+func TestBetterOtherCrosses(t *testing.T) {
+	t.Parallel()
+	tally, crosses := map[string]int{}, map[string]int{}
+	var failures []string
+	solves := 0
+	one := func(r Record, hold string) {
+		got := improved(t, hold, r.Scramble, r.Solve, patient)
+		if hold == "" {
+			hold = DefaultHold
+		}
+		_, turned, err := parseHold(hold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failures = append(failures, check(t, r, slices.Concat(turned, parse(t, r.Scramble)), &got, tally)...)
+		solves++
+		if got.Method == "cfop" && len(options(got.Steps[0].Better))+len(options(got.Steps[1].Better)) > 0 {
+			crosses[got.Steps[0].Parts[0]]++
+		}
+	}
+	for i, h := range readLines[Hard](t, "hard.jsonl") {
+		one(Record{ID: i + 1, Scramble: h.Scramble, Solve: h.Solve}, h.Hold)
+	}
+	for _, hold := range []string{"white-green", "red-white", "green-red", "blue-white", "orange-yellow"} {
+		for _, r := range readLines[Record](t, "cfop-2000.jsonl")[500:506] {
+			one(r, hold)
+		}
+	}
+	if len(crosses) != 6 {
+		t.Errorf("options were judged on crosses of %v only", crosses)
+	}
+	t.Logf("cross colours: %v", crosses)
+	report(t, tally, failures, solves)
 }
