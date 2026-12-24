@@ -850,7 +850,8 @@ func TestWrongHoldChangesOnlyColours(t *testing.T) {
 
 // No input may crash the parser or grow past the limit.
 func FuzzParseSolve(f *testing.F) {
-	for _, text := range []string{"(R U)2 [F D']3 // x", "((R)9)9 r3' . 2R", "[R, U])x2 *3", "R′\u00a0U×2"} {
+	for _, text := range []string{"(R U)2 [F D']3 // x", "((R)9)9 r3' . 2R", "[R, U])x2 *3", "R′\u00a0U×2",
+		"12.34 R U\n1:02.34+: (F)2", "DNF(12.34) R@1200 U'@1350", "R /* a\nb */ U /*", "[0:12] x2´ Mʼ // y"} {
 		f.Add(text)
 	}
 	f.Fuzz(func(t *testing.T, text string) {

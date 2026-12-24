@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/ehrlich-b/cube/internal/cube"
 )
@@ -33,9 +35,17 @@ func parseHold(text string) (string, []cube.Move, error) {
 	return "", nil, fmt.Errorf("unknown hold %q: give the top and front colours the scramble was made with, such as %s or %s", text, CompetitionHold, DefaultHold)
 }
 
+// A timer's time stamp: seconds with decimals, or minutes and seconds, as
+// 12.34, 1:02.34, 1:02:03.45, 0:12, 14.34+ or DNF(12.34), bare or in brackets.
+const (
+	clock = `(?:(?:[0-9]{1,2}:){0,2}[0-9]{1,3}\.[0-9]{2,3}|[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\.[0-9]{1,3})?)`
+	timed = `(?:DNF\(` + clock + `\)|` + clock + `\+?)`
+)
+
 var (
-	comment = regexp.MustCompile(`//[^\n]*`)
-	marks   = strings.NewReplacer("’", "'", "′", "'", "‘", "'", "`", "'", "×", "*")
+	stamp = regexp.MustCompile(`^ *(?:\[` + timed + `\]|\(` + timed + `\)|` + timed + `)(?: *[:|-])?(?: |$)`)
+	// When a smart cube made the turn, in milliseconds.
+	moveTime = regexp.MustCompile(`^@[0-9]+`)
 	// One turn: layer count, letter, w, then an amount and primes in either order.
 	oneTurn = regexp.MustCompile(`^([0-9]*)([RUFDLBMESxyzrufdlb])(w?)(?:([1-3])('?)|(')([1-3]?))?`)
 	// How often a bracket is made. A bare number, or one after "*".
@@ -46,13 +56,97 @@ var (
 // mostTurns bounds a solve once its repeats are written out.
 const mostTurns = 2000
 
+// scrub readies pasted text for the parser, rune for rune, so that positions
+// stay those of the text as written: look-alike primes become ', every kind of
+// space and line end a space, and comments and time stamps blanks. A /* never
+// closed blanks the rest, and its offset is returned; else unclosed is -1.
+func scrub(written []rune) (out []rune, unclosed int) {
+	out, unclosed = make([]rune, len(written)), -1
+	for i, c := range written {
+		switch {
+		case strings.ContainsRune("’′‘´ʼʹ‛`", c):
+			c = '\''
+		case c == '×':
+			c = '*'
+		case c == '\r' || c == '\u2028' || c == '\u2029':
+			c = '\n'
+		case c != '\n' && (unicode.IsSpace(c) || c == '\ufeff' || c == '\u200b'):
+			c = ' '
+		}
+		out[i] = c
+	}
+	pair := func(i int, a, b rune) bool { return i+1 < len(out) && out[i] == a && out[i+1] == b }
+	for i := 0; i < len(out); i++ {
+		switch {
+		case pair(i, '/', '/'):
+			for ; i < len(out) && out[i] != '\n'; i++ {
+				out[i] = ' '
+			}
+			i--
+		case pair(i, '/', '*'):
+			from := i
+			for i += 2; i < len(out) && !pair(i, '*', '/'); i++ {
+			}
+			to := i + 2 // past the closing */
+			if i >= len(out) {
+				unclosed, to = from, len(out)
+			}
+			for i = from; i < to; i++ {
+				if out[i] != '\n' {
+					out[i] = ' '
+				}
+			}
+			i--
+		}
+	}
+	lines := strings.Split(string(out), "\n")
+	for i, line := range lines {
+		if m := stamp.FindString(line); m != "" { // ASCII, so a byte is a rune
+			lines[i] = strings.Repeat(" ", len(m)) + line[len(m):]
+		}
+	}
+	return []rune(strings.Join(lines, " ")), unclosed
+}
+
+// position names the line and column, both from 1 and in characters, of a rune.
+func position(written []rune, offset int) string {
+	line, column := 1, 1
+	for i, c := range written[:offset] {
+		column++
+		if c == '\n' || c == '\u2028' || c == '\u2029' || c == '\r' && (i+1 >= len(written) || written[i+1] != '\n') {
+			line, column = line+1, 1
+		}
+	}
+	return fmt.Sprintf("line %d, column %d", line, column)
+}
+
+// ParseError is text that cannot be read as turns. Turn counts the turns as
+// written, before repeats are written out, from 1.
+type ParseError struct {
+	Turn  int
+	Where string // "line 1, column 5"
+	msg   string
+}
+
+func (e *ParseError) Error() string {
+	return fmt.Sprintf("%s (turn %d, %s)", e.msg, e.Turn, e.Where)
+}
+
 // ParseSolve accepts the notation people write solves in: Rw or r, R3 for R',
 // turns with or without spaces, "." for a pause, brackets around triggers with
-// a repeat count, and // comments. Comments are dropped, never believed.
-// Repeats come back written out. What could mean two things is an error.
+// a repeat count, // and /* */ comments, a timer's time stamp at the start of a
+// line, and a smart cube's @milliseconds after a turn. Comments are dropped,
+// never believed. Repeats come back written out. What could mean two things is
+// an error, a *ParseError that says where.
 func ParseSolve(text string) ([]cube.Move, error) {
-	rest := marks.Replace(comment.ReplaceAllString(text, " "))
-	rest = strings.Join(strings.Fields(rest), " ") // whatever kind of space was pasted
+	written := []rune(text)
+	clean, unclosed := scrub(written)
+	turns := 0 // as written
+	failAt := func(offset int, format string, a ...any) error {
+		return &ParseError{turns + 1, position(written, offset), fmt.Sprintf(format, a...)}
+	}
+	rest := string(clean)
+	offset := func() int { return len(clean) - utf8.RuneCountInString(rest) }
 	out := []cube.Move{}
 	type bracket struct {
 		square bool
@@ -70,7 +164,7 @@ func ParseSolve(text string) ([]cube.Move, error) {
 			continue
 		case ',', ':':
 			if n := len(opened); n > 0 && opened[n-1].square {
-				return nil, fmt.Errorf("square brackets with %q in them stand for more turns than they show: write those turns out in full", rest[:1])
+				return nil, failAt(offset(), "square brackets with %q in them stand for more turns than they show: write those turns out in full", rest[:1])
 			} else if rest[0] == ',' {
 				rest = rest[1:]
 				continue
@@ -83,33 +177,59 @@ func ParseSolve(text string) ([]cube.Move, error) {
 			rest = rest[1:]
 			times, after, err := readRepeat(rest)
 			if err != nil {
-				return nil, err
+				return nil, failAt(offset(), "%s", err)
 			}
 			if after != rest && from == len(out) {
-				return nil, fmt.Errorf("a repeat count with no bracketed turns before it")
+				return nil, failAt(offset(), "a repeat count with no bracketed turns before it")
 			}
-			rest = after
 			once := out[from:len(out):len(out)]
 			if len(out)+len(once)*(times-1) > mostTurns {
-				return nil, fmt.Errorf("more than %d turns once repeats are written out", mostTurns)
+				return nil, failAt(offset(), "more than %d turns once repeats are written out", mostTurns)
 			}
+			rest = after
 			for ; times > 1; times-- {
 				out = append(out, once...)
 			}
 			continue
 		}
+		at := offset()
+		// unreadable names the whole word the bad characters sit in.
+		unreadable := func() error {
+			from, to := at, at
+			for from > 0 && !strings.ContainsRune(" ([", clean[from-1]) {
+				from--
+			}
+			for to < len(clean) && clean[to] != ' ' {
+				to++
+			}
+			short := func(word []rune) string {
+				w := strings.TrimRight(string(word), ")]")
+				if w == "" {
+					w = string(word)
+				}
+				if r := []rune(w); len(r) > 20 {
+					w = string(r[:20]) + "…"
+				}
+				return w
+			}
+			bad, word := short(written[at:to]), short(written[from:to])
+			if bad == word {
+				return failAt(at, "cannot read %q as a turn", bad)
+			}
+			return failAt(at, "cannot read %q in %q", bad, word)
+		}
 		m := oneTurn.FindStringSubmatch(rest)
 		if m == nil {
-			return nil, unreadable(rest)
+			return nil, unreadable()
 		}
-		rest = rest[len(m[0]):]
-		if rest != "" && strings.ContainsRune("0123456789'", rune(rest[0])) {
-			return nil, unreadable(m[0] + rest)
+		after := rest[len(m[0]):]
+		if after != "" && strings.ContainsRune("0123456789'", rune(after[0])) {
+			return nil, unreadable()
 		}
 		name, amount, prime := m[2], m[4]+m[7], m[5]+m[6] != ""
 		if strings.Contains("rufdlb", name) {
 			if m[3] != "" {
-				return nil, unreadable(m[0] + rest)
+				return nil, unreadable()
 			}
 			name = strings.ToUpper(name) + "w"
 		}
@@ -127,11 +247,16 @@ func ParseSolve(text string) ([]cube.Move, error) {
 			err = move.Validate(3)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%q: %w", m[0], err)
+			return nil, failAt(at, "%q: %s", m[0], err)
 		}
 		if out = append(out, move); len(out) > mostTurns {
-			return nil, fmt.Errorf("more than %d turns", mostTurns)
+			return nil, failAt(at, "more than %d turns", mostTurns)
 		}
+		turns++
+		rest = after[len(moveTime.FindString(after)):]
+	}
+	if unclosed >= 0 { // reported last, so that an earlier mistake comes first
+		return nil, failAt(unclosed, "a /* comment is never closed")
 	}
 	return out, nil
 }
@@ -158,12 +283,4 @@ func readRepeat(text string) (times int, rest string, err error) {
 		return 0, "", fmt.Errorf("cannot repeat a bracket %s times", m[2])
 	}
 	return times, rest, nil
-}
-
-func unreadable(text string) error {
-	word := strings.Fields(text)[0]
-	if len([]rune(word)) > 20 {
-		word = string([]rune(word)[:20]) + "…"
-	}
-	return fmt.Errorf("cannot read %q as a turn", word)
 }
