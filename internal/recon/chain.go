@@ -1,9 +1,12 @@
 package recon
 
+import "slices"
+
 // point is a moment at rest under a plan.
 type point struct {
 	moment
 	done parts
+	idle bool // inside turns that were made and taken straight back
 }
 
 // open is a moment the cube really stood in, between two written turns.
@@ -68,19 +71,41 @@ func restsOf(p plan, all []moment, look bool) (rests []point) {
 		}
 		open[i] = next
 	}
+	stood := map[state]bool{} // a state the cube really stood in is not hidden
+	latest := map[state]int{} // the last open moment in each state
+	for i, m := range all {
+		if m.open() {
+			stood[m.state] = true
+			latest[m.state] = i
+		}
+	}
+	// Turns made and taken straight back change nothing: look ahead from the
+	// last time the cube stood in this state, and forgive what they broke.
+	idle, until := make([]bool, len(all)), 0
+	for i, m := range all {
+		if m.open() {
+			idle[i] = i < until && latest[m.state] < until
+			until = max(until, latest[m.state])
+		}
+	}
+	for i, m := range all {
+		if m.open() {
+			ahead[i] = append(slices.Clone(ahead[i]), ahead[latest[m.state]]...)
+		}
+	}
 	var last []parts // finished parts at the last open moment
 	for i, m := range all {
 		here := open[i]
 		if m.open() {
 			last = here
-		} else if look {
+		} else if look && !stood[m.state] {
 			here = p.parts(m.state)
 		} else {
 			continue
 		}
 		for _, done := range here {
 			if m.open() || !holds(ahead[i], done) {
-				rests = append(rests, point{m, done})
+				rests = append(rests, point{m, done, idle[i]})
 			}
 		}
 		if !look {
@@ -92,9 +117,13 @@ func restsOf(p plan, all []moment, look bool) (rests []point) {
 			}
 			for n := 1; n < 4; n++ {
 				turn := &facePowers[f][n]
+				beside := mul(m.state, *turn)
+				if stood[beside] {
+					continue
+				}
 				for _, done := range p.partsAfter(&m.state, turn) {
 					if !holds(ahead[i], done) && !holds(last, done) && !holds(here, done) {
-						rests = append(rests, point{moment{token: m.token, inside: m.inside, undone: true, state: mul(m.state, *turn)}, done})
+						rests = append(rests, point{moment{token: m.token, inside: m.inside, undone: true, state: beside}, done, false})
 					}
 				}
 			}
@@ -151,7 +180,7 @@ func readChain(p plan, all []moment, look bool) (chain, bool) {
 			// A Roux moment can offer two views; it lost a part only if both did.
 			twin := j+1 < len(rests) && rests[j+1].open() && rests[j+1].token == next.token
 			kept = kept && rests[j-1].open() && rests[j-1].token == next.token || next.done&here.done == here.done
-			if !twin && !kept && here.done&complete != complete {
+			if !next.idle && !twin && !kept && here.done&complete != complete {
 				lost++
 			}
 		}
