@@ -104,16 +104,28 @@ var (
 func readStats(text string) ([]Entry, error) {
 	type start struct{ number, from, body, line int }
 	var starts []start
-	// unclosed reports whether an entry's comment is still open at the end of
-	// its text, so that a numbered line there is part of the comment.
-	unclosed := func(body string) bool {
-		head := statHead.FindString(body)
-		return head != "" && strings.HasPrefix(body[len(head):], "[") && !endOfNote.MatchString(body)
+	// Where a comment may end, found once.
+	closes := endOfNote.FindAllStringIndex(text, -1)
+	opened := -1 // where the last solve's comment begins, if it has one
+	// unclosed reports whether that comment is still open at the line starting
+	// at "to", so that a numbered line there is part of it.
+	unclosed := func(to int) bool {
+		if opened < 0 {
+			return false
+		}
+		i, _ := slices.BinarySearchFunc(closes, opened, func(c []int, at int) int { return c[0] - at })
+		return i == len(closes) || closes[i][1] > to
 	}
 	for _, m := range firstStat.FindAllStringSubmatchIndex(text, -1) {
 		n, err := strconv.Atoi(text[m[2]:m[3]])
-		if err != nil || len(starts) > 0 && (n != starts[len(starts)-1].number+1 || unclosed(text[starts[len(starts)-1].body:m[0]])) {
+		if err != nil || len(starts) > 0 && (n != starts[len(starts)-1].number+1 || unclosed(m[0])) {
 			continue
+		}
+		body := m[3] + len(". ")
+		opened = -1
+		// A head is a few characters; the rest of the file need not be searched.
+		if head := statHead.FindString(text[body:min(len(text), body+100)]); head != "" && strings.HasPrefix(text[body+len(head):], "[") {
+			opened = body + len(head)
 		}
 		starts = append(starts, start{n, m[0], m[3] + len(". "), 1 + strings.Count(text[:m[0]], "\n")})
 	}

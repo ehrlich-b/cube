@@ -395,3 +395,32 @@ func TestReadEntry(t *testing.T) {
 		t.Errorf("backup file: %+v, %v", entries, err)
 	}
 }
+
+// No file may crash the reader of exports.
+func FuzzReadExport(f *testing.F) {
+	for _, fixture := range fixtures {
+		raw, err := os.ReadFile(data + fixture.name)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(string(raw))
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		entries, format, err := ReadExport(strings.NewReader(text))
+		if err != nil {
+			return
+		}
+		if len(entries) == 0 {
+			t.Fatalf("no solves and no error as a %s", format)
+		}
+		for i, e := range entries {
+			if i == 3 {
+				break
+			}
+			reading, err := ReadEntry(ExportHold(format), e)
+			if reading != nil && err != nil {
+				t.Fatalf("%+v: a reading and %v", e, err)
+			}
+		}
+	})
+}

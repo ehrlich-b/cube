@@ -192,9 +192,13 @@ func ParseSolve(text string) ([]cube.Move, error) {
 			}
 			continue
 		}
-		at := offset()
+		token := rest
+		// at is counted only for a mistake: counting it for every turn would
+		// take time as the square of the text.
+		where := func() int { return len(clean) - utf8.RuneCountInString(token) }
 		// unreadable names the whole word the bad characters sit in.
 		unreadable := func() error {
+			at := where()
 			from, to := at, at
 			for from > 0 && !strings.ContainsRune(" ([", clean[from-1]) {
 				from--
@@ -247,10 +251,10 @@ func ParseSolve(text string) ([]cube.Move, error) {
 			err = move.Validate(3)
 		}
 		if err != nil {
-			return nil, failAt(at, "%q: %s", m[0], err)
+			return nil, failAt(where(), "%q: %s", m[0], err)
 		}
 		if out = append(out, move); len(out) > mostTurns {
-			return nil, failAt(at, "more than %d turns", mostTurns)
+			return nil, failAt(where(), "more than %d turns", mostTurns)
 		}
 		turns++
 		rest = after[len(moveTime.FindString(after)):]
