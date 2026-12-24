@@ -389,21 +389,31 @@ func ExportHold(format string) string {
 	return CompetitionHold
 }
 
-// proseTurns is the most turns a free comment's first word may yield before
-// failing and still be taken for prose: "DNF", "Bad" and "Dropped" all start
-// with letters that are turns.
-const proseTurns = 4
+// solveTurns is how many turns a free comment must hold before a mistake in it
+// is reported. With fewer it is taken for prose: "DNF", "Bad", "Sub 10" and
+// "Dropped it" all hold letters that are turns, and no solve is this short.
+const solveTurns = 8
+
+// turnsIn counts the turns in the words of a text that can be read by
+// themselves, comments aside.
+func turnsIn(text string) (n int) {
+	clean, _ := scrub([]rune(text))
+	for _, word := range strings.FieldsFunc(string(clean), func(c rune) bool { return strings.ContainsRune(" ()[],.:;", c) }) {
+		if moves, err := ParseSolve(word); err == nil {
+			n += len(moves)
+		}
+	}
+	return n
+}
 
 // ReadEntry reads one solve of a list. It returns no reading and no error for
-// a solve that records no turns: an empty solution, or a comment that is not
-// turns from its start.
+// a solve that records no turns: an empty solution, or a comment in prose.
 func ReadEntry(hold string, e Entry) (*Reading, error) {
 	if e.Problem != "" {
 		return nil, errors.New(e.Problem)
 	}
 	turns, err := ParseSolve(e.Solve)
-	var bad *ParseError
-	if errors.As(err, &bad) && e.Comment && (bad.Turn == 1 || bad.Turn <= proseTurns && bad.firstWord) {
+	if err != nil && e.Comment && turnsIn(e.Solve) < solveTurns {
 		return nil, nil
 	}
 	if err != nil {

@@ -371,19 +371,20 @@ func TestReadExportEdges(t *testing.T) {
 
 // A comment need not hold turns; a list's solution must.
 func TestReadEntry(t *testing.T) {
-	for _, note := range []string{"", "   ", "// lockup", "12.34", "lockup", "OLL skip", "DNF", "Bad pop", "Dropped it", "(pop)", "+2", "R4 U"} {
+	for _, note := range []string{"", "   ", "// lockup", "12.34", "lockup", "OLL skip", "DNF", "Bad pop", "Dropped it", "Sub 10", "(pop)", "+2", "R4 U", "M slice locked up, U perm was bad", "cross was F R U and then I lost it"} {
 		reading, err := ReadEntry("", Entry{Scramble: "R", Solve: note, Comment: true})
 		if reading != nil || err != nil {
 			t.Errorf("comment %q: %v, %v; want no turns", note, reading, err)
 		}
 	}
 	for _, e := range []Entry{
-		{Scramble: "R", Solve: "R' U Q", Comment: true},       // starts well, then fails
-		{Scramble: "R", Solve: "RUR'U'Q", Comment: true},      // the same, without spaces
-		{Scramble: "R", Solve: "lockup"},                      // a solution column is no comment
-		{Scramble: "Q", Solve: "R'", Comment: true},           // the scramble
-		{Scramble: " ", Solve: "R'", Comment: true},           // no scramble
-		{Scramble: "R", Solve: "R'", Problem: "not this one"}, // the list said so
+		{Scramble: "R", Solve: "R U R' U' R U R' U' Q", Comment: true},      // a solve with a mistake
+		{Scramble: "R", Solve: "RUR'U'RUR'U' Q", Comment: true},             // the same, without spaces
+		{Scramble: "R", Solve: "cross: R U R' F\nU R U' R'", Comment: true}, // and one with a label
+		{Scramble: "R", Solve: "lockup"},                                    // a solution column is no comment
+		{Scramble: "Q", Solve: "R'", Comment: true},                         // the scramble
+		{Scramble: " ", Solve: "R'", Comment: true},                         // no scramble
+		{Scramble: "R", Solve: "R'", Problem: "not this one"},               // the list said so
 	} {
 		if reading, err := ReadEntry("", e); err == nil || reading != nil {
 			t.Errorf("%+v is read: %v", e, reading)

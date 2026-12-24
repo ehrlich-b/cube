@@ -126,8 +126,6 @@ type ParseError struct {
 	Turn  int
 	Where string // "line 1, column 5"
 	msg   string
-	// firstWord is set when nothing but that word stands before the mistake.
-	firstWord bool
 }
 
 func (e *ParseError) Error() string {
@@ -145,7 +143,7 @@ func ParseSolve(text string) ([]cube.Move, error) {
 	clean, unclosed := scrub(written)
 	turns := 0 // as written
 	failAt := func(offset int, format string, a ...any) error {
-		return &ParseError{turns + 1, position(written, offset), fmt.Sprintf(format, a...), !strings.Contains(strings.TrimLeft(string(clean[:offset]), " "), " ")}
+		return &ParseError{turns + 1, position(written, offset), fmt.Sprintf(format, a...)}
 	}
 	rest := string(clean)
 	offset := func() int { return len(clean) - utf8.RuneCountInString(rest) }

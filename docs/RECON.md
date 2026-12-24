@@ -386,12 +386,13 @@ are read with `--hold white-green` unless another hold is given; a plain list
 keeps `yellow-blue`. The output says which was used. Turn the cube over at the
 start of the solve (`x2`, say) as you did.
 
-- A solve with no comment, or a comment that holds no turns (`lockup`, `DNF`),
-  is listed as recording no turns. A comment is taken for prose when it cannot
-  be read from its first turn, or fails within its first word after at most
-  three turns (`Dropped it` starts like `D r`). A comment that reads as turns
-  and then fails is an error for that solve, as is any unreadable solution in a
-  plain list; the other solves are still read.
+- A solve with no comment, or a comment in prose, is listed as recording no
+  turns, with the start of the comment. A comment that cannot be read is prose
+  if the words in it that can be read hold fewer than 8 turns (`lockup`,
+  `Sub 10`, `Dropped it`); with 8 or more it is a solve with a mistake, and is an
+  error for that solve. Label lines with a `//` comment, not `cross:`. In a
+  plain list every unreadable solution is an error. The other solves are still
+  read either way. A comment that reads as turns in full is read, however short.
 - `--json` writes one object per line: `solve`, `time`, `session` if any, and
   `reading`, `error` or, for a solve with no turns, `comment`.
 - The command fails, after printing everything, if a solve could not be read or
