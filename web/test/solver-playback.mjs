@@ -43,6 +43,7 @@ const read = (page, when) => page.evaluate(async when => {
   return {
     when,
     counter: document.querySelector('#demo-playhead').hidden ? null : text('#demo-progress'),
+    slider: document.querySelector('#demo-cursor').value,
     state: text('#state'), status: text('#status'), receipt: text('[data-receipt-status]'),
     receiptSaysSolved: document.querySelector('#run-receipt').textContent.includes('Replayed to solved'),
     compare: { disabled: button.disabled, opacity, color: style.color, fill: style.backgroundColor,
@@ -73,7 +74,15 @@ async function comparedPlayback() {
   await page.locator('#solve').click();
   await status(page, 'Solved');
   await page.waitForFunction(() => !cubeShowcase.snapshot().manualActive);
-  await record('after Solve');
+  const solved = await record('after Solve');
+  // Before and After show an end of the solution without moving playback.
+  const press = end => page.locator(`[data-inspect-${end}]`).click();
+  await press('before');
+  const before = await record('Before pressed');
+  await press('after');
+  const after = await record('After pressed');
+  await press('return');
+  const returned = await record('returned');
   // Click and read in one task, before the comparison can finish.
   await page.evaluate(() => document.querySelector('[data-compare-start]').click());
   await record('while comparing');
@@ -85,11 +94,19 @@ async function comparedPlayback() {
   await page.screenshot({ path: picture });
   console.log('screenshot', picture);
   const total = await page.locator('#demo-cursor').getAttribute('max');
+  const slid = [];
   for (const move of ['5', total, '0']) {
     await page.locator('#demo-cursor').fill(move);
-    await record('slider at ' + move);
+    slid.push(await record('slider at ' + move));
   }
   await page.screenshot({ path: path.join(evidence, 'solver-beginner-start.png') });
+  await press('after');
+  const afterAtStart = await record('After pressed at 0');
+  await press('return');
+  await press('before');
+  await page.screenshot({ path: path.join(evidence, 'solver-before-pressed.png') });
+  await page.locator('#demo-cursor').press('ArrowRight');
+  const moved = await record('slider moved from Before');
   await page.close();
 
   assert.equal(selected.counter, `0 / ${total}`);
@@ -97,14 +114,27 @@ async function comparedPlayback() {
   for (const row of records) {
     if (row.receiptSaysSolved) assert.ok(atEnd(row.counter), `${row.when}: "Replayed to solved" at ${row.counter}`);
   }
+  for (const row of records) {
+    if (row.receiptSaysSolved) assert.equal(row.state, 'Solved', `${row.when}: "Replayed to solved" with the cube ${row.state}`);
+  }
   records.forEach(looksRight);
-  const [end, start] = [records.at(-2), records.at(-1)];
+  const moves = solved.counter.split(' / ')[1];
+  const shows = (row, index, count, state, line) => {
+    assert.deepEqual([row.counter, row.slider, row.state, row.receipt],
+      [`${index} / ${count}`, String(index), state, `This run · ${line}`], row.when);
+  };
+  shows(before, 0, moves, 'Mixed', 'Solution checked · At the start');
+  shows(after, moves, moves, 'Solved', 'Replayed to solved');
+  for (const key of ['counter', 'slider', 'state', 'receipt']) assert.equal(returned[key], solved[key], `returned: ${key}`);
+  shows(afterAtStart, total, total, 'Solved', 'Replayed to solved');
+  shows(moved, 1, total, 'Mixed', 'Solution checked · Part way through');
+  const [middle, end, start] = slid;
   assert.equal(end.counter, `${total} / ${total}`);
   assert.equal(end.state, 'Solved');
   assert.equal(end.receipt, 'This run · Replayed to solved');
   assert.equal(start.counter, `0 / ${total}`);
   assert.equal(start.receipt, 'This run · Solution checked · At the start');
-  assert.equal(records.at(-3).receipt, 'This run · Solution checked · Part way through');
+  assert.equal(middle.receipt, 'This run · Solution checked · Part way through');
   const [disabled, enabled] = [records[0].compare, selected.compare];
   assert.equal(disabled.disabled, true);
   assert.equal(enabled.disabled, false);
@@ -155,11 +185,19 @@ async function explorer() {
   const end = await line('explorer at the end');
   await page.locator('#scrubber').fill('1');
   const middle = await line('explorer at 1');
+  const inspected = [];
+  for (const press of ['before', 'after', 'return']) {
+    await page.locator(`[data-inspect-${press}]`).click();
+    inspected.push({ ...await line(`explorer ${press} pressed at 1`), slider: await page.locator('#scrubber').inputValue() });
+  }
   await page.close();
   assert.equal(start.counter, `0 / ${total}`);
   assert.equal(start.receipt, 'This run · Solution checked · At the start');
   assert.equal(end.receipt, 'This run · Replayed to solved');
   assert.equal(middle.receipt, 'This run · Solution checked · Part way through');
+  for (const [row, index, expected] of [[inspected[0], '0', start.receipt], [inspected[1], total, end.receipt], [inspected[2], '1', middle.receipt]]) {
+    assert.deepEqual([row.counter, row.slider, row.receipt], [`${index} / ${total}`, index, expected], row.when);
+  }
   console.log('PASS explorer receipt line follows playback');
 }
 
