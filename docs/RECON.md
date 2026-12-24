@@ -16,6 +16,28 @@ the opposite face's turn plus a rotation (`r` is an `L`). A slice is two outer
 turns (`M` is `R L'`). So "home" always means "matches the centers", whatever
 the grip, and steps are named by colours, not by hand positions.
 
+**The hold.** Turns do not show which colours they move. That depends on how the
+cube was held for the scramble, so the reader has to be told. It never guesses,
+and it always says which hold it used.
+
+- Without a hold it assumes yellow on top and blue in front, like every other
+  command here. All files in `testdata/recon` use that hold, except the examples
+  in `hard.jsonl` that give a `hold`.
+- **Competition scrambles** start with white on top and green in front. Read them
+  with `cube recon --hold white-green`. Any of the 24 holds can be given, as the
+  top colour and then the front colour.
+- Write the turning over before the solve (such as `x2`) with the solve, as people do. It
+  belongs to the first step.
+- A wrong hold gives wrong colours and nothing else: every start, end and
+  last-layer or F2L case stays the same.
+
+**Notation.** Read as meant: `r` for `Rw`, `R3` for `R'`, `RUR'U'` without
+spaces, `.` for a pause, brackets around triggers, and `//` comments, which are
+dropped. `(R U R' U')2`, `(…) 2` and `(…)*2` are written out, and token numbers
+count the turns written out. What could mean two things is an error: `(…)x2`
+with no space (a repeat, or a rotation?), and commutators such as `[R, U]`. With
+a space, `(…) x2` is a rotation.
+
 **Moments.** An *open moment* is a state the cube really stood in: before the
 first token, and after each one. A *hidden moment* is explained under
 [Merged turns](#merged-turns).
@@ -218,10 +240,11 @@ then PLL-Gd. The reading loses the PLL and says so:
 **The same steps, one ended elsewhere.** The written turns also pass through
 another state that finishes the step. The pair is then a turn or more shorter,
 and the case after it has another name. That name is right for the state the
-solve stood in, but it may not be the case the solver saw. A *shared* or
-*cancelled* mark is often a sign of it, but not always, and there is no caution
-for it: a search near the path finds another such state in almost half of the
-solves that were read correctly.
+solve stood in, but it may not be the case the solver saw. Every reading with a
+*shared* or *cancelled* mark says so in one caution for the whole solve. It does
+not pick out a step, because nothing in the turns does: a search near the path
+finds another such state in almost half of the solves that were read correctly.
+A reading with no mark can have it too, more rarely, and then nothing is said.
 
 This cuts both ways. A last pair inserted to force an OLL skip can be
 turn-for-turn the same as an insertion and an OLL with a cancelled turn. The
@@ -450,15 +473,21 @@ F2L names are not part of the count; they are checked apart, below.
   skipped, which leaves only four separate moments.
 - Of the 47 merged misses, 34 read two steps as one. All 34 say *may be more than
   one step*, and where a PLL was lost the caution names it. The other 13 keep the
-  same steps but end one at another state; one of them has no mark at all.
+  same steps but end one at another state: 12 have marks and so the caution for
+  the whole solve, and one has neither. Of the 1,953 right ones, 694 have marks.
 - On seed 79 merged, 1,932 of 2,000 CFOP solves are right. Of the 68 misses, 52
   read two steps as one: 47 say *may be more than one step* and 5 say *right
-  unless*. The other 16 end a step elsewhere, 9 of them with no mark.
+  unless*. The other 16 end a step elsewhere: 7 have the
+  caution for the whole solve and 9 have nothing. 694 right ones have marks.
 - A caution is not a verdict. Of the 2,000 solves as written, 50 have a real skip
   or x-cross: 11 say *may be more than one step* and 39 say *right unless*.
 - The engine confirms all 7,988 F2L names the reader gives. 1,890 of them differ
   from the name in the file. The reader names the case where the step starts;
   the file has the case the solver looked up after its set-up turns (`case_at`).
+- All 2,200 generated solves, rewritten as if scrambled with white on top and green
+  in front and then turned over with `x2`, read the same with that hold given,
+  colours included. The test suite checks 200 of each file, and three of each in
+  all 24 holds.
 - 40 Kociemba solutions and 500 scrambles simply undone all come back `unread`.
   So do the 40 with their last turn left off. With two or three left off, 22 of
   the 40 have one block or cross named, always with the warning.

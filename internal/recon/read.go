@@ -3,6 +3,7 @@ package recon
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -45,19 +46,33 @@ type Step struct {
 
 // Reading is what the reader says about a whole solve.
 type Reading struct {
-	Method string `json:"method"` // cfop, roux, or empty when neither fits
+	Method string `json:"method"`         // cfop, roux, or empty when neither fits
+	Hold   string `json:"hold,omitempty"` // top and front colours the scramble was made with; every colour named rests on it
 	Solved bool   `json:"solved"`
 	Tokens int    `json:"tokens"`
 	Steps  []Step `json:"steps"`
-	// Caution says, for a cube left unsolved, which turn may be wrong.
+	// Caution says, for a cube left unsolved, which turn may be wrong, and
+	// whether any end had to be worked out from merged turns.
 	Caution string `json:"caution,omitempty"`
 }
 
 const noFit = "fits no CFOP or Roux step"
 
-// ReadText reads a scramble and solve as written.
-func ReadText(scramble, solve string) (Reading, error) {
-	first, err := ParseSolve(scramble)
+// Measured on merged solves whose true steps are known; see docs/RECON.md.
+const mergedCaution = "ends marked shared or cancelled were worked out from merged turns; in 1 or 2 of 100 such test solves a step really ended elsewhere, so the case after it was another"
+
+// ReadText reads a scramble and solve as written. Hold is the top and front
+// colour the scramble was made with, such as CompetitionHold; nothing in the
+// turns shows it, so the caller must say. Empty means DefaultHold.
+func ReadText(hold, scramble, solve string) (Reading, error) {
+	if strings.TrimSpace(hold) == "" {
+		hold = DefaultHold
+	}
+	hold, first, err := parseHold(hold)
+	if err != nil {
+		return Reading{}, err
+	}
+	mixing, err := ParseSolve(scramble)
 	if err != nil {
 		return Reading{}, fmt.Errorf("scramble: %w", err)
 	}
@@ -65,10 +80,12 @@ func ReadText(scramble, solve string) (Reading, error) {
 	if err != nil {
 		return Reading{}, fmt.Errorf("solve: %w", err)
 	}
-	return Read(first, second)
+	reading, err := Read(append(first, mixing...), second)
+	reading.Hold = hold
+	return reading, err
 }
 
-// Read applies the rule in docs/RECON.md.
+// Read applies the rule in docs/RECON.md to a scramble made in DefaultHold.
 func Read(scramble, solve []cube.Move) (Reading, error) {
 	all, err := moments(scramble, solve)
 	if err != nil {
@@ -107,6 +124,12 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 	}
 	if !reading.Solved {
 		reading.doubtUnsolved(changes, len(solve))
+	}
+	if slices.ContainsFunc(reading.Steps, func(s Step) bool { return s.Shared || s.Cancelled }) {
+		if reading.Caution != "" {
+			reading.Caution += "; "
+		}
+		reading.Caution += mergedCaution
 	}
 	return reading, nil
 }

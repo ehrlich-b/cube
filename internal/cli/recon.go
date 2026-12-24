@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/ehrlich-b/cube/internal/recon"
 	"github.com/spf13/cobra"
@@ -64,12 +65,24 @@ var reconCmd = &cobra.Command{
 	Short: "Name each step of a CFOP or Roux solve",
 	Long: `Read a scramble and the turns that followed, and say where each step starts and
 ends and which known case it began from. The rule is in docs/RECON.md. Turns no
-step explains are marked "unread". If the cube is not solved at the end, a
+step explains are marked "unread".
+
+Colours depend on how the cube was held for the scramble, and the turns cannot
+show that. Competition scrambles start with white on top and green in front:
+add --hold white-green. Without it, the scramble starts like every other command
+here, with yellow on top and blue in front. The output says which was used.
+
+Brackets with a repeat count, such as (R U R' U')2, are written out, and "start"
+and "end" count the turns written out. If the cube is not solved at the end, a
 wrong turn can leave later steps standing by luck; the reader then says which
 turn may be wrong, when changing one would solve the cube.`,
+	Example: `  cube recon --hold white-green \
+    "B' F R' D U' R2 F U2 L' B U D F' U' F2 D2 B F' L' B' U R' U' L2 R2" \
+    "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		reading, err := recon.ReadText(args[0], args[1])
+		hold, _ := cmd.Flags().GetString("hold")
+		reading, err := recon.ReadText(hold, args[0], args[1])
 		if err != nil {
 			return err
 		}
@@ -81,11 +94,20 @@ turn may be wrong, when changing one would solve the cube.`,
 			return err
 		}
 		fmt.Fprint(cmd.OutOrStdout(), reading.Text(solve))
-		if !reading.Solved {
-			fmt.Fprintln(cmd.OutOrStdout(), "The cube is not solved at the end.")
-			if reading.Caution != "" {
-				fmt.Fprintln(cmd.OutOrStdout(), "CAUTION: "+reading.Caution)
+		out := cmd.OutOrStdout()
+		if reading.Method != "" { // else no colour was named
+			top, front, _ := strings.Cut(reading.Hold, "-")
+			fmt.Fprintf(out, "Colours are for a scramble made with %s on top and %s in front.", top, front)
+			if !cmd.Flags().Changed("hold") {
+				fmt.Fprintf(out, " For a competition scramble, add --hold %s.", recon.CompetitionHold)
 			}
+			fmt.Fprintln(out)
+		}
+		if !reading.Solved {
+			fmt.Fprintln(out, "The cube is not solved at the end.")
+		}
+		if reading.Caution != "" {
+			fmt.Fprintln(out, "CAUTION: "+reading.Caution)
 		}
 		return nil
 	},
@@ -96,5 +118,6 @@ func init() {
 	genSolvesCmd.Flags().Int("count", 100, "How many solves to write")
 	genSolvesCmd.Flags().Uint64("seed", 1, "Random seed")
 	genSolvesCmd.Flags().String("out", "", "File to write (default: standard output)")
+	reconCmd.Flags().String("hold", recon.DefaultHold, "Top and front colours the scramble was made with; white-green for competition scrambles")
 	reconCmd.Flags().Bool("json", false, "Write the reading as JSON")
 }

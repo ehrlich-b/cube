@@ -351,7 +351,7 @@ func TestReaderMatchesTruth(t *testing.T) {
 		records := readLines[Record](t, file)
 		wrong, names, differ := 0, 0, 0
 		for _, r := range records {
-			got, err := ReadText(r.Scramble, r.Solve)
+			got, err := ReadText("", r.Scramble, r.Solve)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -437,7 +437,7 @@ func TestReadingIgnoresGripAndSpelling(t *testing.T) {
 				t.Fatal(err)
 			}
 			held, places := regrip(random, solve)
-			got, err := ReadText(r.Scramble, "("+spelling.Replace(cube.FormatMoves(held))+") // done")
+			got, err := ReadText("", r.Scramble, "("+spelling.Replace(cube.FormatMoves(held))+") // done")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -455,24 +455,24 @@ func TestReadingIgnoresGripAndSpelling(t *testing.T) {
 	}
 }
 
+// spell writes a turn as one token.
+func spell(turn state) cube.Move {
+	for _, word := range strings.Fields("U D L R F B Uw Dw Lw Rw Fw Bw M E S x y z") {
+		for _, suffix := range []string{"", "2", "'"} {
+			if mustTurn(word+suffix) == turn {
+				m, _ := cube.ParseMove(word + suffix)
+				return m
+			}
+		}
+	}
+	panic("no spelling")
+}
+
 // regrip slips in random rotations and respells every later turn to suit, so
 // the same layers move. places maps old token counts to new ones, before any
 // rotation slipped in there.
 func regrip(random *rand.Rand, solve []cube.Move) (out []cube.Move, places []int) {
 	grip := identity()
-	words := []string{}
-	for _, word := range strings.Fields("U D L R F B Uw Dw Lw Rw Fw Bw M E S x y z") {
-		words = append(words, word, word+"2", word+"'")
-	}
-	spell := func(turn state) cube.Move {
-		for _, word := range words {
-			if mustTurn(word) == turn {
-				m, _ := cube.ParseMove(word)
-				return m
-			}
-		}
-		panic("no spelling")
-	}
 	places = append(places, 0)
 	for _, m := range solve {
 		if random.IntN(5) == 0 {
@@ -516,7 +516,7 @@ func TestMergedTurns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	same, hidden, touched, quiet := 0, 0, 0, 0
+	same, hidden, touched, elsewhere, quiet := 0, 0, 0, 0, 0
 	// The PLL is lost in these two; the reading must say where it may be.
 	lost := map[int]string{4: "PLL-Jb", 21: "PLL-Gd"}
 	for _, r := range readLines[Record](t, "cfop-2000.jsonl") {
@@ -550,7 +550,8 @@ func TestMergedTurns(t *testing.T) {
 			joined = joined || several
 		}
 		if !joined && !sameSteps(r, got) {
-			quiet++ // the same steps, one of them ended at another state
+			elsewhere++ // the same steps, one of them ended at another state
+			quiet += btoi(got.Caution == "")
 		}
 		if sameSteps(r, got) {
 			same++
@@ -559,9 +560,9 @@ func TestMergedTurns(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("2000 solves, %d shortened by merging: %d read with the same steps, %d of them with an end merging had hidden; %d end a step elsewhere without a caution", touched, same, hidden, quiet)
-	if same < 1950 || hidden < 100 || quiet > 15 {
-		t.Errorf("merged solves read correctly: %d of 2000, %d with hidden ends, %d elsewhere without a caution", same, hidden, quiet)
+	t.Logf("2000 solves, %d shortened by merging: %d read with the same steps, %d of them with an end merging had hidden; %d end a step elsewhere, %d of those without a caution", touched, same, hidden, elsewhere, quiet)
+	if same < 1950 || hidden < 100 || elsewhere > 13 || quiet > 1 {
+		t.Errorf("merged solves read correctly: %d of 2000, %d with hidden ends, %d elsewhere, %d of those without a caution", same, hidden, elsewhere, quiet)
 	}
 }
 
@@ -692,8 +693,8 @@ func TestWrongTurnKeepsEarlierSteps(t *testing.T) {
 }
 
 // Turns that close the solve belong to the PLL, whatever was made and taken
-// back before them, and a repeat after a bracket is refused, not misread.
-func TestClosingTurnsAndRepeats(t *testing.T) {
+// back before them.
+func TestClosingTurns(t *testing.T) {
 	records := readLines[Record](t, "cfop-2000.jsonl")
 	last := func(id int, change func([]cube.Move) []cube.Move) (Step, int) {
 		solve := change(parse(t, records[id-1].Solve))
@@ -717,13 +718,130 @@ func TestClosingTurnsAndRepeats(t *testing.T) {
 	if s.Step != Unread || s.End != n {
 		t.Errorf("turns after the cube was solved are read as %+v", s)
 	}
-	for _, text := range []string{"(R U R' U')2", "(R U R' U')x2", "[R U]3 F"} {
-		if _, err := ParseSolve(text); err == nil {
-			t.Errorf("%s is accepted", text)
+}
+
+// Every way of writing a solve that people paste is read as meant or refused.
+func TestNotation(t *testing.T) {
+	for text, want := range map[string]string{
+		"RUR'U'":                "R U R' U'",
+		"R3 U3' M2' f3":         "R' U M2 Fw'",
+		"R . U, F.D":            "R U F D",
+		"R\u00a0U (R)2\u00a0F":  "R U R R F",
+		"R′ U’ F2′ // R U (F)2": "R' U' F2",
+		"(R U R' U')2":          "R U R' U' R U R' U'",
+		"[R U]3 F":              "R U R U R U F",
+		"(R U)*2, (F)×3":        "R U R U F F F",
+		"(R U) * 2":             "R U R U",
+		"(R U) 2\nF":            "R U R U F",
+		"((R U)2 F)2":           "R U R U F R U R U F",
+		"(R U R' U') x2 (F)":    "R U R' U' x2 F",
+		"(R) 2R r2":             "R 2R Rw2",
+		"R U)":                  "R U",
+	} {
+		if got := cube.FormatMoves(parse(t, text)); got != want {
+			t.Errorf("%q is read as %s, want %s", text, got, want)
 		}
 	}
-	if m := parse(t, "(R U R' U') x2 (F)"); len(m) != 6 {
-		t.Errorf("a rotation after a bracket is lost: %v", m)
+	for _, text := range []string{"(R U R' U')x2", "[R, U]", "[(R U), D]", "[R: U]", "(R)2R", "(R)0", "R U)2", "2", "R4", "R22", "rw", "Q", "1. R", "R/U", "4R", "(((R U)99)99)99"} {
+		if m, err := ParseSolve(text); err == nil {
+			t.Errorf("%q is read as %s, want an error", text, cube.FormatMoves(m))
+		}
+	}
+}
+
+// No input may crash the parser or grow past the limit.
+func FuzzParseSolve(f *testing.F) {
+	for _, text := range []string{"(R U)2 [F D']3 // x", "((R)9)9 r3' . 2R", "[R, U])x2 *3", "R′\u00a0U×2"} {
+		f.Add(text)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		moves, err := ParseSolve(text)
+		if err != nil {
+			return
+		}
+		if len(moves) > mostTurns {
+			t.Fatalf("%d turns", len(moves))
+		}
+		again, err := ParseSolve(cube.FormatMoves(moves))
+		if err != nil || !slices.Equal(again, moves) {
+			t.Fatalf("%q is read as %s, which is read as %s, %v", text, cube.FormatMoves(moves), cube.FormatMoves(again), err)
+		}
+	})
+}
+
+// Colours come from how the cube was held for the scramble. Here the same
+// physical solves are written by someone who scrambles in another hold and then
+// turns the cube over to the solver's grip. Told the hold, the reader must find
+// the recorded steps and colours; the engine says which colours a hold shows.
+func TestScrambleHolds(t *testing.T) {
+	t.Parallel()
+	names := map[cube.Color]string{cube.White: "white", cube.Yellow: "yellow", cube.Red: "red", cube.Orange: "orange", cube.Blue: "blue", cube.Green: "green"}
+	holds := map[string]string{}
+	for _, roll := range []string{"", "x", "x2", "x'", "z", "z'"} {
+		for _, spin := range []string{"", "y", "y2", "y'"} {
+			c := after(t, parse(t, roll+" "+spin))
+			holds[names[c.Faces[cube.Up][1][1]]+"-"+names[c.Faces[cube.Front][1][1]]] = roll + " " + spin
+		}
+	}
+	if len(holds) != 24 || strings.TrimSpace(holds[CompetitionHold]) != "x2" {
+		t.Fatalf("holds: %v", holds)
+	}
+	read := func(r Record, hold string) (Reading, Record) {
+		turns := parse(t, holds[hold])
+		scramble := make([]cube.Move, 0, 30)
+		for _, m := range parse(t, r.Scramble) {
+			turn, err := turnState(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			scramble = append(scramble, spell(view(turn, mustTurn(holds[hold]))))
+		}
+		var back []cube.Move
+		for _, m := range slices.Backward(turns) {
+			m.Clockwise = !m.Clockwise || m.Double
+			back = append(back, m)
+		}
+		got, err := ReadText(hold, cube.FormatMoves(scramble), cube.FormatMoves(back)+" "+r.Solve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := r
+		want.Steps = slices.Clone(r.Steps)
+		for i := range want.Steps { // the turning over opens the first step
+			if i > 0 {
+				want.Steps[i].Start += len(back)
+			}
+			want.Steps[i].End += len(back)
+		}
+		if got.Hold != hold {
+			t.Fatalf("hold is %q, want %q", got.Hold, hold)
+		}
+		return got, want
+	}
+	for _, file := range []string{"cfop-2000.jsonl", "roux-200.jsonl"} {
+		for i, r := range readLines[Record](t, file)[:200] {
+			for hold := range holds {
+				if hold != CompetitionHold && i >= 3 {
+					continue
+				}
+				got, want := read(r, hold)
+				if diff := compare(want, got); diff != "" {
+					t.Errorf("%s solve %d scrambled %s: %s", file, r.ID, hold, diff)
+				}
+				first := map[string]string{"cfop": "white", "roux": "orange white"}[r.Method]
+				if parts := strings.Join(got.Steps[0].Parts, " "); !strings.HasPrefix(parts, first) {
+					t.Errorf("%s solve %d scrambled %s starts with %s", file, r.ID, hold, parts)
+				}
+			}
+		}
+	}
+	for _, hold := range []string{"white", "white-yellow", "WG", "white-white"} {
+		if _, err := ReadText(hold, "R", "R'"); err == nil {
+			t.Errorf("hold %q is accepted", hold)
+		}
+	}
+	if got, err := ReadText("", "R", "R'"); err != nil || got.Hold != DefaultHold {
+		t.Errorf("no hold given is read as %q, %v", got.Hold, err)
 	}
 }
 
@@ -766,6 +884,7 @@ type Hard struct {
 	Kind     string   `json:"kind"`
 	Scramble string   `json:"scramble"`
 	Solve    string   `json:"solve"`
+	Hold     string   `json:"hold"` // top and front colours for the scramble, when not yellow-blue
 	Answer   []Answer `json:"answer"`
 	Why      string   `json:"why"`
 }
@@ -795,7 +914,7 @@ func TestRuleExamples(t *testing.T) {
 				t.Error("the why must be one line")
 			}
 			solve := parse(t, h.Solve)
-			got, err := Read(parse(t, h.Scramble), solve)
+			got, err := ReadText(h.Hold, h.Scramble, h.Solve)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -825,7 +944,7 @@ func TestRuleExamples(t *testing.T) {
 	if len(examples) < 40 {
 		t.Errorf("%d examples, want at least 40", len(examples))
 	}
-	for _, kind := range []string{"x-cross", "keyhole pair", "pair built during the cross", "OLL skip", "PLL skip", "partial edge control", "cancelling turns", "rotations mid-solve"} {
+	for _, kind := range []string{"x-cross", "keyhole pair", "pair built during the cross", "OLL skip", "PLL skip", "partial edge control", "cancelling turns", "rotations mid-solve", "competition scramble"} {
 		if kinds[kind] < 2 {
 			t.Errorf("only %d examples of %s", kinds[kind], kind)
 		}
@@ -840,7 +959,8 @@ func TestRuleAnswersAgainstEngine(t *testing.T) {
 	inserts := [4][2]string{{"R U' R'", "F' U F"}, {"F U' F'", "L' U L"}, {"L U' L'", "B' U B"}, {"B U' B'", "R' U R"}}
 	cases, joined := 0, 0
 	for _, h := range readLines[Hard](t, "hard.jsonl") {
-		scramble, at := parse(t, h.Scramble), 0
+		grip := map[string]string{"": "", "white-green": "x2 "}[h.Hold]
+		scramble, at := parse(t, grip+h.Scramble), 0
 		solve := parse(t, h.Solve)
 		sharedIn := false
 		for _, a := range h.Answer {
@@ -903,7 +1023,7 @@ func TestDocumentExamples(t *testing.T) {
 			records[file] = readLines[Record](t, file+".jsonl")
 		}
 		r := records[file][id-1]
-		got, err := ReadText(r.Scramble, r.Solve)
+		got, err := ReadText("", r.Scramble, r.Solve)
 		if err != nil {
 			t.Fatal(err)
 		}
