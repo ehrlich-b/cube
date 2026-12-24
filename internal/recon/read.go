@@ -161,10 +161,8 @@ func (r *Reading) fill(solve []cube.Move) {
 			counted = end
 		}
 		s.CaseName = caseName(s.Case)
-		if s.Step == OLL || s.Step == PLL {
-			if s.CaseName != "" {
-				s.Link = Site + "#" + s.Case
-			}
+		if (s.Step == OLL || s.Step == PLL) && s.CaseName != "" {
+			s.Link = Site + "#" + s.Case
 		}
 	}
 }

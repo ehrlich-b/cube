@@ -496,6 +496,7 @@ F2L names are not part of the count; they are checked apart, below.
 | CFOP, seed 79, 2,000 solves not used while writing the rule | 2,000 |
 | Roux, seed 79, 2,000 solves not used while writing the rule | 1,999 |
 | `cfop-2000.jsonl` with cancelling turns merged | 1,953 of 2,000 |
+| `roux-1000.jsonl` with cancelling turns merged | 939 of 1,000 |
 
 - The Roux miss is a refusal, not a wrong name. CMLL and left-right were both
   skipped, which leaves only four separate moments.
@@ -507,6 +508,8 @@ F2L names are not part of the count; they are checked apart, below.
   read two steps as one: 47 say *may be more than one step* and 5 say *right
   unless*. The other 16 end a step elsewhere: 7 have the
   caution for the whole solve and 9 have nothing. 694 right ones have marks.
+- Merged Roux is weaker. Of the 61 misses in `roux-1000.jsonl`, 10 are refused as
+  `unread`, 6 differ with a caution and 45 differ with none.
 - A caution is not a verdict. Of the 2,000 solves as written, 50 have a real skip
   or x-cross: 11 say *may be more than one step* and 39 say *right unless*.
 - The engine confirms all 7,988 F2L names the reader gives. 1,890 of them differ
