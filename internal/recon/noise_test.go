@@ -350,8 +350,10 @@ func missed(want []TrueStep, got Reading, method string, closing, turns int) (wr
 		text := fmt.Sprintf("%s %d-%d %s read as %s %d-%d %s", w.Step, w.Start, w.End, w.Case, s.Step, s.Start, s.End, s.Case)
 		wrong = append(wrong, text)
 		// The whole-solve note about merged turns names no part, so it does
-		// not own up to anything.
-		if strings.TrimSuffix(got.Caution, mergedCaution) == "" && s.Caution == "" && !s.Shared && !s.Cancelled && s.Step != Unread {
+		// not own up to anything; nor does a step's "right unless more turns
+		// cancelled out here", which does not say the step may be misread.
+		doubted := s.Caution != "" && !strings.HasPrefix(s.Caution, "right unless")
+		if strings.TrimSuffix(got.Caution, mergedCaution) == "" && !doubted && !s.Shared && !s.Cancelled && s.Step != Unread {
 			silent = append(silent, text)
 		}
 	}

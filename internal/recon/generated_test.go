@@ -356,6 +356,9 @@ func TestGeneratedMergedFirstBlock(t *testing.T) {
 	warned := func(got Reading) bool {
 		return strings.Contains(got.Steps[0].Caution, "block already stood after turn")
 	}
+	if !orangeBlockStands(t, cube.NewCube(3)) || orangeBlockStands(t, after(t, parse(t, "L U"))) || orangeBlockStands(t, after(t, parse(t, "F"))) || !orangeBlockStands(t, after(t, parse(t, "M U R x y"))) {
+		t.Fatal("the engine's block check is wrong")
+	}
 	wrong, clean := 0, 0
 	for _, r := range readLines[Record](t, "roux-1000.jsonl") {
 		solve := parse(t, r.Solve)
@@ -369,8 +372,15 @@ func TestGeneratedMergedFirstBlock(t *testing.T) {
 		}
 		if got.Method == "roux" && got.Steps[0].Parts[0] != "orange" {
 			wrong++
-			if !warned(got) {
-				t.Errorf("solve %d merged: the %v block is named first without a warning", r.ID, got.Steps[0].Parts)
+			// The warning must name the block the solver built first, at a
+			// turn where the engine's cube shows it standing.
+			var turn int
+			_, text, _ := strings.Cut(got.Steps[0].Caution, "the orange-white block already stood after turn ")
+			merged := cube.OptimizeMoves(solve)
+			if _, err := fmt.Sscanf(text, "%d,", &turn); err != nil || turn > r.Steps[0].End || turn > len(merged) {
+				t.Errorf("solve %d merged: the %v block is named first; no warning that orange-white stood by turn %d: %q", r.ID, got.Steps[0].Parts, r.Steps[0].End, got.Steps[0].Caution)
+			} else if !orangeBlockStands(t, after(t, parse(t, r.Scramble), merged[:turn])) {
+				t.Errorf("solve %d merged: the orange-white block is not standing after turn %d", r.ID, turn)
 			}
 		}
 	}
@@ -378,4 +388,35 @@ func TestGeneratedMergedFirstBlock(t *testing.T) {
 	if wrong == 0 || clean > 10 {
 		t.Errorf("%d wrong first blocks, %d warnings on solves as written", wrong, clean)
 	}
+}
+
+// orangeBlockStands reports whether the orange-white block stands in the
+// engine's cube, held any way: its two corners, three edges and side center.
+// The middle layer's centers may be anywhere.
+func orangeBlockStands(t *testing.T, c *cube.Cube) bool {
+	t.Helper()
+	for _, roll := range []string{"", "x", "x2", "x'", "z", "z'"} {
+		for _, spin := range []string{"", "y", "y2", "y'"} {
+			held := copied(c)
+			if err := held.ApplyMoves(parse(t, roll+" "+spin)); err != nil {
+				t.Fatal(err)
+			}
+			home := cube.NewCube(3)
+			stands := true
+			for face, places := range map[cube.Face][][2]int{
+				cube.Left:  {{1, 0}, {1, 1}, {1, 2}, {2, 0}, {2, 1}, {2, 2}},
+				cube.Down:  {{0, 0}, {1, 0}, {2, 0}},
+				cube.Front: {{1, 0}, {2, 0}},
+				cube.Back:  {{1, 2}, {2, 2}},
+			} {
+				for _, p := range places {
+					stands = stands && held.Faces[face][p[0]][p[1]] == home.Faces[face][p[0]][p[1]]
+				}
+			}
+			if stands {
+				return true
+			}
+		}
+	}
+	return false
 }
