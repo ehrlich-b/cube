@@ -3,30 +3,30 @@
  "viewport": "1440x900",
  "runs": 3,
  "load": [
-  44,
-  55,
-  56
+  73,
+  53,
+  53
  ],
  "paths": {
   "cuber-first-visit": {
    "title": "Cuber with a scramble, first visit",
    "actions": 7,
-   "medianSeconds": 62.6,
+   "medianSeconds": 43.5,
    "runSeconds": [
-    52.1,
-    63.5,
-    62.6
+    54.8,
+    43.5,
+    43.4
    ],
    "steps": [
     {
      "kind": "open",
      "what": "front page",
-     "ms": 3418
+     "ms": 4302
     },
     {
      "kind": "paste",
      "what": "the scramble into the search box",
-     "ms": 677
+     "ms": 421
     },
     {
      "kind": "note",
@@ -36,7 +36,7 @@
     {
      "kind": "click",
      "what": "Solver in the menu",
-     "ms": 17394
+     "ms": 12667
     },
     {
      "kind": "note",
@@ -46,22 +46,22 @@
     {
      "kind": "click",
      "what": "Explorer in the menu",
-     "ms": 5497
+     "ms": 4987
     },
     {
      "kind": "note",
-     "what": "\"Play an algorithm\" box is 726 px down the page",
+     "what": "\"Play an algorithm\" box is 726 px down the page, on the first screen without scrolling",
      "ms": 0
     },
     {
      "kind": "paste",
      "what": "the scramble into \"Play an algorithm\"",
-     "ms": 292
+     "ms": 188
     },
     {
      "kind": "click",
      "what": "Play, then wait for the scramble to animate",
-     "ms": 16711
+     "ms": 13094
     },
     {
      "kind": "note",
@@ -71,12 +71,12 @@
     {
      "kind": "pick",
      "what": "CFOP from the method menu",
-     "ms": 192
+     "ms": 179
     },
     {
      "kind": "click",
      "what": "Solve this cube",
-     "ms": 16692
+     "ms": 13409
     },
     {
      "kind": "note",
@@ -88,37 +88,37 @@
   "cuber-knows-explorer": {
    "title": "Cuber with a scramble who already knows to open the Explorer",
    "actions": 5,
-   "medianSeconds": 54.3,
+   "medianSeconds": 43,
    "runSeconds": [
-    54.3,
-    53.9,
-    59.9
+    43,
+    41.8,
+    44.1
    ],
    "steps": [
     {
      "kind": "open",
      "what": "front page",
-     "ms": 4693
+     "ms": 4105
     },
     {
      "kind": "click",
      "what": "Explorer in the menu",
-     "ms": 9008
+     "ms": 7800
     },
     {
      "kind": "note",
-     "what": "\"Play an algorithm\" box is 726 px down the page",
+     "what": "\"Play an algorithm\" box is 726 px down the page, on the first screen without scrolling",
      "ms": 0
     },
     {
      "kind": "paste",
      "what": "the scramble into \"Play an algorithm\"",
-     "ms": 471
+     "ms": 307
     },
     {
      "kind": "click",
      "what": "Play, then wait for the scramble to animate",
-     "ms": 15914
+     "ms": 13326
     },
     {
      "kind": "note",
@@ -128,12 +128,12 @@
     {
      "kind": "pick",
      "what": "CFOP from the method menu",
-     "ms": 389
+     "ms": 213
     },
     {
      "kind": "click",
      "what": "Solve this cube",
-     "ms": 23493
+     "ms": 16809
     },
     {
      "kind": "note",
@@ -145,90 +145,90 @@
   "lookup-on-screen": {
    "title": "Looking up T perm",
    "actions": 1,
-   "medianSeconds": 6.9,
+   "medianSeconds": 3.6,
    "runSeconds": [
-    6.9,
-    8,
-    5.7
+    7,
+    2.8,
+    3.6
    ],
    "steps": [
     {
      "kind": "open",
      "what": "front page; T perm and its moves are on the first screen",
-     "ms": 4583
+     "ms": 2592
     },
     {
      "kind": "click",
      "what": "the T perm card",
-     "ms": 2318
+     "ms": 994
     }
    ]
   },
   "lookup-by-name": {
    "title": "Looking up Sune by name",
    "actions": 2,
-   "medianSeconds": 8.6,
+   "medianSeconds": 4.8,
    "runSeconds": [
-    8.6,
-    8.3,
-    11.9
+    4.4,
+    4.8,
+    6.1
    ],
    "steps": [
     {
      "kind": "open",
      "what": "front page",
-     "ms": 5210
+     "ms": 3811
     },
     {
      "kind": "paste",
      "what": "\"sune\" into the search box",
-     "ms": 1216
+     "ms": 493
     },
     {
      "kind": "click",
      "what": "the OLL 27 card",
-     "ms": 2399
+     "ms": 787
     }
    ]
   },
   "solve-once": {
    "title": "Solving once, guided",
    "actions": 3,
-   "medianSeconds": 20.9,
+   "medianSeconds": 11.8,
    "runSeconds": [
-    23.1,
-    20.9,
-    19
+    11.7,
+    17.8,
+    11.8
    ],
    "steps": [
     {
      "kind": "open",
      "what": "front page",
-     "ms": 5904
+     "ms": 3294
     },
     {
      "kind": "click",
      "what": "\"New to cubing? Learn to solve\" at the foot of the page",
-     "ms": 1431
+     "ms": 614
     },
     {
      "kind": "click",
      "what": "\"Start the guided solve\"",
-     "ms": 8679
+     "ms": 5282
     },
     {
      "kind": "click",
      "what": "\"Start from a scramble\"",
-     "ms": 6500
+     "ms": 2699
     },
     {
      "kind": "note",
-     "what": "the lesson is 1443 px down a page that opens on a different cube",
+     "what": "the lesson is 1443 px down when its link lands and 1632 px once the demo above it has finished; the page opens on a different cube",
      "ms": 0
     },
     {
      "kind": "note",
-     "what": "first stage reads \"Place the white-blue edge\", 01 / 16",
+     "what": "first stage reads \"Place the white-blue edge\", 01 / 15",
      "ms": 0
     }
    ]

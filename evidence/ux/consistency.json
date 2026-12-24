@@ -24,15 +24,57 @@
    196
   ]
  },
+ "namedSteps": 120,
+ "turnsNotListed": {
+  "all": 35,
+  "F2L": 17,
+  "OLL": 11,
+  "PLL": 7
+ },
+ "turnsNotOnShortList": {
+  "all": 45,
+  "F2L": 17,
+  "OLL": 14,
+  "PLL": 14
+ },
  "lastLayer": {
   "finishedByOneWay": 12,
   "twoLookTurns": 23.3,
   "easiestTurns": 14.2,
   "shortestTurns": 13.2,
   "easiestShortList": 0,
+  "easiestShortListScrambles": [],
+  "easiestFewerTurns": [
+   2,
+   5,
+   6,
+   8,
+   10,
+   11,
+   12,
+   17,
+   18,
+   19,
+   20
+  ],
+  "someFewerTurns": [
+   2,
+   3,
+   5,
+   6,
+   8,
+   10,
+   11,
+   12,
+   17,
+   18,
+   19,
+   20
+  ],
   "rows": [
    {
     "n": 1,
+    "offered": null,
     "cases": [
      "OLL-29",
      "PLL-Ab"
@@ -44,6 +86,14 @@
    },
    {
     "n": 2,
+    "offered": {
+     "id": "OLL-34",
+     "text": "F R F' r U r' U R' U' r U' r'",
+     "ease": 16.6,
+     "short": false,
+     "shown": "U' F R F' r U r' U R' U' r U' r' U",
+     "turns": 14
+    },
     "cases": [
      "OLL-34",
      "PLL-T"
@@ -69,6 +119,14 @@
    },
    {
     "n": 3,
+    "offered": {
+     "id": "OLL-33",
+     "text": "R B2 L2 D2 F' D' F D' L2 B2 R'",
+     "ease": 23.2,
+     "short": false,
+     "shown": "U R B2 L2 D2 F' D' F D' L2 B2 R' U'",
+     "turns": 13
+    },
     "cases": [
      "OLL-33",
      "PLL-Ab"
@@ -94,6 +152,7 @@
    },
    {
     "n": 4,
+    "offered": null,
     "cases": [
      "OLL-7",
      "PLL-F"
@@ -105,6 +164,14 @@
    },
    {
     "n": 5,
+    "offered": {
+     "id": "OLL-23",
+     "text": "R U R' U R' U2 R2 U R2 U R2 U' R'",
+     "ease": 16.5,
+     "short": false,
+     "shown": "U' R U R' U R' U2 R2 U R2 U R2 U' R'",
+     "turns": 14
+    },
     "cases": [
      "OLL-23",
      "PLL-Ga"
@@ -130,6 +197,14 @@
    },
    {
     "n": 6,
+    "offered": {
+     "id": "OLL-46",
+     "text": "R f R' U R' U' R' U R U' R f' R'",
+     "ease": 16.4,
+     "short": false,
+     "shown": "R f R' U R' U' R' U R U' R f' R' U2",
+     "turns": 14
+    },
     "cases": [
      "OLL-46",
      "PLL-Aa"
@@ -155,6 +230,7 @@
    },
    {
     "n": 7,
+    "offered": null,
     "cases": [
      "OLL-13",
      "PLL-Gb"
@@ -166,6 +242,14 @@
    },
    {
     "n": 8,
+    "offered": {
+     "id": "OLL-43",
+     "text": "f' R' F U F' R f U R' U2 R",
+     "ease": 17.6,
+     "short": false,
+     "shown": "U' f' R' F U F' R f U R' U2 R U2",
+     "turns": 13
+    },
     "cases": [
      "OLL-43",
      "PLL-Ua"
@@ -191,6 +275,7 @@
    },
    {
     "n": 9,
+    "offered": null,
     "cases": [
      "OLL-35",
      "PLL-V"
@@ -202,6 +287,14 @@
    },
    {
     "n": 10,
+    "offered": {
+     "id": "OLL-30",
+     "text": "F U R D' R U' R U R U' R2 D R' F'",
+     "ease": 19.7,
+     "short": false,
+     "shown": "F U R D' R U' R U R U' R2 D R' F' U'",
+     "turns": 15
+    },
     "cases": [
      "OLL-30",
      "PLL-Gb"
@@ -227,6 +320,14 @@
    },
    {
     "n": 11,
+    "offered": {
+     "id": "OLL-47",
+     "text": "R' F' D R U R' U2 R U R' D' F U R",
+     "ease": 18.9,
+     "short": false,
+     "shown": "U' R' F' D R U R' U2 R U R' D' F U R U2",
+     "turns": 16
+    },
     "cases": [
      "OLL-47",
      "PLL-Ra"
@@ -252,6 +353,14 @@
    },
    {
     "n": 12,
+    "offered": {
+     "id": "OLL-20",
+     "text": "F' r U r' U F2 U R U' R2 F' R F'",
+     "ease": 21,
+     "short": false,
+     "shown": "F' r U r' U F2 U R U' R2 F' R F'",
+     "turns": 13
+    },
     "cases": [
      "OLL-20",
      "PLL-Ab"
@@ -277,6 +386,7 @@
    },
    {
     "n": 13,
+    "offered": null,
     "cases": [
      "OLL-45",
      "PLL-Rb"
@@ -288,6 +398,7 @@
    },
    {
     "n": 14,
+    "offered": null,
     "cases": [
      "OLL-13",
      "PLL-Gc"
@@ -299,6 +410,7 @@
    },
    {
     "n": 15,
+    "offered": null,
     "cases": [
      "OLL-17",
      "PLL-Ua"
@@ -310,6 +422,7 @@
    },
    {
     "n": 16,
+    "offered": null,
     "cases": [
      "OLL-54",
      "PLL-Rb"
@@ -321,6 +434,14 @@
    },
    {
     "n": 17,
+    "offered": {
+     "id": "OLL-32",
+     "text": "R2 S2 R' U R S2 R2 U' R' F R F'",
+     "ease": 20.4,
+     "short": false,
+     "shown": "R2 S2 R' U R S2 R2 U' R' F R F' U",
+     "turns": 13
+    },
     "cases": [
      "OLL-32",
      "PLL-Ub"
@@ -346,6 +467,14 @@
    },
    {
     "n": 18,
+    "offered": {
+     "id": "OLL-45",
+     "text": "F R2 D R' U' R D' R' U2 R' U' F'",
+     "ease": 17.9,
+     "short": false,
+     "shown": "U2 F R2 D R' U' R D' R' U2 R' U' F' U'",
+     "turns": 14
+    },
     "cases": [
      "OLL-45",
      "PLL-Aa"
@@ -371,6 +500,14 @@
    },
    {
     "n": 19,
+    "offered": {
+     "id": "OLL-48",
+     "text": "L F U F' U' L' F' L' B L' B' L2 F",
+     "ease": 26.9,
+     "short": false,
+     "shown": "U2 L F U F' U' L' F' L' B L' B' L2 F",
+     "turns": 14
+    },
     "cases": [
      "OLL-48",
      "PLL-V"
@@ -396,6 +533,14 @@
    },
    {
     "n": 20,
+    "offered": {
+     "id": "OLL-2",
+     "text": "R U' R2 D' L F L' D R2 U R'",
+     "ease": 17.4,
+     "short": false,
+     "shown": "U' R U' R2 D' L F L' D R2 U R' U'",
+     "turns": 13
+    },
     "cases": [
      "OLL-2",
      "PLL-Jb"
@@ -423,6 +568,47 @@
  },
  "competitionHold": {
   "finishedByOneWay": 15,
+  "twoLookTurns": 23.9,
+  "easiestTurns": 13.8,
+  "shortestTurns": 12.7,
+  "easiestShortList": 1,
+  "easiestShortListScrambles": [
+   2
+  ],
+  "easiestFewerTurns": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   8,
+   9,
+   10,
+   12,
+   15,
+   16,
+   18,
+   19,
+   20
+  ],
+  "someFewerTurns": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   8,
+   9,
+   10,
+   12,
+   15,
+   16,
+   18,
+   19,
+   20
+  ],
   "rows": [
    {
     "n": 1,
@@ -567,6 +753,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-24",
+      "text": "B' U' R U R' B R U R' U' R U' R'",
+      "ease": 18.2,
+      "short": false,
+      "shown": "U B' U' R U R' B R U R' U' R U' R' U",
+      "turns": 15
+     },
      "cases": [
       "OLL-24",
       "PLL-Ub"
@@ -735,6 +929,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-36",
+      "text": "R U R' F' R U R' U' R' F R U' R' F R F'",
+      "ease": 19.5,
+      "short": true,
+      "shown": "U R U R' F' R U R' U' R' F R U' R' F R F' U",
+      "turns": 18
+     },
      "cases": [
       "OLL-36",
       "PLL-Gb"
@@ -922,6 +1124,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-41",
+      "text": "R U R' U' R U' R' U2 r U' R' U2 R U r'",
+      "ease": 17.9,
+      "short": false,
+      "shown": "R U R' U' R U' R' U2 r U' R' U2 R U r' U2",
+      "turns": 16
+     },
      "cases": [
       "OLL-41",
       "PLL-Nb"
@@ -1081,6 +1291,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-8",
+      "text": "R U2 R' U2 F' U2 F U R U R'",
+      "ease": 16.9,
+      "short": false,
+      "shown": "R U2 R' U2 F' U2 F U R U R' U",
+      "turns": 12
+     },
      "cases": [
       "OLL-8",
       "PLL-Ab"
@@ -1250,6 +1468,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-8",
+      "text": "r U R' U' R r' U R U R' U' R U' R'",
+      "ease": 15.4,
+      "short": false,
+      "shown": "U' r U R' U' R r' U R U R' U' R U' R'",
+      "turns": 15
+     },
      "cases": [
       "OLL-8",
       "PLL-Z"
@@ -1403,6 +1629,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-22",
+      "text": "R U' R' U2 R L U' R2 U L' U' R",
+      "ease": 16.9,
+      "short": false,
+      "shown": "U' R U' R' U2 R L U' R2 U L' U' R",
+      "turns": 13
+     },
      "cases": [
       "OLL-22",
       "PLL-Gd"
@@ -1562,6 +1796,7 @@
      }
     ],
     "lastLayer": {
+     "offered": null,
      "cases": [
       "OLL-47",
       "PLL-T"
@@ -1712,6 +1947,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-12",
+      "text": "R U' F R' F' U R U R U' R2 U R U' R'",
+      "ease": 18.5,
+      "short": false,
+      "shown": "U2 R U' F R' F' U R U R U' R2 U R U' R' U",
+      "turns": 17
+     },
      "cases": [
       "OLL-12",
       "PLL-Gb"
@@ -1887,6 +2130,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-3",
+      "text": "M U R' F2 R U2 R U' R' M F M2",
+      "ease": 19.2,
+      "short": false,
+      "shown": "U M U R' F2 R U2 R U' R' M F M2 U2",
+      "turns": 14
+     },
      "cases": [
       "OLL-3",
       "PLL-Ga"
@@ -2048,6 +2299,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-26",
+      "text": "L' U R U' L U R'",
+      "ease": 9.8,
+      "short": false,
+      "shown": "U' L' U R U' L U R' U'",
+      "turns": 9
+     },
      "cases": [
       "OLL-26",
       "PLL-Jb"
@@ -2215,6 +2474,7 @@
      }
     ],
     "lastLayer": {
+     "offered": null,
      "cases": [
       "OLL-9",
       "PLL-Gd"
@@ -2369,6 +2629,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-39",
+      "text": "R' U2 R U2 R U f' U' f R U' R'",
+      "ease": 17.6,
+      "short": false,
+      "shown": "U2 R' U2 R U2 R U f' U' f R U' R' U'",
+      "turns": 14
+     },
      "cases": [
       "OLL-39",
       "PLL-F"
@@ -2515,6 +2783,7 @@
      }
     ],
     "lastLayer": {
+     "offered": null,
      "cases": [
       "OLL-44",
       "PLL-Ub"
@@ -2669,6 +2938,7 @@
      }
     ],
     "lastLayer": {
+     "offered": null,
      "cases": [
       "OLL-45",
       "PLL-Y"
@@ -2820,6 +3090,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-38",
+      "text": "R' F' r U R U2 r' F2 R U2 R'",
+      "ease": 17.4,
+      "short": false,
+      "shown": "R' F' r U R U2 r' F2 R U2 R'",
+      "turns": 11
+     },
      "cases": [
       "OLL-38",
       "PLL-Ab"
@@ -2983,6 +3261,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-9",
+      "text": "F R' U' R2 U' R2 U R F' R' U R",
+      "ease": 15.5,
+      "short": false,
+      "shown": "U F R' U' R2 U' R2 U R F' R' U R U'",
+      "turns": 14
+     },
      "cases": [
       "OLL-9",
       "PLL-V"
@@ -3147,6 +3433,7 @@
      }
     ],
     "lastLayer": {
+     "offered": null,
      "cases": [
       "OLL-37",
       "PLL-Ab"
@@ -3293,6 +3580,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-54",
+      "text": "R r' U' R' U2 R U R' U' r U R' U R",
+      "ease": 16.3,
+      "short": false,
+      "shown": "R r' U' R' U2 R U R' U' r U R' U R U2",
+      "turns": 15
+     },
      "cases": [
       "OLL-54",
       "PLL-Ua"
@@ -3454,6 +3749,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-3",
+      "text": "R' U' F' U F R F R U R' U' F'",
+      "ease": 17.2,
+      "short": false,
+      "shown": "U' R' U' F' U F R F R U R' U' F' U2",
+      "turns": 14
+     },
      "cases": [
       "OLL-3",
       "PLL-Ub"
@@ -3608,6 +3911,14 @@
      }
     ],
     "lastLayer": {
+     "offered": {
+      "id": "OLL-26",
+      "text": "R U R' U R' U' R2 U' R2 U2 R",
+      "ease": 13.6,
+      "short": false,
+      "shown": "R U R' U R' U' R2 U' R2 U2 R",
+      "turns": 11
+     },
      "cases": [
       "OLL-26",
       "PLL-Ua"
@@ -3641,7 +3952,24 @@
    "scrambles": [
     1,
     2,
-    3
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
    ],
    "items": [
     {
@@ -3671,6 +3999,202 @@
      "header": "199 moves",
      "receipt": "182 turns · 17 grips",
      "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 4,
+     "method": "beginner",
+     "header": "201 moves",
+     "receipt": "179 turns · 22 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 4,
+     "method": "cfop",
+     "header": "71 moves",
+     "receipt": "70 turns · 1 grips",
+     "title": "CFOP 70 turns · Kociemba 19 turns"
+    },
+    {
+     "n": 5,
+     "method": "beginner",
+     "header": "120 moves",
+     "receipt": "107 turns · 13 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 6,
+     "method": "beginner",
+     "header": "183 moves",
+     "receipt": "170 turns · 13 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 6,
+     "method": "cfop",
+     "header": "70 moves",
+     "receipt": "68 turns · 2 grips",
+     "title": "CFOP 68 turns · Kociemba 20 turns"
+    },
+    {
+     "n": 7,
+     "method": "beginner",
+     "header": "178 moves",
+     "receipt": "161 turns · 17 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 7,
+     "method": "cfop",
+     "header": "71 moves",
+     "receipt": "70 turns · 1 grips",
+     "title": "CFOP 70 turns · Kociemba 20 turns"
+    },
+    {
+     "n": 8,
+     "method": "beginner",
+     "header": "216 moves",
+     "receipt": "197 turns · 19 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 8,
+     "method": "cfop",
+     "header": "56 moves",
+     "receipt": "55 turns · 1 grips",
+     "title": "CFOP 55 turns · Kociemba 20 turns"
+    },
+    {
+     "n": 9,
+     "method": "beginner",
+     "header": "195 moves",
+     "receipt": "177 turns · 18 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 10,
+     "method": "beginner",
+     "header": "167 moves",
+     "receipt": "153 turns · 14 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 10,
+     "method": "cfop",
+     "header": "76 moves",
+     "receipt": "75 turns · 1 grips",
+     "title": "CFOP 75 turns · Kociemba 19 turns"
+    },
+    {
+     "n": 11,
+     "method": "beginner",
+     "header": "205 moves",
+     "receipt": "189 turns · 16 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 11,
+     "method": "cfop",
+     "header": "77 moves",
+     "receipt": "76 turns · 1 grips",
+     "title": "CFOP 76 turns · Kociemba 19 turns"
+    },
+    {
+     "n": 12,
+     "method": "beginner",
+     "header": "175 moves",
+     "receipt": "162 turns · 13 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 12,
+     "method": "cfop",
+     "header": "75 moves",
+     "receipt": "74 turns · 1 grips",
+     "title": "CFOP 74 turns · Kociemba 20 turns"
+    },
+    {
+     "n": 13,
+     "method": "beginner",
+     "header": "175 moves",
+     "receipt": "157 turns · 18 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 14,
+     "method": "beginner",
+     "header": "200 moves",
+     "receipt": "180 turns · 20 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 15,
+     "method": "beginner",
+     "header": "154 moves",
+     "receipt": "141 turns · 13 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 15,
+     "method": "cfop",
+     "header": "67 moves",
+     "receipt": "66 turns · 1 grips",
+     "title": "CFOP 66 turns · Kociemba 19 turns"
+    },
+    {
+     "n": 16,
+     "method": "beginner",
+     "header": "168 moves",
+     "receipt": "152 turns · 16 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 17,
+     "method": "beginner",
+     "header": "206 moves",
+     "receipt": "186 turns · 20 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 17,
+     "method": "cfop",
+     "header": "71 moves",
+     "receipt": "70 turns · 1 grips",
+     "title": "CFOP 70 turns · Kociemba 20 turns"
+    },
+    {
+     "n": 18,
+     "method": "beginner",
+     "header": "188 moves",
+     "receipt": "167 turns · 21 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 18,
+     "method": "cfop",
+     "header": "57 moves",
+     "receipt": "56 turns · 1 grips",
+     "title": "CFOP 56 turns · Kociemba 20 turns"
+    },
+    {
+     "n": 19,
+     "method": "beginner",
+     "header": "202 moves",
+     "receipt": "183 turns · 19 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 20,
+     "method": "beginner",
+     "header": "156 moves",
+     "receipt": "146 turns · 10 grips",
+     "title": "Your path to solved · beginner"
+    },
+    {
+     "n": 20,
+     "method": "cfop",
+     "header": "60 moves",
+     "receipt": "59 turns · 1 grips",
+     "title": "CFOP 59 turns · Kociemba 20 turns"
     }
    ]
   },
@@ -4842,14 +5366,14 @@
       "02 Place the white-orange edge",
       "03 Place the white-red edge",
       "04 Place the white-green edge",
-      "05 Place the white-blue-orange corner",
-      "06 Place the white-green-red corner",
-      "07 Place the white-green-orange corner",
-      "08 Insert the blue-red middle edge",
-      "09 Insert the blue-orange middle edge",
-      "10 Insert the green-red middle edge",
-      "11 Insert the green-orange middle edge",
-      "12 Make the yellow cross",
+      "05 Place the white-blue-red corner",
+      "06 Place the white-blue-orange corner",
+      "07 Place the white-green-red corner",
+      "08 Place the white-green-orange corner",
+      "09 Insert the blue-red middle edge",
+      "10 Insert the blue-orange middle edge",
+      "11 Insert the green-red middle edge",
+      "12 Insert the green-orange middle edge",
       "13 Match the yellow cross to the side centers",
       "14 Put the yellow corners in their home positions",
       "15 Turn yellow corners upright — finish the entire four-corner sweep"
@@ -8422,6 +8946,2408 @@
      "case": "PLL-Ab · Ab Permutation"
     }
    ]
+  },
+  {
+   "n": 4,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "19 moves",
+   "receipt": "19 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 4,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "201 moves",
+   "receipt": "179 turns · 22 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 1 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 4 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 3 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 18 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 17 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 11 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 8 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 27 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "method": "cfop",
+   "title": "CFOP 70 turns · Kociemba 19 turns",
+   "count": "71 moves",
+   "receipt": "70 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 8 turns",
+     "case": "F2L-6 · Corner & Edge in Top #2"
+    },
+    {
+     "heading": "F2L 2 · 9 turns",
+     "case": "F2L-5 · Corner & Edge in Top #1"
+    },
+    {
+     "heading": "F2L 3 · 8 turns",
+     "case": "F2L-13 · Corner & Edge in Top #9"
+    },
+    {
+     "heading": "F2L 4 · 12 turns",
+     "case": "F2L-14 · Corner & Edge in Top #10"
+    },
+    {
+     "heading": "OLL · 12 turns",
+     "case": "OLL-7 · OLL 7 combination"
+    },
+    {
+     "heading": "PLL · 15 turns",
+     "case": "PLL-F · F Permutation"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 5,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "120 moves",
+   "receipt": "107 turns · 13 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-orange middle edge",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 4 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 2 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 4 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 9 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 12 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 7 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 8 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 8 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 28 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "method": "cfop",
+   "title": "CFOP 63 turns · Kociemba 20 turns",
+   "count": "63 moves",
+   "receipt": "63 turns · 0 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 12 turns",
+     "case": "F2L-19 · Corner Point Up #3"
+    },
+    {
+     "heading": "F2L 2 · 3 turns",
+     "case": "F2L-3 · Basic Case 3"
+    },
+    {
+     "heading": "F2L 3 · 11 turns",
+     "case": "F2L-23 · Corner Point Up #7"
+    },
+    {
+     "heading": "F2L 4 · 9 turns",
+     "case": "F2L-7 · Corner & Edge in Top #3"
+    },
+    {
+     "heading": "OLL · 9 turns",
+     "case": "OLL-23 · Headlights"
+    },
+    {
+     "heading": "PLL · 13 turns",
+     "case": "PLL-Ga · G Permutation A"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 6,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "183 moves",
+   "receipt": "170 turns · 13 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 2 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 4 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 7 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 8 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 8 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 26 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "method": "cfop",
+   "title": "CFOP 68 turns · Kociemba 20 turns",
+   "count": "70 moves",
+   "receipt": "68 turns · 2 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 5 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 12 turns",
+     "case": "F2L-11 · Corner & Edge in Top #7"
+    },
+    {
+     "heading": "F2L 2 · 12 turns",
+     "case": "F2L-15 · Corner & Edge in Top #11"
+    },
+    {
+     "heading": "F2L 3 · 11 turns",
+     "case": "F2L-18 · Corner Point Up #2"
+    },
+    {
+     "heading": "F2L 4 · 5 turns",
+     "case": "F2L-2 · Basic Case 2"
+    },
+    {
+     "heading": "OLL · 13 turns",
+     "case": "OLL-46 · OLL 46 combination"
+    },
+    {
+     "heading": "PLL · 10 turns",
+     "case": "PLL-Aa · Aa Permutation"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 7,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "178 moves",
+   "receipt": "161 turns · 17 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 2 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 17 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 10 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 1 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 52 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "method": "cfop",
+   "title": "CFOP 70 turns · Kociemba 20 turns",
+   "count": "71 moves",
+   "receipt": "70 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 7 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 12 turns",
+     "case": "F2L-12 · Corner & Edge in Top #8"
+    },
+    {
+     "heading": "F2L 2 · 9 turns",
+     "case": "F2L-11 · Corner & Edge in Top #7"
+    },
+    {
+     "heading": "F2L 3 · 9 turns",
+     "case": "F2L-10 · Corner & Edge in Top #6"
+    },
+    {
+     "heading": "F2L 4 · 9 turns",
+     "case": "F2L-5 · Corner & Edge in Top #1"
+    },
+    {
+     "heading": "OLL · 11 turns",
+     "case": "OLL-13 · Gun"
+    },
+    {
+     "heading": "PLL · 13 turns",
+     "case": "PLL-Gb · G Permutation B"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 8,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "216 moves",
+   "receipt": "197 turns · 19 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 3 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 4 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 25 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 17 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 16 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 12 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 7 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 11 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 10 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 9 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 8 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 52 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "method": "cfop",
+   "title": "CFOP 55 turns · Kociemba 20 turns",
+   "count": "56 moves",
+   "receipt": "55 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-20 · Corner Point Up #4"
+    },
+    {
+     "heading": "F2L 2 · 9 turns",
+     "case": "F2L-11 · Corner & Edge in Top #7"
+    },
+    {
+     "heading": "F2L 3 · 9 turns",
+     "case": "F2L-19 · Corner Point Up #3"
+    },
+    {
+     "heading": "F2L 4 · 4 turns",
+     "case": "F2L-3 · Basic Case 3"
+    },
+    {
+     "heading": "OLL · 6 turns",
+     "case": "OLL-43 · Anti-P"
+    },
+    {
+     "heading": "PLL · 12 turns",
+     "case": "PLL-Ua · U Permutation (A)"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 9,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "195 moves",
+   "receipt": "177 turns · 18 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 1 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 9 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 7 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 11 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 11 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 16 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 27 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "method": "cfop",
+   "title": "CFOP 76 turns · Kociemba 20 turns",
+   "count": "76 moves",
+   "receipt": "76 turns · 0 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 7 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-21 · Corner Point Up #5"
+    },
+    {
+     "heading": "F2L 2 · 9 turns",
+     "case": "F2L-6 · Corner & Edge in Top #2"
+    },
+    {
+     "heading": "F2L 3 · 11 turns",
+     "case": "F2L-9 · Corner & Edge in Top #5"
+    },
+    {
+     "heading": "F2L 4 · 12 turns",
+     "case": "F2L-6 · Corner & Edge in Top #2"
+    },
+    {
+     "heading": "OLL · 13 turns",
+     "case": "OLL-35 · OLL 35 combination"
+    },
+    {
+     "heading": "PLL · 15 turns",
+     "case": "PLL-V · V Permutation"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "19 moves",
+   "receipt": "19 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 10,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "167 moves",
+   "receipt": "153 turns · 14 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 2 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 4 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 9 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 16 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 11 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 12 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 8 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 26 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "method": "cfop",
+   "title": "CFOP 75 turns · Kociemba 19 turns",
+   "count": "76 moves",
+   "receipt": "75 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 7 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-12 · Corner & Edge in Top #8"
+    },
+    {
+     "heading": "F2L 2 · 12 turns",
+     "case": "F2L-15 · Corner & Edge in Top #11"
+    },
+    {
+     "heading": "F2L 3 · 11 turns",
+     "case": "F2L-18 · Corner Point Up #2"
+    },
+    {
+     "heading": "F2L 4 · 12 turns",
+     "case": "F2L-8 · Corner & Edge in Top #4"
+    },
+    {
+     "heading": "OLL · 11 turns",
+     "case": "OLL-30 · Anti Chameleon"
+    },
+    {
+     "heading": "PLL · 13 turns",
+     "case": "PLL-Gb · G Permutation B"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "19 moves",
+   "receipt": "19 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 11,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "205 moves",
+   "receipt": "189 turns · 16 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 1 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 2 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 3 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 8 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 17 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 12 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 52 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "method": "cfop",
+   "title": "CFOP 76 turns · Kociemba 19 turns",
+   "count": "77 moves",
+   "receipt": "76 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-11 · Corner & Edge in Top #7"
+    },
+    {
+     "heading": "F2L 2 · 8 turns",
+     "case": "F2L-2 · Basic Case 2"
+    },
+    {
+     "heading": "F2L 3 · 8 turns",
+     "case": "F2L-20 · Corner Point Up #4"
+    },
+    {
+     "heading": "F2L 4 · 12 turns",
+     "case": "F2L-20 · Corner Point Up #4"
+    },
+    {
+     "heading": "OLL · 13 turns",
+     "case": "OLL-47 · OLL 47 combination"
+    },
+    {
+     "heading": "PLL · 20 turns",
+     "case": "PLL-Ra · PLL Ra combination"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 12,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "175 moves",
+   "receipt": "162 turns · 13 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-orange middle edge",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 1 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 4 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 3 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 8 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 16 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 8 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 27 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "method": "cfop",
+   "title": "CFOP 74 turns · Kociemba 20 turns",
+   "count": "75 moves",
+   "receipt": "74 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 12 turns",
+     "case": "F2L-9 · Corner & Edge in Top #5"
+    },
+    {
+     "heading": "F2L 2 · 12 turns",
+     "case": "F2L-15 · Corner & Edge in Top #11"
+    },
+    {
+     "heading": "F2L 3 · 9 turns",
+     "case": "F2L-13 · Corner & Edge in Top #9"
+    },
+    {
+     "heading": "F2L 4 · 7 turns",
+     "case": "F2L-2 · Basic Case 2"
+    },
+    {
+     "heading": "OLL · 18 turns",
+     "case": "OLL-20 · OLL 20 combination"
+    },
+    {
+     "heading": "PLL · 10 turns",
+     "case": "PLL-Ab · Ab Permutation"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 13,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "175 moves",
+   "receipt": "157 turns · 18 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Make the yellow cross",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 1 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 4 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 17 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 17 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 4 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 10 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 51 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "method": "cfop",
+   "title": "CFOP 61 turns · Kociemba 20 turns",
+   "count": "61 moves",
+   "receipt": "61 turns · 0 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 7 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 4 turns",
+     "case": "F2L-4 · Basic Case 4"
+    },
+    {
+     "heading": "F2L 2 · 7 turns",
+     "case": "F2L-3 · Basic Case 3"
+    },
+    {
+     "heading": "F2L 3 · 11 turns",
+     "case": "F2L-18 · Corner Point Up #2"
+    },
+    {
+     "heading": "F2L 4 · 11 turns",
+     "case": "F2L-13 · Corner & Edge in Top #9"
+    },
+    {
+     "heading": "OLL · 6 turns",
+     "case": "OLL-45 · Cross OLL"
+    },
+    {
+     "heading": "PLL · 15 turns",
+     "case": "PLL-Rb · R Permutation B"
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 14,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "200 moves",
+   "receipt": "180 turns · 20 grips",
+   "checkpoints": [
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-orange edge · 4 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 2 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 4 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 4 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 20 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 15 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 6 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 16 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 26 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "method": "cfop",
+   "title": "CFOP 63 turns · Kociemba 20 turns",
+   "count": "63 moves",
+   "receipt": "63 turns · 0 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-5 · Corner & Edge in Top #1"
+    },
+    {
+     "heading": "F2L 2 · 7 turns",
+     "case": "F2L-3 · Basic Case 3"
+    },
+    {
+     "heading": "F2L 3 · 4 turns",
+     "case": "F2L-3 · Basic Case 3"
+    },
+    {
+     "heading": "F2L 4 · 14 turns",
+     "case": "F2L-23 · Corner Point Up #7"
+    },
+    {
+     "heading": "OLL · 11 turns",
+     "case": "OLL-13 · Gun"
+    },
+    {
+     "heading": "PLL · 12 turns",
+     "case": "PLL-Gc · G Permutation C"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "19 moves",
+   "receipt": "19 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 15,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "154 moves",
+   "receipt": "141 turns · 13 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 1 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 3 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 10 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 1 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 8 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 27 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "method": "cfop",
+   "title": "CFOP 66 turns · Kociemba 19 turns",
+   "count": "67 moves",
+   "receipt": "66 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-15 · Corner & Edge in Top #11"
+    },
+    {
+     "heading": "F2L 2 · 8 turns",
+     "case": "F2L-17 · Corner Point Up #1"
+    },
+    {
+     "heading": "F2L 3 · 9 turns",
+     "case": "F2L-14 · Corner & Edge in Top #10"
+    },
+    {
+     "heading": "F2L 4 · 8 turns",
+     "case": "F2L-12 · Corner & Edge in Top #8"
+    },
+    {
+     "heading": "OLL · 14 turns",
+     "case": "OLL-17 · OLL 17 combination"
+    },
+    {
+     "heading": "PLL · 12 turns",
+     "case": "PLL-Ua · U Permutation (A)"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "19 moves",
+   "receipt": "19 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 16,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "168 moves",
+   "receipt": "152 turns · 16 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 4 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 13 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 10 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 8 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 27 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "method": "cfop",
+   "title": "CFOP 67 turns · Kociemba 19 turns",
+   "count": "67 moves",
+   "receipt": "67 turns · 0 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 5 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 4 turns",
+     "case": "F2L-3 · Basic Case 3"
+    },
+    {
+     "heading": "F2L 2 · 12 turns",
+     "case": "F2L-6 · Corner & Edge in Top #2"
+    },
+    {
+     "heading": "F2L 3 · 12 turns",
+     "case": "F2L-20 · Corner Point Up #4"
+    },
+    {
+     "heading": "F2L 4 · 9 turns",
+     "case": "F2L-12 · Corner & Edge in Top #8"
+    },
+    {
+     "heading": "OLL · 11 turns",
+     "case": "OLL-54 · Anti-Frying Pan"
+    },
+    {
+     "heading": "PLL · 14 turns",
+     "case": "PLL-Rb · R Permutation B"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 17,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "206 moves",
+   "receipt": "186 turns · 20 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 1 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 1 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 3 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 3 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 17 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 17 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 16 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 20 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 7 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 16 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 27 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "method": "cfop",
+   "title": "CFOP 70 turns · Kociemba 20 turns",
+   "count": "71 moves",
+   "receipt": "70 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 4 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-19 · Corner Point Up #3"
+    },
+    {
+     "heading": "F2L 2 · 12 turns",
+     "case": "F2L-6 · Corner & Edge in Top #2"
+    },
+    {
+     "heading": "F2L 3 · 12 turns",
+     "case": "F2L-15 · Corner & Edge in Top #11"
+    },
+    {
+     "heading": "F2L 4 · 12 turns",
+     "case": "F2L-13 · Corner & Edge in Top #9"
+    },
+    {
+     "heading": "OLL · 9 turns",
+     "case": "OLL-32 · Anti-Couch"
+    },
+    {
+     "heading": "PLL · 12 turns",
+     "case": "PLL-Ub · U Permutation (B)"
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 18,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "188 moves",
+   "receipt": "167 turns · 21 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 1 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 2 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 3 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 4 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 20 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 8 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 17 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 10 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 11 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 8 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 27 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "method": "cfop",
+   "title": "CFOP 56 turns · Kociemba 20 turns",
+   "count": "57 moves",
+   "receipt": "56 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 8 turns",
+     "case": "F2L-7 · Corner & Edge in Top #3"
+    },
+    {
+     "heading": "F2L 2 · 8 turns",
+     "case": "F2L-15 · Corner & Edge in Top #11"
+    },
+    {
+     "heading": "F2L 3 · 9 turns",
+     "case": "F2L-8 · Corner & Edge in Top #4"
+    },
+    {
+     "heading": "F2L 4 · 9 turns",
+     "case": "F2L-8 · Corner & Edge in Top #4"
+    },
+    {
+     "heading": "OLL · 6 turns",
+     "case": "OLL-45 · Cross OLL"
+    },
+    {
+     "heading": "PLL · 10 turns",
+     "case": "PLL-Aa · Aa Permutation"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 19,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "202 moves",
+   "receipt": "183 turns · 19 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-green edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Place the white-green-orange corner",
+    "Insert the blue-red middle edge",
+    "Insert the blue-orange middle edge",
+    "Insert the green-red middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 3 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 2 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-green edge · 2 turns",
+     "case": "White touches the down center; green touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 9 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 5 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 17 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-orange corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-red middle edge · 8 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 16 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-red middle edge · 15 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 9 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 7 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 16 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 51 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "method": "cfop",
+   "title": "CFOP 64 turns · Kociemba 20 turns",
+   "count": "64 moves",
+   "receipt": "64 turns · 0 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 6 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 9 turns",
+     "case": "F2L-13 · Corner & Edge in Top #9"
+    },
+    {
+     "heading": "F2L 2 · 4 turns",
+     "case": "F2L-1 · Basic Case 1"
+    },
+    {
+     "heading": "F2L 3 · 8 turns",
+     "case": "F2L-18 · Corner Point Up #2"
+    },
+    {
+     "heading": "F2L 4 · 12 turns",
+     "case": "F2L-21 · Corner Point Up #5"
+    },
+    {
+     "heading": "OLL · 10 turns",
+     "case": "OLL-48 · OLL 48 combination"
+    },
+    {
+     "heading": "PLL · 15 turns",
+     "case": "PLL-V · V Permutation"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "method": "kociemba",
+   "title": "Your path to solved · not proven shortest · kociemba",
+   "count": "20 moves",
+   "receipt": "20 turns · 0 grips",
+   "checkpoints": [],
+   "cards": []
+  },
+  {
+   "n": 20,
+   "method": "beginner",
+   "title": "Your path to solved · beginner",
+   "count": "156 moves",
+   "receipt": "146 turns · 10 grips",
+   "checkpoints": [
+    "Place the white-blue edge",
+    "Place the white-orange edge",
+    "Place the white-red edge",
+    "Place the white-blue-red corner",
+    "Place the white-blue-orange corner",
+    "Place the white-green-red corner",
+    "Insert the blue-orange middle edge",
+    "Insert the green-orange middle edge",
+    "Make the yellow cross",
+    "Match the yellow cross to the side centers",
+    "Put the yellow corners in their home positions",
+    "Turn yellow corners upright — finish the entire four-corner sweep"
+   ],
+   "cards": [
+    {
+     "heading": "Place the white-blue edge · 2 turns",
+     "case": "White touches the down center; blue touches its matching side center."
+    },
+    {
+     "heading": "Place the white-orange edge · 1 turns",
+     "case": "White touches the down center; orange touches its matching side center."
+    },
+    {
+     "heading": "Place the white-red edge · 1 turns",
+     "case": "White touches the down center; red touches its matching side center."
+    },
+    {
+     "heading": "Place the white-blue-red corner · 21 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-blue-orange corner · 16 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Place the white-green-red corner · 4 turns",
+     "case": "All three corner stickers match their centers. The white cross and earlier corners are restored."
+    },
+    {
+     "heading": "Insert the blue-orange middle edge · 7 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Insert the green-orange middle edge · 11 turns",
+     "case": "Both stickers match their side centers. White and earlier middle edges are restored."
+    },
+    {
+     "heading": "Make the yellow cross · 7 turns",
+     "case": "All four top edge stickers are yellow. The first two layers are restored."
+    },
+    {
+     "heading": "Match the yellow cross to the side centers · 16 turns",
+     "case": "Each yellow edge has yellow up and its other sticker matching its side center. The first two layers are restored."
+    },
+    {
+     "heading": "Put the yellow corners in their home positions · 8 turns",
+     "case": "Each top corner contains the three colors of its surrounding centers, even if yellow faces sideways. All edges and the first two layers are restored."
+    },
+    {
+     "heading": "Turn yellow corners upright — finish the entire four-corner sweep · 52 turns",
+     "case": "All six faces are uniform and match their centers. Complete the final top turn before checking or typing next."
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "method": "cfop",
+   "title": "CFOP 59 turns · Kociemba 20 turns",
+   "count": "60 moves",
+   "receipt": "59 turns · 1 grips",
+   "checkpoints": [
+    "Cross",
+    "F2L 1",
+    "F2L 2",
+    "F2L 3",
+    "F2L 4",
+    "OLL",
+    "PLL"
+   ],
+   "cards": [
+    {
+     "heading": "Cross · 4 turns",
+     "case": "Optimal white cross"
+    },
+    {
+     "heading": "F2L 1 · 3 turns",
+     "case": "F2L-4 · Basic Case 4"
+    },
+    {
+     "heading": "F2L 2 · 9 turns",
+     "case": "F2L-15 · Corner & Edge in Top #11"
+    },
+    {
+     "heading": "F2L 3 · 11 turns",
+     "case": "F2L-12 · Corner & Edge in Top #8"
+    },
+    {
+     "heading": "F2L 4 · 6 turns",
+     "case": "F2L-3 · Basic Case 3"
+    },
+    {
+     "heading": "OLL · 12 turns",
+     "case": "OLL-2 · Zamboni"
+    },
+    {
+     "heading": "PLL · 14 turns",
+     "case": "PLL-Jb · J Permutation B"
+    }
+   ]
   }
  ],
  "solver": {
@@ -8429,11 +11355,11 @@
   "compare": [
    {
     "method": "kociemba",
-    "outcome": "20 turns · 0 grips · 2403.80 ms compute"
+    "outcome": "20 turns · 0 grips · 941.20 ms compute"
    },
    {
     "method": "beginner",
-    "outcome": "175 turns · 26 grips · 672.40 ms compute"
+    "outcome": "175 turns · 26 grips · 290.50 ms compute"
    }
   ],
   "practice": [
@@ -8451,14 +11377,14 @@
     "02 Place the white-orange edge",
     "03 Place the white-red edge",
     "04 Place the white-green edge",
-    "05 Place the white-blue-orange corner",
-    "06 Place the white-green-red corner",
-    "07 Place the white-green-orange corner",
-    "08 Insert the blue-red middle edge",
-    "09 Insert the blue-orange middle edge",
-    "10 Insert the green-red middle edge",
-    "11 Insert the green-orange middle edge",
-    "12 Make the yellow cross",
+    "05 Place the white-blue-red corner",
+    "06 Place the white-blue-orange corner",
+    "07 Place the white-green-red corner",
+    "08 Place the white-green-orange corner",
+    "09 Insert the blue-red middle edge",
+    "10 Insert the blue-orange middle edge",
+    "11 Insert the green-red middle edge",
+    "12 Insert the green-orange middle edge",
     "13 Match the yellow cross to the side centers",
     "14 Put the yellow corners in their home positions",
     "15 Turn yellow corners upright — finish the entire four-corner sweep"
