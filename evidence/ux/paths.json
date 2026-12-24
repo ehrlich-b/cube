@@ -1,0 +1,237 @@
+{
+ "scramble": "R2 U' B2 U2 B' U R' L2 F' B' U2 D2 F2 L' D2 L2 U2 L' D2 R B2 L' R2 D2 R2",
+ "viewport": "1440x900",
+ "runs": 3,
+ "load": [
+  44,
+  55,
+  56
+ ],
+ "paths": {
+  "cuber-first-visit": {
+   "title": "Cuber with a scramble, first visit",
+   "actions": 7,
+   "medianSeconds": 62.6,
+   "runSeconds": [
+    52.1,
+    63.5,
+    62.6
+   ],
+   "steps": [
+    {
+     "kind": "open",
+     "what": "front page",
+     "ms": 3418
+    },
+    {
+     "kind": "paste",
+     "what": "the scramble into the search box",
+     "ms": 677
+    },
+    {
+     "kind": "note",
+     "what": "search answers: No case matches. Try a shorter name, or a number from 1 to 57.",
+     "ms": 0
+    },
+    {
+     "kind": "click",
+     "what": "Solver in the menu",
+     "ms": 17394
+    },
+    {
+     "kind": "note",
+     "what": "Solver page has 0 text boxes",
+     "ms": 0
+    },
+    {
+     "kind": "click",
+     "what": "Explorer in the menu",
+     "ms": 5497
+    },
+    {
+     "kind": "note",
+     "what": "\"Play an algorithm\" box is 726 px down the page",
+     "ms": 0
+    },
+    {
+     "kind": "paste",
+     "what": "the scramble into \"Play an algorithm\"",
+     "ms": 292
+    },
+    {
+     "kind": "click",
+     "what": "Play, then wait for the scramble to animate",
+     "ms": 16711
+    },
+    {
+     "kind": "note",
+     "what": "method menu starts on Kociemba",
+     "ms": 0
+    },
+    {
+     "kind": "pick",
+     "what": "CFOP from the method menu",
+     "ms": 192
+    },
+    {
+     "kind": "click",
+     "what": "Solve this cube",
+     "ms": 16692
+    },
+    {
+     "kind": "note",
+     "what": "the named CFOP steps are 1527 px down the page, below the first screen",
+     "ms": 0
+    }
+   ]
+  },
+  "cuber-knows-explorer": {
+   "title": "Cuber with a scramble who already knows to open the Explorer",
+   "actions": 5,
+   "medianSeconds": 54.3,
+   "runSeconds": [
+    54.3,
+    53.9,
+    59.9
+   ],
+   "steps": [
+    {
+     "kind": "open",
+     "what": "front page",
+     "ms": 4693
+    },
+    {
+     "kind": "click",
+     "what": "Explorer in the menu",
+     "ms": 9008
+    },
+    {
+     "kind": "note",
+     "what": "\"Play an algorithm\" box is 726 px down the page",
+     "ms": 0
+    },
+    {
+     "kind": "paste",
+     "what": "the scramble into \"Play an algorithm\"",
+     "ms": 471
+    },
+    {
+     "kind": "click",
+     "what": "Play, then wait for the scramble to animate",
+     "ms": 15914
+    },
+    {
+     "kind": "note",
+     "what": "method menu starts on Kociemba",
+     "ms": 0
+    },
+    {
+     "kind": "pick",
+     "what": "CFOP from the method menu",
+     "ms": 389
+    },
+    {
+     "kind": "click",
+     "what": "Solve this cube",
+     "ms": 23493
+    },
+    {
+     "kind": "note",
+     "what": "the named CFOP steps are 1527 px down the page, below the first screen",
+     "ms": 0
+    }
+   ]
+  },
+  "lookup-on-screen": {
+   "title": "Looking up T perm",
+   "actions": 1,
+   "medianSeconds": 6.9,
+   "runSeconds": [
+    6.9,
+    8,
+    5.7
+   ],
+   "steps": [
+    {
+     "kind": "open",
+     "what": "front page; T perm and its moves are on the first screen",
+     "ms": 4583
+    },
+    {
+     "kind": "click",
+     "what": "the T perm card",
+     "ms": 2318
+    }
+   ]
+  },
+  "lookup-by-name": {
+   "title": "Looking up Sune by name",
+   "actions": 2,
+   "medianSeconds": 8.6,
+   "runSeconds": [
+    8.6,
+    8.3,
+    11.9
+   ],
+   "steps": [
+    {
+     "kind": "open",
+     "what": "front page",
+     "ms": 5210
+    },
+    {
+     "kind": "paste",
+     "what": "\"sune\" into the search box",
+     "ms": 1216
+    },
+    {
+     "kind": "click",
+     "what": "the OLL 27 card",
+     "ms": 2399
+    }
+   ]
+  },
+  "solve-once": {
+   "title": "Solving once, guided",
+   "actions": 3,
+   "medianSeconds": 20.9,
+   "runSeconds": [
+    23.1,
+    20.9,
+    19
+   ],
+   "steps": [
+    {
+     "kind": "open",
+     "what": "front page",
+     "ms": 5904
+    },
+    {
+     "kind": "click",
+     "what": "\"New to cubing? Learn to solve\" at the foot of the page",
+     "ms": 1431
+    },
+    {
+     "kind": "click",
+     "what": "\"Start the guided solve\"",
+     "ms": 8679
+    },
+    {
+     "kind": "click",
+     "what": "\"Start from a scramble\"",
+     "ms": 6500
+    },
+    {
+     "kind": "note",
+     "what": "the lesson is 1443 px down a page that opens on a different cube",
+     "ms": 0
+    },
+    {
+     "kind": "note",
+     "what": "first stage reads \"Place the white-blue edge\", 01 / 16",
+     "ms": 0
+    }
+   ]
+  }
+ }
+}

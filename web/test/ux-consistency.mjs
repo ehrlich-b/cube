@@ -1,0 +1,388 @@
+// Measures, for docs/UX.md, how consistent the solvers and pages are over twenty
+// fixed scrambles, and how often one published algorithm finishes the last layer.
+//
+//   node web/test/ux-consistency.mjs [built-site-dir]
+//
+// The site is the argument, else $UX_SITE, else dist/web. Results go to
+// $UX_OUT/consistency.json (default evidence/ux). No server: files are answered
+// from disk. An inconsistency is a finding, not a failure: the script exits
+// non-zero only when it could not measure.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { apply, finish, invert, isOriented, parse, solved, TOP } from '../library-cube.js';
+import { cases as libraryCases } from '../library-data.js';
+import { pairCases, layersSolved, slots } from '../library-f2l.js';
+import { library as editorNames } from '../masked-library.js';
+
+const repo = fileURLToPath(new URL('../..', import.meta.url));
+const site = path.resolve(process.argv[2] ?? process.env.UX_SITE ?? path.join(repo, 'dist/web'));
+const out = path.resolve(process.env.UX_OUT ?? path.join(repo, 'evidence/ux'));
+const origin = 'http://localhost/cube/';
+
+// Made once with a fixed seed, so they are not picked to look bad.
+const SCRAMBLES = [
+  "R2 B' D U B U' B2 D2 U2 R D' R2 L2 F B U' B2 L2 B D2 U2 B R2 F2 B",
+  "R2 U' B2 U2 B' U R' L2 F' B' U2 D2 F2 L' D2 L2 U2 L' D2 R B2 L' R2 D2 R2",
+  "D' B L U2 R' B2 U B' U' B' F D2 U B2 U F2 D2 B U R L' D F R D2",
+  "U2 F U' L2 D' B U2 L2 D' F' L F U R B L' F2 L2 B L2 U2 B D2 R U",
+  "D2 U' R2 F2 L2 F D2 B2 L2 D L' F2 D B2 D L2 R B' F U' L' F2 D' B F'",
+  "F2 D' F D2 B D' U F' R U' B2 U' L B' L' F' D2 L' F2 R F' R' B R2 L2",
+  "R F' D2 B D' B U F2 R' L' B' F L B' R2 B2 L2 F' L' U B F U D2 L2",
+  "B2 R2 U L2 B2 D2 L2 B' D' R' U2 B' R2 U B2 R' D2 R2 U B2 D2 F2 B R2 F2",
+  "D R2 D2 U' B' D U' F B2 R U R U D' B' R' U' L' U' B L F2 D' B F2",
+  "U R D2 R L B2 L F2 D L D2 R2 D F' R2 F R L2 B2 F' D B' U' D2 R",
+  "B' F2 D' U R' B2 U2 D' R U L' D' L D' R2 U2 R2 L D2 L2 B U L R' U2",
+  "F' U R2 U' B R U L D F2 B' U L B2 D R' F2 D2 L U F2 R2 U R D",
+  "R2 L U' R2 L F R U B2 U R' F' U2 B2 F2 U L2 R' U L D U2 R2 D' B2",
+  "U R2 L2 B' R2 L U2 D F D U2 F2 L2 U' D R' F U2 F2 D2 U B' F2 D' U2",
+  "D' U L F L F' D U2 R' B2 F2 R2 B2 L' U F D2 B2 F D U2 B' F' U' F",
+  "B L' U' L R' F' R B' D' F R D2 U F' L' R' D2 L B F' R2 F D2 U' L2",
+  "U' D R D R2 U B' U F' U2 F2 D F' B U2 B2 D2 F' R B2 U' B' U B2 D'",
+  "F2 B' U2 R B2 D' L F L' D2 F2 U2 L2 F B2 D2 U2 F' R' B' F U2 F' B R'",
+  "L2 F U B2 D F2 B2 R F2 U F B R2 D' F' B2 L D' B2 R' B' R2 F D' F",
+  "F2 L F U2 F2 B2 R' U2 F2 U2 D2 L2 B2 U' F' D' L D2 B2 U2 L' D' L2 R D'",
+];
+const METHODS = ['kociemba', 'beginner', 'cfop'];
+
+const files = readdirSync(site);
+const built = (name, ext) => {
+  const found = files.find(file => new RegExp(`^${name}(\\.[0-9a-f]{16})?\\.${ext}$`).test(file));
+  if (!found) throw new Error(`No ${name}.${ext} in ${site}`);
+  return found;
+};
+
+await mkdir(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true, timeout: 120000 });
+const errors = [];
+async function open(file, options = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
+  const page = await context.newPage();
+  page.setDefaultTimeout(180000);
+  page.on('pageerror', error => errors.push(`${page.url()}: ${error.message}`));
+  await page.route('**/*', route => {
+    const url = route.request().url();
+    if (!url.startsWith(origin)) return route.abort();
+    return route.fulfill({ path: path.join(site, url.slice(origin.length).split(/[?#]/)[0] || 'index.html') });
+  });
+  await page.goto(origin + file);
+  return page;
+}
+const until = (page, fn, arg) => page.waitForFunction(fn, arg, { polling: 50 });
+
+// The hold competitions scramble in, white on top and green in front, is this
+// site's hold turned over (x2). The same cube here is the scramble with U and D,
+// and F and B, swapped.
+const COMPETITION = SCRAMBLES.map(scramble => scramble.replace(/[UDFB]/g, face => ({ U: 'D', D: 'U', F: 'B', B: 'F' })[face]));
+
+// ---- The engine, as the site's own worker calls it ----
+const worker = built('worker', 'js');
+async function engineRun(scrambles = SCRAMBLES, methods = METHODS) {
+  const page = await open('index.html');
+  const rows = await page.evaluate(async ({ worker, scrambles, methods }) => {
+    const engine = new Worker('./' + worker, { type: 'module' });
+    let id = 0;
+    const ask = request => new Promise((ok, no) => {
+      const i = ++id;
+      const hear = ({ data }) => {
+        if (data.id !== i || data.type) return;
+        engine.removeEventListener('message', hear);
+        data.ok ? ok(data.data) : no(new Error(data.error));
+      };
+      engine.addEventListener('message', hear);
+      engine.postMessage({ id: i, revision: 0, request });
+    });
+    const face = moves => moves.filter(move => !/^[xyz]/.test(move)).length;
+    const rows = [];
+    for (const scramble of scrambles) {
+      const { cfen } = (await ask({ op: 'state', moves: scramble })).state, row = { cfen };
+      for (const method of methods) {
+        const result = await ask({ op: 'solve', cfen, method });
+        row[method] = {
+          moves: result.moves, turns: face(result.moves), all: result.moves.length,
+          stages: result.stages.map(stage => ({ name: stage.name, cases: stage.cases ?? [], moves: stage.moves, turns: face(stage.moves),
+            actions: (stage.actions ?? []).map(action => ({ name: action.name, moves: action.moves })) })),
+        };
+      }
+      const lesson = await ask({ op: 'learn', cfen });
+      row.learn = { moves: lesson.moves, turns: face(lesson.moves), all: lesson.moves.length,
+        stages: lesson.steps.map(step => ({ name: step.title, moves: step.moves, turns: face(step.moves) })) };
+      rows.push(row);
+    }
+    engine.terminate();
+    return rows;
+  }, { worker, scrambles, methods });
+  await page.context().close();
+  return rows;
+}
+
+// ---- What the pages show ----
+const read = page => page.evaluate(() => {
+  const text = id => document.querySelector(id)?.innerText.replace(/\s+/g, ' ').trim() ?? '';
+  return {
+    title: text('#sequence-title'), count: text('#sequence-count'), receipt: text('#result-moves'),
+    checkpoints: [...document.querySelectorAll('#checkpoints button')].map(button => button.textContent),
+    cards: [...document.querySelectorAll('#sequence-moves .sequence-stage')].map(card =>
+      ({ heading: card.querySelector('h3').textContent, case: card.querySelector('.case-name')?.textContent ?? '' })),
+  };
+});
+async function explorer(scramble, method) {
+  const page = await open(built('explorer', 'html'), { reducedMotion: 'reduce' });
+  await until(page, () => !document.querySelector('#solve').disabled);
+  await page.locator('#algorithm').fill(scramble);
+  await page.locator('#run-algorithm').click();
+  const turns = scramble.split(' ').length;
+  await until(page, n => document.querySelector('#progress').textContent === `${n} / ${n}` && !document.querySelector('#solve').disabled, turns);
+  await page.locator('#solve-method').selectOption(method);
+  await page.locator('#solve').click();
+  await until(page, method => !document.querySelector('#result-receipt').hidden && !document.querySelector('#solve').disabled
+    && (method !== 'cfop' || /^CFOP/.test(document.querySelector('#sequence-title').textContent)), method);
+  const shown = await read(page);
+  await page.context().close();
+  return shown;
+}
+/** The Solver page: turn the scramble in by keyboard, solve, compare, and start the guided lesson. */
+async function solverPage(scramble) {
+  const page = await open(built('solver', 'html'), { reducedMotion: 'reduce' });
+  await until(page, () => ['Demo ready', 'Solved'].includes(document.querySelector('#status').textContent));
+  let pressed = 0;
+  for (const move of scramble.split(' ')) {
+    const key = move.endsWith("'") ? `Shift+${move[0]}` : move[0];
+    for (let i = 0; i < (move.endsWith('2') ? 2 : 1); i++) {
+      await page.keyboard.press(key);
+      pressed++;
+      // The first key takes over from the demo and restarts the history at one entry.
+      await until(page, length => cubeShowcase.snapshot().history.length === length && !cubeShowcase.snapshot().manualActive, pressed + 1);
+    }
+  }
+  console.log(`  Solver page: ${pressed} keys turned in`);
+  await until(page, () => document.querySelector('#status').textContent === 'Ready to solve');
+  await page.locator('#solve').click();
+  await until(page, () => document.querySelector('#status').textContent === 'Solved' && !cubeShowcase.snapshot().manualActive);
+  const solve = await page.evaluate(() => document.querySelector('#moves').textContent);
+  await page.locator('[data-compare-start]').click();
+  await page.locator('[data-compare-use=beginner]:enabled').waitFor();
+  const compare = await page.evaluate(() => [...document.querySelectorAll('[data-compare-method]')].map(section =>
+    ({ method: section.dataset.compareMethod, outcome: section.querySelector('[data-compare-outcome]').textContent })));
+  await page.locator('#start-guided').click();
+  await until(page, () => document.querySelector('#guided-actions').textContent.trim());
+  const guided = await page.evaluate(() => ({ stages: [...document.querySelectorAll('#strategy-stages button')].map(button => button.textContent.replace(/\s+/g, ' ').trim()),
+    number: document.querySelector('#stage-number').textContent, title: document.querySelector('#stage-title').textContent }));
+  await page.context().close();
+  return { solve, compare, guided };
+}
+/** Each algorithm page's own heading and its short list, for the cases the solves meet. */
+async function casePages(ids) {
+  const page = await open('index.html');
+  const result = {};
+  await page.locator('#groups li').first().waitFor({ state: 'attached' });
+  for (const id of ids) {
+    await page.evaluate(id => { document.querySelector('#case-name').textContent = ''; location.hash = id; }, id);
+    await until(page, () => document.querySelector('#case-name').textContent && document.querySelector('#best li'));
+    result[id] = await page.evaluate(() => ({ name: document.querySelector('#case-name').textContent, about: document.querySelector('#case-about').textContent,
+      short: [...document.querySelectorAll('#best li')].map(item => item.dataset.way) }));
+  }
+  await page.context().close();
+  return result;
+}
+
+// ---- Ways published on the site, and the one-algorithm finish ----
+const engineText = moves => moves.join(' ').replace(/([RUFLDB])w/g, (_, letter) => letter.toLowerCase());
+const faceTurns = moves => moves.filter(move => !/^[xyz]/.test(move.name)).length;
+/** Turns at either end that only turn the top or the whole cube about it. */
+const core = text => text.replace(/\([^)]*\)/g, '').trim().split(/\s+/).join(' ').replace(/^((U|y)(2|')? )+/, '').replace(/( (U|y)(2|')?)+$/, '');
+const library = Object.fromEntries(libraryCases.map(c => [c.id, c]));
+const waysFile = async id => JSON.parse(await readFile(path.join(repo, 'web/ways', `${id}.json`), 'utf8'));
+const lastLayerWays = [];
+for (const c of libraryCases.filter(c => c.kind !== 'F2L')) for (const [text, , , ease, known] of await waysFile(c.id))
+  lastLayerWays.push({ id: c.id, text, ease, short: !!known, moves: parse(text) });
+
+/** Every published way that finishes this cube, with the top turned before and after counted. */
+function finishes(state) {
+  const found = [];
+  for (const way of lastLayerWays) for (const before of TOP) {
+    const end = apply(state, [...before, ...way.moves]);
+    if (!isOriented(end)) continue;
+    const after = finish(end);
+    if (after) found.push({ id: way.id, text: way.text, ease: way.ease, short: way.short,
+      shown: [...before.map(m => m.name), way.text, ...after.map(m => m.name)].join(' '), turns: before.length + faceTurns(way.moves) + after.length });
+  }
+  return found;
+}
+function lastLayer(scramble, cfop) {
+  const beforeOLL = cfop.stages.filter(stage => !['OLL', 'PLL'].includes(stage.name)).flatMap(stage => stage.moves);
+  const state = apply(solved(), parse(`${scramble} ${engineText(beforeOLL)}`));
+  if (!layersSolvedAnyGrip(state)) throw new Error(`F2L is not solved after the F2L steps: ${scramble}`);
+  const looks = cfop.stages.filter(stage => ['OLL', 'PLL'].includes(stage.name));
+  const found = finishes(upright(state));
+  const pick = (key, then) => [...found].sort((a, b) => a[key] - b[key] || a[then] - b[then] || a.text.localeCompare(b.text))[0];
+  return {
+    cases: looks.map(stage => stage.cases[0]?.split(' · ')[0] ?? 'skip'),
+    twoLookTurns: looks.reduce((sum, stage) => sum + stage.turns, 0),
+    easiest: pick('ease', 'turns') ?? null, shortest: pick('turns', 'ease') ?? null,
+    easiestShortList: found.filter(way => way.short).sort((a, b) => a.ease - b.ease || a.turns - b.turns)[0] ?? null,
+  };
+}
+const ROTATIONS = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap(a => ['', 'y', 'y2', "y'"].map(b => `${a} ${b}`.trim()));
+function upright(state) {
+  const home = solved().filter(s => s.p.filter(v => v).length === 1);
+  for (const turns of ROTATIONS) {
+    const turned = apply(state, parse(turns));
+    if (home.every(c => turned.some(s => s.face === c.face && s.p.join() === c.p.join()))) return turned;
+  }
+  throw new Error('No grip brings the centers home');
+}
+const layersSolvedAnyGrip = state => layersSolved(upright(state));
+
+// ---- Measure ----
+const first = await engineRun();
+console.log('first run done');
+const second = await engineRun();
+console.log('second run done, in a new worker');
+const held = await engineRun(COMPETITION, ['cfop']);
+const rows = SCRAMBLES.map((scramble, i) => ({ n: i + 1, scramble, ...first[i] }));
+const sameTwice = Object.fromEntries([...METHODS, 'learn'].map(method =>
+  [method, rows.filter((row, i) => row[method].moves.join(' ') === second[i][method].moves.join(' ')).length]));
+
+const caseIDs = [...new Set(rows.flatMap(row => row.cfop.stages.flatMap(stage => stage.cases.map(name => name.split(' · ')[0])))
+  .filter(id => /^(F2L|OLL|PLL)-/.test(id)))];
+// An F2L step also has a slot: the pair the insertion solves.
+function insertedSlot(before, after) {
+  const solvedSlots = slots.filter((_, slot) => slotSolved(after, slot) && !slotSolved(before, slot));
+  return solvedSlots[0];
+}
+function slotSolved(state, slot) {
+  const code = slots[slot], x = code[1] === 'R' ? 1 : -1, z = code[0] === 'F' ? 1 : -1;
+  return state.filter(s => s.home[1] < 1 && s.home[0] === x && s.home[2] === z).every(s => s.p.join() === s.home.join()
+    && s.n.join() === { U: '0,1,0', D: '0,-1,0', R: '1,0,0', L: '-1,0,0', F: '0,0,1', B: '0,0,-1' }[s.face]);
+}
+const steps = [];
+for (const row of rows) {
+  let done = parse(row.scramble);
+  for (const stage of row.cfop.stages) {
+    const before = apply(solved(), done);
+    done = done.concat(parse(engineText(stage.moves)));
+    const after = apply(solved(), done);
+    for (const name of stage.cases) {
+      const id = name.split(' · ')[0];
+      if (!/^(F2L|OLL|PLL)-/.test(id)) continue;
+      const action = stage.actions.find(a => a.name === name) ?? stage.actions.at(-1);
+      const slot = stage.name.startsWith('F2L') ? insertedSlot(upright(before), upright(after)) : null;
+      steps.push({ n: row.n, stage: stage.name, id, name, slot: slot ?? null, turns: engineText(action.moves) });
+    }
+  }
+}
+console.log(`${caseIDs.length} cases in the CFOP solves; reading their pages`);
+const pages = await casePages(caseIDs);
+for (const step of steps) {
+  const want = core(step.turns);
+  const slot = step.slot ? slots.indexOf(step.slot) : 0;
+  const known = step.id.startsWith('F2L') ? pairCases(slot).find(c => c.key === step.id.slice(4)).algorithms
+    : [library[step.id].moves, ...(await waysFile(step.id)).map(way => way[0])];
+  step.listed = known.some(text => core(text) === want);
+  step.onShortList = step.id.startsWith('F2L') && step.slot !== 'FR' ? known.slice(0, 3).some(text => core(text) === want)
+    : pages[step.id].short.some(text => core(text) === want);
+}
+
+console.log('reading the Explorer (scrambles 1 to 3, three methods) and the Solver page (scramble 1)');
+const shown = [];
+for (const n of [1, 2, 3]) {
+  shown.push(...await Promise.all(METHODS.map(async method => ({ n, method, ...await explorer(SCRAMBLES[n - 1], method) }))));
+  console.log(`  Explorer: scramble ${n} read`);
+}
+const solver = await solverPage(SCRAMBLES[0]);
+const layer = rows.map(row => ({ n: row.n, ...lastLayer(row.scramble, row.cfop) }));
+
+const competition = held.map((row, i) => ({ n: i + 1, scramble: SCRAMBLES[i], sameCubeHere: COMPETITION[i], turns: row.cfop.turns,
+  stages: row.cfop.stages.map(({ name, cases, turns, moves }) => ({ name, cases, turns, moves })), lastLayer: lastLayer(COMPETITION[i], row.cfop) }));
+
+// ---- Findings ----
+const findings = [];
+const finding = (id, title, items) => { if (items.length) findings.push({ id, title, scrambles: [...new Set(items.map(item => item.n))].sort((a, b) => a - b), items }); };
+const range = method => { const list = rows.map(row => row[method].turns); return [Math.min(...list), Math.max(...list)]; };
+
+finding('different-twice', 'The same scramble gave a different answer the second time',
+  [...METHODS, 'learn'].flatMap(method => rows.filter((row, i) => row[method].moves.join(' ') !== second[i][method].moves.join(' ')).map(row => ({ n: row.n, method }))));
+
+finding('two-counts', 'One solve is shown with two different move counts on one screen',
+  shown.flatMap(s => {
+    const header = Number(/^(\d+) moves/.exec(s.count)?.[1]), turns = Number(/^(\d+) turns/.exec(s.receipt)?.[1]);
+    return header !== turns ? [{ n: s.n, method: s.method, header: s.count, receipt: s.receipt, title: s.title }] : [];
+  }));
+
+// Do what the Explorer shows and what the engine returned agree?
+const explorerMismatch = shown.flatMap(s => {
+  const engine = rows[s.n - 1][s.method];
+  return s.count !== `${engine.all} moves` || s.checkpoints.length !== engine.stages.length ? [{ n: s.n, method: s.method, count: s.count, engine: engine.all }] : [];
+});
+finding('page-differs-from-engine', 'The Explorer shows something other than what the solver returned', explorerMismatch);
+
+finding('beginner-two-answers', 'Beginner gives two different solutions for one cube (Solve and the guided lesson)',
+  rows.filter(row => row.beginner.moves.join(' ') !== row.learn.moves.join(' ')).map(row => ({ n: row.n, solve: row.beginner.turns, lesson: row.learn.turns })));
+
+finding('beginner-step-counts', 'A Beginner step has a different turn count on Solve and in the lesson',
+  rows.flatMap(row => row.beginner.stages.flatMap((stage, i) => {
+    const lesson = row.learn.stages[i];
+    return lesson && lesson.turns !== stage.turns ? [{ n: row.n, step: stage.name, solve: stage.turns, lesson: lesson.turns }] : [];
+  })));
+
+const sequences = {};
+for (const row of rows) (sequences[row.beginner.stages.map(s => s.name).join(' | ')] ??= []).push(row.n);
+finding('beginner-step-list', `Beginner's list of steps changes with the scramble (${Object.keys(sequences).length} different lists)`,
+  Object.keys(sequences).length > 1 ? rows.map(row => ({ n: row.n, steps: row.beginner.stages.length })) : []);
+
+finding('beginner-two-namings', 'Beginner steps are named one way in the Explorer and another in the Solver page lesson',
+  [{ n: 1, explorer: rows[0].beginner.stages.map(s => s.name), solverPage: solver.guided.stages }]);
+
+finding('kociemba-no-steps', 'Kociemba shows no steps while CFOP and Beginner do',
+  rows.filter(row => !row.kociemba.stages.length).map(row => ({ n: row.n })));
+
+finding('compare-without-cfop', 'Compare methods offers Kociemba and Beginner and leaves out CFOP',
+  solver.compare.some(row => row.method === 'cfop') ? [] : [{ n: 1, methods: solver.compare.map(row => row.method) }]);
+
+const editorName = Object.fromEntries(editorNames.map(entry => [entry.caseID, entry.name]).reverse());
+const nameRows = caseIDs.sort().map(id => ({
+  id, cfop: steps.find(s => s.id === id).name.split(' · ')[1], page: pages[id].name,
+  pageNickname: pages[id].about.includes(' · ') && !pages[id].about.startsWith('Moves') && !/^1 in/.test(pages[id].about) ? pages[id].about.split(' · ')[0] : '',
+  editor: editorName[id] ?? '', scrambles: [...new Set(steps.filter(s => s.id === id).map(s => s.n))],
+}));
+const squash = text => (text ?? '').toLowerCase().replace(/permutation|perm|pll|oll|[^a-z0-9]/g, '');
+const agrees = row => squash(row.cfop) === squash(row.page) || (row.pageNickname && squash(row.cfop) === squash(row.pageNickname));
+const renamed = list => list.flatMap(row => row.scrambles.map(n => ({ n, id: row.id, cfop: row.cfop, page: [row.page, row.pageNickname].filter(Boolean).join(', '), editor: row.editor })));
+for (const kind of ['F2L', 'OLL', 'PLL']) finding(`names-${kind.toLowerCase()}`, `${kind}: the CFOP step's name is not the name on its algorithm page`,
+  renamed(nameRows.filter(row => row.id.startsWith(kind) && !agrees(row))));
+finding('names-combination', 'A CFOP step is named "combination", which is not a name', renamed(nameRows.filter(row => / combination$/.test(row.cfop))));
+
+finding('turns-not-listed', 'A CFOP step plays turns that its algorithm page does not list at all',
+  steps.filter(s => !s.listed).map(s => ({ n: s.n, id: s.id, slot: s.slot, turns: s.turns })));
+finding('turns-not-on-short-list', 'A CFOP step plays turns that are not on its algorithm page\'s short list',
+  steps.filter(s => !s.onShortList).map(s => ({ n: s.n, id: s.id, slot: s.slot, turns: s.turns })));
+
+const oneWay = layer.filter(row => row.easiest);
+const mean = list => Math.round(list.reduce((a, b) => a + b, 0) / list.length * 10) / 10;
+const result = {
+  scrambles: SCRAMBLES.length, sameTwice,
+  turns: Object.fromEntries([...METHODS, 'learn'].map(method => [method, range(method)])),
+  lastLayer: {
+    finishedByOneWay: oneWay.length,
+    twoLookTurns: mean(oneWay.map(row => row.twoLookTurns)),
+    easiestTurns: mean(oneWay.map(row => row.easiest.turns)),
+    shortestTurns: mean(oneWay.map(row => row.shortest.turns)),
+    easiestShortList: oneWay.filter(row => row.easiestShortList).length,
+    rows: layer,
+  },
+  competitionHold: { finishedByOneWay: competition.filter(row => row.lastLayer.easiest).length, rows: competition },
+  findings, names: nameRows, steps, shown, solver, rows,
+};
+await writeFile(path.join(out, 'consistency.json'), JSON.stringify(result, null, 1) + '\n');
+await browser.close();
+
+console.log(`\nsame answer twice, of ${SCRAMBLES.length}: ${Object.entries(sameTwice).map(([m, n]) => `${m} ${n}`).join(', ')}`);
+console.log(`turns: ${Object.entries(result.turns).map(([m, r]) => `${m} ${r.join('–')}`).join(', ')}`);
+console.log(`one published way finishes the last layer for ${oneWay.length} of ${SCRAMBLES.length}: two looks ${result.lastLayer.twoLookTurns} turns, easiest way ${result.lastLayer.easiestTurns}, shortest ${result.lastLayer.shortestTurns}`);
+console.log(`scrambled white on top, green in front: ${result.competitionHold.finishedByOneWay} of ${SCRAMBLES.length} finished by one way`);
+console.log(`\n${findings.length} inconsistencies:`);
+for (const f of findings) console.log(`[${f.id}] ${f.title}. Scrambles ${f.scrambles.join(', ')}. e.g. ${JSON.stringify(f.items[0]).slice(0, 220)}`);
+if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
