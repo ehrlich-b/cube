@@ -134,34 +134,35 @@ func buildPublished() (string, error) {
 			add(rowPair, w, "")
 		}
 	}
-	// best keeps the fewest face turns and the fewest slice turns, and among
-	// equals the one that sorts first.
-	type best [2]*listedWay
-	keep := func(b *best, w listedWay) {
-		for metric := range b {
-			old := b[metric]
-			if old == nil {
-				b[metric] = &w
-				continue
+	// front keeps every way that no other beats: one that takes more face turns
+	// than another stays if it takes fewer slice turns. Which of them is a
+	// saving depends on the solve. Of equals one stays, a page's first algorithm
+	// before others. Those first ones always stay: some end in a top turn, which
+	// can cancel, so their count alone does not say what they cost.
+	type front []listedWay
+	keep := func(kept *front, w listedWay) {
+		beats := func(a, b listedWay) bool {
+			if a.htm != b.htm || a.stm != b.stm {
+				return a.htm <= b.htm && a.stm <= b.stm
 			}
-			a, z := [2]int{w.htm, w.stm}, [2]int{old.htm, old.stm}
-			if metric == 1 {
-				a[0], a[1], z[0], z[1] = a[1], a[0], z[1], z[0]
+			if (a.tier == tierLead) != (b.tier == tierLead) {
+				return a.tier == tierLead
 			}
-			// Among equals the page's first algorithm stands for them all.
-			c := slices.Compare(a[:], z[:])
-			first, was := w.tier == tierLead, old.tier == tierLead
-			if c < 0 || c == 0 && (first && !was || first == was && w.moves < old.moves) {
-				b[metric] = &w
+			return a.moves <= b.moves
+		}
+		for _, old := range *kept {
+			if w.tier != tierLead && beats(old, w) || old == w {
+				return
 			}
 		}
+		*kept = append(slices.DeleteFunc(*kept, func(old listedWay) bool { return old.tier != tierLead && beats(w, old) }), w)
 	}
 	// The ways of one OLL page all solve the orientation; which of them needs no
 	// top turn first depends on how it starts, so one is kept for each start.
-	oll, layer, corner := map[[3]string]*best{}, map[[2]string]*best{}, map[[2]string]*best{}
-	of := func(m map[[2]string]*best, k [2]string) *best {
+	oll, layer, corner := map[[3]string]*front{}, map[[2]string]*front{}, map[[2]string]*front{}
+	of := func(m map[[2]string]*front, k [2]string) *front {
 		if m[k] == nil {
-			m[k] = &best{}
+			m[k] = &front{}
 		}
 		return m[k]
 	}
@@ -194,7 +195,7 @@ func buildPublished() (string, error) {
 			shown := ollKey(start)
 			k := [3]string{way.page, group, shown}
 			if oll[k] == nil {
-				oll[k] = &best{}
+				oll[k] = &front{}
 			}
 			keep(oll[k], w)
 		}
@@ -209,10 +210,9 @@ func buildPublished() (string, error) {
 		}
 		keep(of(corner, [2]string{corners, group}), w)
 	}
-	each := func(kind, key string, b *best) {
-		add(kind, *b[0], key)
-		if b[1].moves != b[0].moves {
-			add(kind, *b[1], key)
+	each := func(kind, key string, kept *front) {
+		for _, w := range *kept {
+			add(kind, w, key)
 		}
 	}
 	for _, b := range oll {

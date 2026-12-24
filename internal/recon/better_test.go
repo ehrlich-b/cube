@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -922,4 +923,189 @@ func TestBetterMergedNamesPages(t *testing.T) {
 	}
 	t.Logf("%d pages named, %d for steps that began hidden, %d of those with a way for a piece got out first", named, hidden, partWay)
 	report(t, tally, failures, solves)
+}
+
+// siteEffect is a way of the site's files with what it does and costs.
+type siteEffect struct {
+	page        string
+	known       bool
+	does        state // centers home
+	htm, stm    int   // but for top turns at its ends
+	first, last int   // those top turns, in quarters
+}
+
+var siteEffects = sync.OnceValues(func() ([]siteEffect, error) {
+	s, err := site()
+	if err != nil {
+		return nil, err
+	}
+	ways := slices.Clone(s.ways)
+	for page, moves := range s.lead {
+		if !strings.HasPrefix(page, "F2L") {
+			ways = append(ways, siteWay{page, moves, true})
+		}
+	}
+	quarters := map[string]int{"U": 1, "U2": 2, "U'": 3}
+	var out []siteEffect
+	for _, way := range ways {
+		words := strings.Fields(way.moves)
+		e := siteEffect{page: way.page, known: way.mark || way.moves == s.lead[way.page], first: quarters[words[0]], last: quarters[words[len(words)-1]]}
+		words = words[btoi(e.first > 0) : len(words)-btoi(e.last > 0)]
+		moves, err := ParseSolve(strings.Join(words, " "))
+		if err != nil {
+			return nil, err
+		}
+		held := identity()
+		for _, m := range moves {
+			turn, err := turnState(m)
+			if err != nil {
+				return nil, err
+			}
+			held = mul(held, turn)
+		}
+		e.does = byCenters(held)
+		e.htm, e.stm = counts(moves)
+		out = append(out, e)
+	}
+	return out, nil
+})
+
+// mostSaved tries every way of the site's files, or of one page, in every grip
+// with every top turn, and says what the best known one and the best one save.
+// Top turns at a way's own ends are left off: every turn is tried there anyway.
+func mostSaved(t *testing.T, r *Reading, first, last *Step, page string) (known, all [2]int) {
+	t.Helper()
+	effects, err := siteEffects()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := r.attempt(first, last, rawHeld(t, r))
+	if !ok {
+		t.Fatal("no attempt")
+	}
+	now := view(a.start, a.on.hold)
+	if r.Method == "roux" {
+		now = squared(now)
+	}
+	var starts [4]state
+	for before := range starts {
+		starts[before] = mul(now, power(upTurn, before))
+	}
+	for _, e := range effects {
+		if page != "" && e.page != page {
+			continue
+		}
+		for grip := range 4 {
+			does := view(e.does, power(yaw, grip))
+			for before := range starts {
+				end := mul(starts[before], does)
+				for after := range 4 {
+					htm := a.htm - a.joinHTM - e.htm - btoi(before > 0) - btoi(after > 0)
+					stm := a.stm - a.joinSTM - e.stm - btoi(before > 0) - btoi(after > 0)
+					got := [2]int{htm, stm}
+					if htm < 0 || stm < 0 || htm+stm == 0 || slices.Compare(got[:], all[:]) <= 0 && (!e.known || slices.Compare(got[:], known[:]) <= 0) {
+						continue
+					}
+					done := byCenters(mul(end, power(upTurn, after)))
+					if a.solved && !done.solved() || !slices.ContainsFunc(a.on.rest(done), func(p parts) bool { return p&a.done == a.done }) {
+						continue
+					}
+					if slices.Compare(got[:], all[:]) > 0 {
+						all = got
+					}
+					if e.known && slices.Compare(got[:], known[:]) > 0 {
+						known = got
+					}
+				}
+			}
+		}
+	}
+	return known, all
+}
+
+func rawHeld(t *testing.T, r *Reading) []state {
+	t.Helper()
+	held := []state{stateAfter(t, r.scramble)}
+	for _, m := range r.solve {
+		held = append(held, mul(held[len(held)-1], stateAfter(t, []cube.Move{m})))
+	}
+	return held
+}
+
+// Nothing listed is missed: for steps of every kind, above all those that also
+// left a later step done, the options shown save what the best of all the
+// site's ways does, tried one by one from its files and not from the table.
+func TestBetterMissesNothing(t *testing.T) {
+	t.Parallel()
+	saved := func(options ...*Option) (out [2]int) {
+		for _, o := range options {
+			if o != nil {
+				if s := [2]int{o.SavedHTM, o.SavedSTM}; slices.Compare(s[:], out[:]) > 0 {
+					out = s
+				}
+			}
+		}
+		return out
+	}
+	tried, found := map[string]int{}, map[string]int{}
+	one := func(r Record, solve []cube.Move) {
+		got := improved(t, "", r.Scramble, cube.FormatMoves(solve), time.Nanosecond)
+		for i := range got.Steps {
+			s := &got.Steps[i]
+			if s.Skip || s.HTM == 0 || s.Step != OLL && s.Step != PLL && s.Step != CMLL {
+				continue
+			}
+			kind, page := s.Step, s.Case
+			if s.Step == CMLL {
+				page = "" // it has none, so all of them are tried
+			} else if page == "" {
+				continue
+			}
+			next := i+1 < len(got.Steps) && got.Steps[i+1].Skip
+			if next {
+				kind += " before a skip"
+			}
+			judge := func(kind string, last *Step, listed, computer *Option) {
+				known, all := mostSaved(t, &got, s, last, page)
+				tried[kind]++
+				found[kind] += btoi(all != [2]int{})
+				if saved(listed) != known || saved(listed, computer) != all {
+					t.Errorf("solve %d %s %s: shown saves %v known, %v in all; the site's ways save %v and %v", r.ID, kind, s.Case, saved(listed), saved(listed, computer), known, all)
+				}
+			}
+			judge(kind, s, s.Better.Listed, s.Better.Computer)
+			if s.Step == OLL && i+1 < len(got.Steps) && got.Steps[i+1].Step == PLL && !next {
+				judge("one look", &got.Steps[i+1], s.Better.OneLook, s.Better.OneLookComputer)
+			}
+		}
+	}
+	for i, r := range readLines[Record](t, "cfop-2000.jsonl") {
+		solve := parse(t, r.Solve)
+		if i < 150 || slices.ContainsFunc(r.Steps, func(s TrueStep) bool { return s.Skip }) {
+			one(r, solve)
+		}
+		if i < 150 {
+			one(r, cube.OptimizeMoves(solve))
+		}
+	}
+	plain, skips := 0, 0
+	for _, r := range readLines[Record](t, "roux-1000.jsonl") {
+		if r.Steps[2].Skip {
+			continue
+		}
+		if r.Steps[3].Skip && skips < 12 {
+			skips++
+		} else if plain < 8 {
+			plain++
+		} else {
+			continue
+		}
+		one(r, parse(t, r.Solve))
+	}
+	for _, kind := range []string{"oll", "oll before a skip", "pll", "one look", "cmll", "cmll before a skip"} {
+		t.Logf("%s: %d steps tried against every way, %d with a shorter one", kind, tried[kind], found[kind])
+		if tried[kind] == 0 || found[kind] == 0 {
+			t.Errorf("%s: nothing was compared", kind)
+		}
+	}
 }

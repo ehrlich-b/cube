@@ -494,7 +494,10 @@ suggestion applies, and the last layer done four ways. `--json` prints the same
 sums.
 
 **The built-in table.** `internal/recon/published.tsv` holds the pages'
-algorithms, by page and by what they solve. It is made from the site's files by
+algorithms, by page and by what they solve. Of the OLL and PLL ways it leaves out
+only those that another one for the same thing beats or equals in both counts. A
+step that got more than its name says, such as an OLL that left a PLL skip, is
+looked up by the whole last layer. It is made from the site's files by
 `RECON_UPDATE=1 go test ./internal/recon -run TestPublishedMatchesSite`, and
 that test fails when the two no longer agree.
 
@@ -503,7 +506,9 @@ suggestion with the engine's cube: it replays the scramble, your turns up to the
 step and the suggestion, and expects the state your turns reached, or one with
 that step done and the earlier ones intact. It expects a page to be named for
 every case read, also in 600 solves with their cancelling turns merged. It counts the turns again from the
-text and looks up each published algorithm in the site's files. It runs on 300
+text and looks up each published algorithm in the site's files. Another test
+tries every OLL and PLL way of those files, one by one, on about 900 steps, those
+before a skip above all, and expects nothing shorter than what is shown. The judge runs on 300
 CFOP and 100 Roux solves made for it, on merged turns, other grips, crosses of
 all six colours and turns wasted on purpose, and checks that it notices a broken
 suggestion.
@@ -520,7 +525,7 @@ At the default 1s some are on a busy machine: one run at a load above 70 cut off
 | --- | --- | --- | --- |
 | cross | 5.79 | 5.79 | 0% |
 | pair | 9.20 | 6.05 | 87.5% |
-| OLL | 10.92 | 9.30 | 63.2% |
+| OLL | 10.92 | 9.28 | 63.6% |
 | PLL | 13.73 | 11.71 | 64.7% |
 
 How often each kind of suggestion is there to take (a step can have several):
@@ -528,8 +533,8 @@ How often each kind of suggestion is there to take (a step can have several):
 | Step | page's lead | other known | computer-found | search |
 | --- | --- | --- | --- | --- |
 | pair (of 7,988) | 3,051 | 2,956 | — | 6,993 |
-| OLL (of 2,000) | 401 | 623 | 470 | — |
-| PLL (of 2,000) | 61 | 881 | 1,163 | — |
+| OLL (of 2,000) | 401 | 623 | 481 | — |
+| PLL (of 2,000) | 105 | 837 | 1,163 | — |
 
 The last layer of the 1,962 solves with both an OLL and a PLL, mean HTM. These
 are alternatives:
@@ -551,7 +556,7 @@ A second seed (4242, 2,000 new solves) gives the same picture: pairs 9.20 to
 **Read these with the generator in mind.** Its crosses are already shortest, so
 0% of them improve, and its last layers come from this repo's own database. In
 the hand-built solves 31 of 48 crosses can be shortened. Roux over
-`roux-1000.jsonl`: CMLL goes from 12.73 to 9.26 HTM (88% shorter), 5.6% of
+`roux-1000.jsonl`: CMLL goes from 12.73 to 9.23 HTM (89% shorter), 5.6% of
 second blocks are shortened, and first blocks and the last six edges hardly ever,
 because that generator already makes them shortest.
 

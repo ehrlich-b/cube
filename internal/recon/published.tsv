@@ -8,6 +8,7 @@ corner	OLL-11	computer	11	11	BDHKFLEJACGI	B L2 F2 D2 F D2 L B' L2 F L'
 corner	OLL-11	computer	11	11	BFDJHLAICEGK	B L U L' U B' R2 F R F' R
 corner	OLL-11	computer	12	12	DLHFAIBJKCEG	L' B' R B' R' B2 U R U' L U R'
 corner	OLL-11	known	11	10	BHDKFLCIAEGJ	r' R2 U R' U R U2 R' U M'
+corner	OLL-11	lead	11	11	BKEJHLFDCIGA	Rw U R' U R' F R F' R U2 Rw'
 corner	OLL-12	computer	11	11	GAICJBKEHDLF	B' R' U' R U' B L2 F' L' F L'
 corner	OLL-12	computer	12	12	CGKEIHLADFJB	B L2 D' B2 U' R' U' R B2 D L' B'
 corner	OLL-12	computer	12	12	EGJAKDLCFHIB	B L F' L F L2 U' F' U B' U' F
@@ -15,15 +16,20 @@ corner	OLL-12	lead	12	10	EALCJDKGHBIF	M' R' U' R U' R' U2 R U' M
 corner	OLL-13	computer	10	10	ALDJHFBICEKG	B L U L2 U' L B' L' U L
 corner	OLL-13	computer	10	10	BDFJHLEKCAGI	B U L U2 L' U' L U L' B'
 corner	OLL-13	known	10	10	BDFJHLEKCAGI	F U R U2 R' U' R U R' F'
+corner	OLL-13	lead	11	11	BHFIDLCKEAGJ	F U R U' R2 F' R U R U' R'
 corner	OLL-14	known	11	11	EAJGLDKCBHIF	F' U' L' U L2 F L' U' L' U L
 corner	OLL-14	lead	10	10	AELCJFIGHBKD	R' F R U R' F' R F U' F'
 corner	OLL-15	computer	12	12	CKBIDHFLEGJA	B U B' R' U2 R' D' L F' L' D R2
+corner	OLL-15	lead	10	10	CIFLBHDKGAJE	Rw' U' Rw R' U' R U Rw' U Rw
+corner	OLL-16	lead	10	10	CEKGLHIABFJD	Rw U Rw' R U R' U' Rw U' Rw'
 corner	OLL-17	computer	11	11	CAGIDHKBELJF	B L' B' L U2 L U' F U' F' L'
 corner	OLL-17	computer	11	11	CEALBHIFGKJD	B R' U2 L F' U2 F L' U2 R B'
 corner	OLL-17	lead	13	13	CAGIDHKBELJF	R U R' U R' F R F' U2 R' F R F'
 corner	OLL-18	lead	13	13	ABJIDFGCEHKL	Rw U R' U R U2 Rw2 U' R U' R' U2 Rw
 corner	OLL-19	known	13	13	ABHEIFGJDCKL	r' U2 R U R' U r2 U2 R' U' R U' r'
+corner	OLL-19	lead	13	11	ALIHCFBEJDKG	M U R U R' U' M' R' F R F'
 corner	OLL-2	computer	11	11	DLKCJIBAHFEG	B L' B' L U L2 F' L' F U' L'
+corner	OLL-2	lead	12	12	FGJIDKLCEHAB	F R U R' U' F' Fw R U R' U' Fw'
 corner	OLL-20	known	13	11	EFGHCDABJLIK	M U R U R' U' M2 U R U' r'
 corner	OLL-20	lead	13	11	GHEFABCDKILJ	Rw U R' U' M2 U R U' R' U' M'
 corner	OLL-21	computer	11	11	DCBAKIJLFGEH	L2 B R2 B' L2 U2 L2 F D2 F' L2
@@ -55,6 +61,7 @@ corner	OLL-24	computer	9	9	ADBCJFELHGKI	B L2 B R2 B' L2 B R2 B2
 corner	OLL-24	computer	9	9	AJIBGFHELDKC	B' R2 B' L2 B R2 B' L2 B2
 corner	OLL-24	computer	9	9	ALIHCFBEJDKG	B U B' L' B U' B' U L
 corner	OLL-24	known	8	8	AILHCFDGJBKE	R' F' L F R F' L' F
+corner	OLL-24	lead	8	8	AHDGLFCIBEKJ	Rw U R' U' Rw' F R F'
 corner	OLL-25	computer	11	11	AECLBFIHGJKD	L F U F' L2 B D' B D B2 L
 corner	OLL-25	computer	11	11	AJGEIFHBDLKC	B U' L' U' L U B' U2 L' U2 L
 corner	OLL-25	computer	11	11	ALECJFBDHIKG	B' U R U R' U' B U2 R U2 R'
@@ -84,10 +91,12 @@ corner	OLL-27	lead	7	7	CIFLBHDKGAJE	R U R' U R U2 R'
 corner	OLL-28	computer	11	11	ADCBGFEHLJKI	B2 D F' L F D' B2 U' R' U' R
 corner	OLL-28	computer	9	9	AHEBGFCDLIKJ	B L' B L2 F' L F L2 B2
 corner	OLL-28	known	10	8	ABCDEFGHIJKL	R' F R S R' F' R S'
+corner	OLL-28	lead	10	9	ABCDEFGHIJKL	Rw U R' U' M U R U' R'
 corner	OLL-29	computer	10	10	EHFGLDCKBAIJ	B L' U' L2 U' L2 U2 L U' B'
 corner	OLL-29	computer	11	11	AIJBGFDCLHKE	B2 U' B L U' F U2 F' U' L' B
 corner	OLL-29	computer	11	11	DAGHCIKBJLEF	B' R B' R2 U R U R' U' R B2
 corner	OLL-29	known	11	11	AIJBGFDCLHKE	r2 D' r U r' D r2 U' r' U' r
+corner	OLL-29	lead	13	13	EHFGLDCKBAIJ	R U R' U' R U' R' F' U' F R U R'
 corner	OLL-3	known	11	11	BIFHCLDKJAGE	R' F2 R2 U2 R' F R U2 R2 F2 R
 corner	OLL-3	lead	13	13	DFBJHIALCGEK	Fw R U R' U' Fw' U' F R U R' U' F'
 corner	OLL-30	computer	10	10	GHFEIBCKDALJ	B L B' R B L2 B L B2 R'
@@ -103,6 +112,7 @@ corner	OLL-31	computer	12	10	CFBEIHALDGJK	M U' R U' R' U2 M' F' U2 F
 corner	OLL-31	computer	12	10	CLIFAHBEKDJG	M U' R U R' M' U' F' U' F
 corner	OLL-31	lead	9	9	AHBEIFCLDGKJ	R' U' F U R U' R' F' R
 corner	OLL-32	known	9	9	ALIHCFBEJDKG	L U F' U' L' U L F L'
+corner	OLL-32	lead	10	9	AHDGLFCIBEKJ	S R U R' U' R' F R Fw'
 corner	OLL-33	computer	11	11	CDFGLHEKBAJI	B L2 F2 D2 R' D' R D' F2 L2 B'
 corner	OLL-33	computer	9	9	AHBEIFCLDGKJ	B L U' L' U' B' R' U R
 corner	OLL-33	computer	9	9	BEAHCLIFJKGD	B L U' L' U L U L' B'
@@ -111,11 +121,13 @@ corner	OLL-33	known	9	9	BEAHCLIFJKGD	F R U' R' U R U R' F'
 corner	OLL-33	lead	8	8	AHDGLFCIBEKJ	R U R' U' R' F R F'
 corner	OLL-34	computer	10	10	DCGFAIJBKLEH	B2 L2 B R' U' R U B' L2 B2
 corner	OLL-34	computer	11	11	ELJFADBCKHIG	B U2 B2 U' R' U R2 B R2 U R
+corner	OLL-34	lead	11	11	AILHCFDGJBKE	R U R2 U' R' F R U R U' F'
 corner	OLL-35	computer	11	11	CIGAKHDBFLJE	B' U2 B2 U2 R B R' U2 L' B' L
 corner	OLL-35	computer	11	11	CKEGLHFDBIJA	B U2 B2 U2 L' B' L U2 R B R'
 corner	OLL-35	lead	9	9	DHLFAICGKBEJ	R U2 R2 F R F' R U2 R'
 corner	OLL-36	computer	13	13	DFLHCIAGJBEK	R' F2 D' F' D F' R2 U R' U' R U' R'
 corner	OLL-36	known	16	16	AGCIDFLHEJKB	R U R' F' R U R' U' R' F R U' R' F R F'
+corner	OLL-36	lead	12	12	AJEGLFHDBIKC	L' U' L U' L' U L U L F' L' F
 corner	OLL-37	computer	11	11	CKGEIHFBDLJA	B' L' B2 L B' D' R2 U R2 U D
 corner	OLL-37	computer	12	10	CLEAKHBDFIJG	F' U2 F M U2 R U R' U M'
 corner	OLL-37	computer	8	8	AIGCJFDBHLKE	B L' B' L U L U' L'
@@ -126,6 +138,7 @@ corner	OLL-37	known	9	9	CAELBHKDGIJF	F R U' R' U' R U R' F'
 corner	OLL-37	lead	8	8	AIGCJFDBHLKE	F R' F' R U R U' R'
 corner	OLL-38	computer	11	11	BDJFALECKHGI	B D F' L F D' B' U L U2 L'
 corner	OLL-38	computer	12	12	AGCIDFLHEJKB	B U B2 R B R2 U' R U R' U R
+corner	OLL-38	lead	12	12	AIGCJFDBHLKE	R U R' U R U' R' U' R' F R F'
 corner	OLL-39	computer	11	11	CLEAKHBDFIJG	B U' B' U' R2 L F R F' R L'
 corner	OLL-39	computer	9	9	AGEJHFLDCIKB	B L' B' U' B U L U' B'
 corner	OLL-39	lead	9	9	AGEJHFLDCIKB	L F' L' U' L U F U' L'
@@ -136,13 +149,17 @@ corner	OLL-40	lead	9	9	ACGIDFJBELKH	R' F R U R' U' F' U R
 corner	OLL-41	computer	11	11	CDKLBHEAGFJI	B L2 B2 U L' U L U2 B2 L2 B'
 corner	OLL-41	computer	12	12	CEBFAHILKGJD	B L2 B2 R' F' R2 B' L' D2 L' B2 R'
 corner	OLL-41	known	10	10	FHEGLKCDBIAJ	F U R2 D R' U' R D' R2 F'
+corner	OLL-41	lead	13	13	BFECJLADHIGK	R U R' U R U2 R' F R U R' U' F'
+corner	OLL-42	lead	13	13	BFECJLADHIGK	R' U' R U' R' U2 R F R U R' U' F'
 corner	OLL-43	computer	10	10	EHKLBDCAGFIJ	B U L' U2 L2 U L2 U L B'
 corner	OLL-43	computer	12	12	ABIJHFGECDKL	B D F' L F D' B2 U' R' U' R B
 corner	OLL-43	computer	12	12	CFILBHAEGDJK	B L2 D2 F D' F D F' D2 L B' L
+corner	OLL-43	lead	6	6	BFECJLADHIGK	Fw' L' U' L U Fw
 corner	OLL-44	computer	11	11	BHAEILCFDKGJ	B L F2 R' F L F' R F2 L2 B'
 corner	OLL-44	computer	11	11	CFLIDHAGEBJK	B L' B L' F' L B' L2 F L' B'
 corner	OLL-44	computer	12	12	ABJIDFGCEHKL	B L' B' R B' R B' L B R' B R'
 corner	OLL-44	computer	9	9	DHGAKICBFLEJ	B L U' L' U2 L U L' B'
+corner	OLL-44	lead	6	6	BFECJLADHIGK	Fw R U R' U' Fw'
 corner	OLL-45	computer	10	10	EFJLBDACGHIK	B L2 D L' U L D' L2 U' B'
 corner	OLL-45	computer	11	11	BHEAKLCDFIGJ	B2 R' U R U' R' U' R2 B R' B
 corner	OLL-45	computer	11	11	DFGCJIABHLEK	B2 L U' L' U L U L2 B' L B'
@@ -153,8 +170,10 @@ corner	OLL-45	computer	9	9	AEHBGFIJLCKD	L F U F' U' r' F L' r
 corner	OLL-45	lead	6	6	BFECJLADHIGK	F R U R' U' F'
 corner	OLL-46	computer	10	10	BDACJLEFHKGI	B L U L' U2 F' U B' U' F
 corner	OLL-46	computer	10	10	FHEGLKCDBIAJ	B L U2 R U' L' U R' U2 B'
+corner	OLL-46	lead	8	8	BFECJLADHIGK	R' U' R' F R F' U R
 corner	OLL-47	computer	12	12	BKJEILFCDHGA	B U B2 R D' R2 U' R' D R2 U B
 corner	OLL-47	known	12	12	DGKJHILACFEB	F R' F' R U2 R U' R' U R U2 R'
+corner	OLL-47	lead	10	10	FGJIDKLCEHAB	F' L' U' L U L' U' L U F
 corner	OLL-48	computer	10	10	FGJIDKLCEHAB	B L U L' U' L U L' U' B'
 corner	OLL-48	computer	11	11	BIJAKLDCFHGE	B L' B' U2 L U L' U L2 U2 L'
 corner	OLL-48	computer	12	12	FCLIDKJGEBAH	B' U' B2 L' D L2 U L D' L2 U' B'
@@ -164,6 +183,7 @@ corner	OLL-48	lead	10	10	FGJIDKLCEHAB	F R U R' U' R U R' U' F'
 corner	OLL-49	computer	10	10	DAJLBIKCGHEF	B' R B' R' B2 U2 L' B L B'
 corner	OLL-49	computer	11	11	FILCJKDGHBAE	B U2 B' U' R2 D' L F' L' D R2
 corner	OLL-49	computer	9	9	HEKLBJIAGFCD	B L' B2 L U2 L U2 L' B
+corner	OLL-49	lead	9	9	HEKLBJIAGFCD	Rw U' Rw2 U Rw2 U Rw2 U' Rw
 corner	OLL-5	computer	10	10	AJBIDFHLEGKC	B U B' L' B U' B2 U B L
 corner	OLL-5	computer	10	10	DFBJHIALCGEK	B U F' U L U2 L' B' U' F
 corner	OLL-5	computer	10	10	DFHLBIAJGCEK	L U2 L' B2 R' F R' F' R2 B2
@@ -171,24 +191,29 @@ corner	OLL-5	computer	10	10	DLFHCIBKJAEG	B2 L2 F' L' F L' B2 R' U2 R
 corner	OLL-5	computer	11	11	BIFHCLDKJAGE	B D' B2 U R' U R U' B2 D B'
 corner	OLL-5	computer	8	8	ALHIDFBJECKG	B L' B L B2 R' U2 R
 corner	OLL-5	computer	9	9	BHDKFLCIAEGJ	B' R2 D' R' D R' B2 U' B'
+corner	OLL-5	lead	7	7	CIFLBHDKGAJE	Rw' U2 R U R' U Rw
 corner	OLL-50	computer	10	10	BCKIDLJAEFGH	B L' B L B2 U2 R B' R' B
 corner	OLL-50	computer	11	11	BEJKFLICAHGD	B' U2 B U L2 D R' F R D' L2
 corner	OLL-50	computer	11	11	BIKCJLDAHFGE	B L' B D' B D B2 L2 U L' B'
 corner	OLL-50	computer	11	11	DALJHIKGCBEF	B D L' U L' U' L D' B2 U2 B
+corner	OLL-50	lead	9	9	HEKLBJIAGFCD	Rw' U Rw2 U' Rw2 U' Rw2 U Rw'
 corner	OLL-51	computer	11	11	BAIJHLKECDGF	B L2 B' L U L2 U' L' F U2 F'
 corner	OLL-51	computer	11	11	FCILBKJEGDAH	B L2 F' L2 B' L F2 U F' U' L'
 corner	OLL-51	computer	11	11	FEJLBKICGHAD	B L2 F' D L D' B' L2 F U' L'
 corner	OLL-51	computer	11	11	FIJGLKDCBHAE	B U L' B2 R D B' D' L B2 R'
+corner	OLL-51	lead	10	10	FGJIDKLCEHAB	Fw R U R' U' R U R' U' Fw'
 corner	OLL-52	computer	10	10	BKICJLFEHDGA	B L F' L F L' U L' U' B'
 corner	OLL-52	computer	11	11	DGKJHILACFEB	B U L U' L2 B' L U2 L U2 L'
 corner	OLL-52	computer	12	12	BEKJHLIACFGD	B L' B D' B D B2 L2 U2 L' U' B'
 corner	OLL-52	lead	10	10	BKICJLFEHDGA	R U R' U R U' B U' B' R'
 corner	OLL-53	computer	10	10	DGFCJILKHAEB	B' R B R' U2 B2 L' B' L B'
 corner	OLL-53	computer	11	11	BEFCJLIKHAGD	B L U' L2 B2 D' B' D B' L B'
+corner	OLL-53	lead	11	11	FGHEIKLJDCAB	Rw' U' R U' R' U R U' R' U2 Rw
 corner	OLL-54	computer	10	10	BEHAKLIJFCGD	B L' B' L U2 B2 R B R' B
 corner	OLL-54	computer	11	11	FGHEIKLJDCAB	B L F' L F L' F' L F L2 B'
 corner	OLL-54	computer	12	12	BCDAKLJIFEGH	B L2 F' D L D' B' L2 F2 U' F' L'
 corner	OLL-54	computer	12	12	DABCJIKLHGEF	B L U L2 B2 R D B' D' L B2 R'
+corner	OLL-54	lead	11	11	FGHEIKLJDCAB	Rw U R' U R U' R' U R U2 Rw'
 corner	OLL-55	computer	11	11	BADCJLKIHEGF	B D' B2 U R' U2 R U' B2 D B'
 corner	OLL-55	computer	11	11	BCFEILJKDAGH	B L U' F U F2 L' B' L F L'
 corner	OLL-55	computer	12	12	BAHEILKJDCGF	B L' U' L2 U' L2 U2 B L B' U' B'
@@ -199,8 +224,10 @@ corner	OLL-55	lead	15	15	BCDAKLJIFEGH	R' F R U R U' R2 F' R2 U' R' U R U R'
 corner	OLL-56	computer	11	11	HEFGLJIKBACD	B L F L' B2 L U F' U' L' B
 corner	OLL-56	computer	13	11	BCDAKLJIFEGH	R S R U2 R U2 R' U2 S' U2 R'
 corner	OLL-56	computer	13	11	DABCJIKLHGEF	R U2 S U2 R U2 R' U2 R' S' R'
+corner	OLL-56	lead	12	12	DAHGLIKJBCEF	F R U R' U' R F' Rw U R' U' Rw'
 corner	OLL-57	computer	11	11	CDABGHEFLKJI	B L F U' F' L' U2 L U L' B'
 corner	OLL-57	computer	12	12	EHGFADCBKLIJ	B L U2 L2 B2 D' B' D B' L U2 B'
+corner	OLL-57	lead	10	9	ABCDEFGHIJKL	R U R' U' M' U R U' Rw'
 corner	OLL-6	computer	10	10	AGICJFLEHDKB	B' U' B L U' F U2 F' U' L'
 corner	OLL-6	computer	10	10	GCIAKBJEFDLH	B L U2 L' U' F U' B' U F'
 corner	OLL-6	computer	10	10	GCKEIBJADFLH	R' U2 R B2 L F' L F L2 B2
@@ -211,6 +238,7 @@ corner	OLL-6	computer	12	12	CGIAKHLEFDJB	B' R B R' U L U2 R' U R U2 L'
 corner	OLL-6	computer	7	7	CEKGLHIABFJD	B L2 F' L' F L' B'
 corner	OLL-6	computer	8	8	AGJEIFLCDHKB	B' R B' R' B2 L U2 L'
 corner	OLL-6	computer	9	9	EALCJDKGHBIF	B L2 D L D' L B2 U B
+corner	OLL-6	lead	7	7	CEKGLHIABFJD	Rw U2 R' U' R U' Rw'
 corner	OLL-7	computer	10	10	BIAJHLDFCKGE	B' R' U R U' B U L U2 L'
 corner	OLL-7	computer	11	11	BKEJHLFDCIGA	B L F' L D' L D L' F L2 B'
 corner	OLL-7	computer	7	7	CIFLBHDKGAJE	B L F' L F L2 B'
@@ -218,25 +246,42 @@ corner	OLL-7	computer	8	8	BHFIDLCKEAGJ	B L' B' L U2 L U2 L'
 corner	OLL-7	computer	8	8	BIHFALDJKCGE	B' R2 F R2 B R' F' R
 corner	OLL-7	known	8	8	BHFIDLCKEAGJ	F R' F' R U2 R U2 R'
 corner	OLL-7	known	8	8	BIHFALDJKCGE	L' U2 L U2 L F' L' F
+corner	OLL-7	lead	7	7	CIFLBHDKGAJE	Rw U R' U R U2 Rw'
 corner	OLL-8	computer	10	10	ACLEIFJGDBKH	B U2 B' U B L U' L' U B'
 corner	OLL-8	computer	10	10	CELAKHIGFBJD	B L U' L' U B' U' R' U2 R
 corner	OLL-8	computer	8	8	EAJGLDKCBHIF	B' R B L' B2 R' B2 L
 corner	OLL-8	computer	8	8	EGKCJDLAHFIB	B L2 F' L2 B' L F L'
 corner	OLL-8	known	8	8	EGKCJDLAHFIB	R U2 R' U2 R' F R F'
+corner	OLL-8	lead	7	7	CEKGLHIABFJD	Rw' U' R U' R' U2 Rw
 corner	OLL-9	computer	11	11	CALEIHKGDBJF	B L' B2 R B' D2 L' D2 L2 B2 R'
+corner	OLL-9	lead	11	11	EGKCJDLAHFIB	R U R' U' R' F R2 U R' U' F'
 corner	PLL-Aa	computer	12	12	CDGFAHEBKLJI	B2 D B2 U D2 F2 R2 U' R2 U F2 D
 corner	PLL-Aa	computer	9	9	ADGHCFEBJLKI	B' R B' L2 B R' B' L2 B2
 corner	PLL-Aa	lead	9	9	ADGHCFEBJLKI	x R' U R' D2 R U' R' D2 R2 x'
 corner	PLL-Ab	lead	9	9	AHEBGFCDLIKJ	x R D' R U2 R' D R U2 R2 x'
+corner	PLL-E	lead	16	16	EHGFADCBKLIJ	x' R U' R' D R U R' D' R U R' D R U' R' D' x
+corner	PLL-F	lead	18	18	ABEHCFGDJIKL	R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R
+corner	PLL-Ga	lead	15	15	ABEHCFGDJIKL	R2 U R' U R' U' R U' R2 D U' R' U R D'
+corner	PLL-Gb	lead	15	15	ABEHCFGDJIKL	R' U' R U D' R2 U R' U R U' R U' R2 D
+corner	PLL-Gc	lead	15	15	ABEHCFGDJIKL	R2 U' R U' R U R' U R2 D' U R U' R' D
+corner	PLL-Gd	lead	15	15	ABEHCFGDJIKL	R U R' U' D R2 U' R U' R' U R' U R2 D'
 corner	PLL-H	computer	9	7	EFGHCDABJLIK	R2 S2 R2 U R2 S2 R2
 corner	PLL-H	computer	9	7	GHEFABCDKILJ	R2 S2 R2 U' R2 S2 R2
 corner	PLL-H	lead	11	7	ABCDEFGHIJKL	M2 U M2 U2 M2 U M2
 corner	PLL-Ja	computer	10	10	ABEHCFGDJIKL	B2 D B D' B R2 F' U F R2
 corner	PLL-Ja	lead	10	10	ABEHCFGDJIKL	x R2 F R F' R U2 Rw' U Rw U2 x'
+corner	PLL-Jb	lead	14	14	ABEHCFGDJIKL	R U R' F' R U R' U' R' F R2 U' R' U'
 corner	PLL-Na	lead	14	14	EHGFADCBKLIJ	L U' R U2 L' U R' L U' R U2 L' U R'
+corner	PLL-Nb	lead	17	17	ADCBGFEHLJKI	R' U R U' R' F' U' F R U R' F R' F' R U' R
+corner	PLL-Ra	lead	15	15	ADGHCFEBJLKI	R U' R' U' R U R D R' U' R D' R' U2 R'
+corner	PLL-Rb	lead	14	14	ABEHCFGDJIKL	R' U2 R U2 R' F R U R' U' R' F' R2 U'
+corner	PLL-T	lead	14	14	ABEHCFGDJIKL	R U R' U' R' F R2 U' R' U' R U R' F'
 corner	PLL-Ua	known	13	13	CDABGHEFLKJI	R U R' U R' U' R2 U' R' U R' U R
+corner	PLL-Ua	lead	11	11	ABCDEFGHIJKL	R U' R U R U R U' R' U' R2
 corner	PLL-Ub	computer	9	7	ABCDEFGHIJKL	R2 U S' U2 S U R2
+corner	PLL-Ub	lead	11	11	ABCDEFGHIJKL	R2 U R U R' U' R' U' R' U R'
 corner	PLL-V	lead	14	14	ADCBGFEHLJKI	R' U R' U' y R' F' R2 U' R' U R' F R F y'
+corner	PLL-Y	lead	17	17	ADCBGFEHLJKI	F R U' R' U' R U R' F' R U R' U' R' F R F'
 corner	PLL-Z	computer	12	8	CDABGHEFLKJI	R2 S2 R2 S2 U S2 U S2
 corner	PLL-Z	known	14	9	EFGHCDABJLIK	M U M2 U M2 U M U2 M2
 corner	PLL-Z	lead	14	9	CDABGHEFLKJI	M2 U M2 U M' U2 M2 U2 M'
@@ -981,6 +1026,7 @@ layer	OLL-15	computer	16	16	CBOGERIQTLPFANMKHJSD	F R U R U' R2 F' R' U R U' R U 
 layer	OLL-15	computer	17	13	AHTLEMFQICSOGNDKBRPJ	M U' R M' U R' U R M U2 R' U' M'
 layer	OLL-15	computer	17	15	CKOGERIPTLSFANMHBJQD	R U R' U R' U' R S U R U' S' R U' R'
 layer	OLL-15	known	10	9	DHMIETCQLFSRJNAKBOPG	r' U' M' U' R U r' U r
+layer	OLL-15	lead	10	10	DHMIETCQLFSRJNAKBOPG	Rw' U' Rw R' U' R U Rw' U Rw
 layer	OLL-16	computer	10	10	ANGTQDOHIMBJLKCPSREF	B' R' B L B' U' R U B L'
 layer	OLL-16	computer	10	10	DNGRPJTBLMKACHISQOEF	B L F B' U F' U' B L' B'
 layer	OLL-16	computer	11	11	ANGTPDOBIMKJLHCSQREF	B L U' L' B D F' L F D' B2
@@ -1087,6 +1133,7 @@ layer	OLL-16	computer	16	14	DQAMSJTELRHGCBFNPOKI	M U R U R' U' R' M' F R2 U R' U
 layer	OLL-16	computer	17	13	ANJOPGMBITKDFHLSQREC	M' U R' M U' R U' R' M' U2 R U M
 layer	OLL-16	computer	17	15	GQATNDOHFRBJLECPSMKI	R' U' R U' R U R' S U' R' U S' R' U R
 layer	OLL-16	known	10	9	DNGRPJTBLMKACHISQOEF	r U M U R' U' r U' r'
+layer	OLL-16	lead	10	10	DNGRPJTBLMKACHISQOEF	Rw U Rw' R U R' U' Rw U' Rw'
 layer	OLL-17	computer	11	11	ANMJSDOQIFPCLBTKHREG	B' U' R' F U R' U' F' U R2 B
 layer	OLL-17	computer	11	11	ANOGPJTSILQFCHMBKRED	B L U2 L2 U' B' U B L U2 B'
 layer	OLL-17	computer	11	11	ANOGSJTQILPFCBMKHRED	B U L F' U' L U F U' L2 B'
@@ -1450,6 +1497,7 @@ layer	OLL-2	computer	17	15	CPDMQRINTOSGAKFEBJHL	S U R' U' R U' R U R' U' R2 U2 R
 layer	OLL-2	computer	17	15	FQATPOLSMRNJDHCBEGKI	S U R' U2 R2 U R U' R' U R' U R U' S'
 layer	OLL-2	known	11	11	LPMRQJTSOFNACKIBEDHG	r U r' U2 R U2 R' U2 r U' r'
 layer	OLL-2	known	12	11	IPJOQMFSRTNDGKLBEAHC	F R U R' U' S R U R' U' f'
+layer	OLL-2	lead	12	12	IPJOQMFSRTNDGKLBEAHC	F R U R' U' F' Fw R U R' U' Fw'
 layer	OLL-20	computer	12	12	ANCDSFGQIJPLMBOKHRET	B L U L' B' R2 L D' F' D R2 L'
 layer	OLL-20	computer	12	12	APCDQFGSIJNLMKOBERHT	B2 R L' D2 B R2 L2 F' D2 R L' F2
 layer	OLL-20	computer	12	12	DPFAQCJSLGNITKRBEOHM	B2 R L' D2 B R2 L2 F U2 R L' B2
@@ -3029,6 +3077,7 @@ layer	OLL-34	computer	18	16	FSAJPLDEMRKCOHTNQGBI	R' U2 R U R' U R2 U2 R' M' U' R
 layer	OLL-34	computer	18	16	FSAJQLDHMRECOKTPNGBI	R' U2 R U M' U R' U R' U2 R M U R' U R2
 layer	OLL-34	known	10	10	AKMTELDSIFPJONCBHRQG	R U R' U' B' R' F R F' B
 layer	OLL-34	known	12	12	ANLFPJTBIDKMCHGSQREO	F R U R' U' R' F' r U R U' r'
+layer	OLL-34	lead	11	11	AKMTELDSIFPJONCBHRQG	R U R2 U' R' F R U R U' F'
 layer	OLL-35	computer	11	11	ANGJHOLSIMKCDPTBQREF	B U2 B' U' L' B L U' L' B' L
 layer	OLL-35	computer	11	11	APDGETCQIOBFJNMKSRHL	F' U2 F U L F' L' U L F L'
 layer	OLL-35	computer	11	11	CQFRELDHTGSAONIPBJKM	F2 B2 L' D2 L F' B R2 B R F'
@@ -5896,6 +5945,7 @@ layer	PLL-F	computer	13	13	DBIGECJKLAHFTNMQPOSR	F R' f R2 F' U F' f2 R2 f2 U' F 
 layer	PLL-F	computer	14	14	ABCGELDKIJHFONMQPRST	F' r' U r F r F2 R U R' F2 r F' r2
 layer	PLL-F	known	14	14	AHFJKLDBIGECOQTSNRPM	R' U R U' R2 F' U' F U R F R' F' R2
 layer	PLL-F	known	15	15	ABCGELDKIJHFONMQPRST	R' U2 R' U' y R' F' R2 U' R' U R' F R U' F y'
+layer	PLL-F	lead	18	18	ABCGELDKIJHFONMQPRST	R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R
 layer	PLL-Ga	computer	12	12	AHLGBCJEIDKFTSMNQRPO	B D F' D2 B D' F' R2 D' F2 D' B2
 layer	PLL-Ga	computer	12	12	AKFJBLDHIGECOSTPNRQM	B2 D L' U L' U' L D' B2 R' U R
 layer	PLL-Ga	computer	13	13	AHCGBLDKIJEFOSMQNRPT	F2 L U' R U2 L' U R' L2 F2 L2 U F2
@@ -5923,6 +5973,7 @@ layer	PLL-Gd	lead	15	15	AECGHLDKIJBFOPMQSRNT	R U R' U' D R2 U' R U' R' U R' U R2
 layer	PLL-H	computer	10	10	AECDBFGKIJHLMSOQPRNT	B2 L2 D2 F2 R L D2 B2 R L
 layer	PLL-H	computer	11	11	DBFAECJHLGKITNRPQOSM	F B U2 F' B' U2 R' L' U2 R L
 layer	PLL-H	computer	11	9	AECDBFGKIJHLMSOQPRNT	S R U2 R2 U2 R2 U2 R S'
+layer	PLL-H	computer	12	10	DBFAECJHLGKITNRPQOSM	R U2 R2 U2 R2 U2 R S' U2 S
 layer	PLL-H	computer	14	9	DBFAECJHLGKITNRPQOSM	M U M2 U2 M2 U M2 U2 M
 layer	PLL-H	computer	9	7	GKIJHLDBFAECOPTSNMQR	R2 S2 R2 U R2 S2 R2
 layer	PLL-H	computer	9	7	JHLGKIAECDBFRQMNSTPO	R2 S2 R2 U' R2 S2 R2
@@ -5940,6 +5991,7 @@ layer	PLL-Jb	computer	10	10	AKLGBCJHIDEFTSMPNRQO	B U' F U2 B' U B U2 F' B'
 layer	PLL-Jb	computer	12	12	DEFJHIAKLGBCRPTQSONM	B2 L2 U L2 D' B2 U' D2 L2 U' L2 D'
 layer	PLL-Jb	known	11	11	ABCGKLDHIJEFOQMPNRST	L' U R U' L U2 R' U R U2 R'
 layer	PLL-Jb	known	13	13	AEFJKLDHIGBCOQTPSRNM	R U R' F' R U R' U' R' F R2 U' R'
+layer	PLL-Jb	lead	14	14	ABCGKLDHIJEFOQMPNRST	R U R' F' R U R' U' R' F R2 U' R' U'
 layer	PLL-Na	computer	13	13	GKLJHIAEFDBCRPTNSMQO	L' U L2 F2 U L' F2 L U' F2 L2 U' L
 layer	PLL-Na	computer	14	14	AEFDBCJHIGKLTSOPQRNM	B2 R B2 U2 R2 U2 R B2 R2 U2 R U2 B2 R2
 layer	PLL-Na	known	16	16	AEFDBCJHIGKLTSOPQRNM	R F U' R' U R U F' R2 F' R U R U' R' F
@@ -5948,6 +6000,7 @@ layer	PLL-Nb	computer	13	13	GHLJKIABFDECRQTSNMPO	B U' B2 R2 U' B R2 B' U R2 B2 U
 layer	PLL-Nb	computer	14	14	ABFDECJKIGHLTNOQPRSM	B2 R2 U2 B U2 B2 R2 B U2 B2 U2 R2 B R2
 layer	PLL-Nb	known	14	14	GHLJKIABFDECRQTSNMPO	R' U L' U2 R U' L R' U L' U2 R U' L
 layer	PLL-Nb	known	16	16	ABFDECJKIGHLTNOQPRSM	r' D' F r U' r' F' D r2 U r' U' r' F r F'
+layer	PLL-Nb	lead	17	17	ABFDECJKIGHLTNOQPRSM	R' U R U' R' F' U' F R U R' F R' F' R U' R
 layer	PLL-Ra	computer	13	13	AELGHCJBIDKFTPMSQRNO	B U' B R2 U B U B U' B' U' R2 B2
 layer	PLL-Ra	computer	13	13	AHFJBLDEIGKCOSTNQRPM	B U' L F' L' B' L F L' U' B U2 B'
 layer	PLL-Ra	computer	13	13	DEIGKCJBLAHFTQMSPONR	R' U' R U2 r U2 R F R F' R2 U2 r'
@@ -5968,6 +6021,7 @@ layer	PLL-T	computer	10	10	AKLGHCJEIDBFTPMNSRQO	B2 D' R2 D B2 L2 D F2 D' L2
 layer	PLL-T	computer	11	11	ABLJEFGKIDHCMNTQPRSO	B2 D L2 U' L2 B2 U' B2 U B2 D'
 layer	PLL-T	computer	12	12	DBFJEIAKLGHCRNTQPOSM	B2 D L2 U' L2 B2 U D2 F2 U F2 D
 layer	PLL-T	known	13	13	ABLJEFGKIDHCMNTQPRSO	R2 U R2 U' R2 U' D R2 U' R2 U R2 D'
+layer	PLL-T	lead	14	14	ABLJEFGKIDHCMNTQPRSO	R U R' U' R' F R2 U' R' U' R U R' F'
 layer	PLL-Ua	computer	12	12	DBFAKCJELGHITQRNPOSM	B D2 F2 D F2 D2 F' L2 F B D' B2
 layer	PLL-Ua	computer	12	12	GBIJHLDEFAKCOPTNQMSR	B R L U2 L' U L U L' U R' B'
 layer	PLL-Ua	computer	12	12	JELGHIAKCDBFRPMQSTNO	B U B2 R D' R D F R F' R B
@@ -5977,6 +6031,7 @@ layer	PLL-Ua	computer	13	11	JELGHIAKCDBFRPMQSTNO	R U R S2 R' U' R' U' R2 S2 R2
 layer	PLL-Ua	computer	9	7	ABCDHFGKIJELMPOQNRST	R2 U' S' U2 S U' R2
 layer	PLL-Ua	known	11	7	ABCDHFGKIJELMPOQNRST	M2 U M U2 M' U M2
 layer	PLL-Ua	known	13	13	DBFAKCJELGHITQRNPOSM	R U R' U R' U' R2 U' R' U R' U R
+layer	PLL-Ua	lead	11	11	ABCDHFGKIJELMPOQNRST	R U' R U R U R U' R' U' R2
 layer	PLL-Ub	computer	12	12	DBFAHCJKLGEITPRQNOSM	B D2 F2 D F B R2 F' D2 F2 D' B2
 layer	PLL-Ub	computer	12	12	GEIJHLDKFABCOPTQSMNR	B' R' F R' F' D' R' D R' B2 U' B'
 layer	PLL-Ub	computer	12	12	JBLGHIAECDKFRPMNQTSO	B R U' L U' L' U' L U2 R' L' B'
@@ -5986,6 +6041,7 @@ layer	PLL-Ub	computer	13	11	JBLGHIAECDKFRPMNQTSO	R U' R S2 R' U R' U' R2 S2 R2
 layer	PLL-Ub	computer	9	7	ABCDKFGEIJHLMQONPRST	R2 U S' U2 S U R2
 layer	PLL-Ub	known	11	7	ABCDKFGEIJHLMQONPRST	M2 U' M U2 M' U' M2
 layer	PLL-Ub	known	13	13	DBFAHCJKLGEITPRQNOSM	R' U' R U' R U R2 U R U' R U' R'
+layer	PLL-Ub	lead	11	11	ABCDKFGEIJHLMQONPRST	R2 U R U R' U' R' U' R' U R'
 layer	PLL-V	computer	14	14	ABFDKCJHIGELTQOPNRSM	B R B R' U R' U' R2 B' R' U' B' U B'
 layer	PLL-V	computer	14	14	AEFDKCJBIGHLTQOSPRNM	B U B2 R B2 U' B' R2 F' U F R2 U2 R'
 layer	PLL-V	computer	14	14	GELJHIABFDKCRPTSQMNO	F2 D' F2 D2 R2 U R2 D' F2 R2 U2 R2 U' F2
@@ -5996,6 +6052,7 @@ layer	PLL-Y	computer	13	13	GBLJHIAKFDECRPTQNMSO	B2 U B2 U B2 U2 L F L' B2 L F' L
 layer	PLL-Y	computer	13	13	GBLJKIAEFDHCRQTNPMSO	B2 U' B2 U' B2 U2 R' F' R B2 R' F R
 layer	PLL-Y	computer	14	14	AEFDHCJKIGBLTPOQSRNM	B U B' R' U' F' U' R' U' R F R' U R2
 layer	PLL-Y	known	16	16	ABFDHCJEIGKLTPONQRSM	F R' F R2 U' R' U' R U R' F' R U R' U' F'
+layer	PLL-Y	lead	17	17	ABFDHCJEIGKLTPONQRSM	F R U' R' U' R U R' F' R U R' U' R' F R F'
 layer	PLL-Z	computer	12	12	GBIJELDKFAHCONTQPMSR	B' R B R' L' B R L' B R' B' L2
 layer	PLL-Z	computer	12	12	JBLGEIAKCDHFRNMQPTSO	B L' B' R L B' R L' B' L B R2
 layer	PLL-Z	computer	12	8	AHCDKFGBIJELMQOSNRPT	S2 U R2 S2 R2 S2 U' S2
@@ -6158,6 +6215,7 @@ oll	OLL-13	computer	10	10		B L' B' U' B L B' L' U L
 oll	OLL-13	computer	10	10		B U L U2 L' U B' R' U R
 oll	OLL-13	computer	10	10		F R' F' U' F R F' R' U R
 oll	OLL-13	known	10	10		F U R U2 R' U' R U R' F'
+oll	OLL-13	lead	11	11		F U R U' R2 F' R U R U' R'
 oll	OLL-14	computer	10	10		B' R B U B' R' B R U' R'
 oll	OLL-14	computer	10	10		B' R' U' R2 U R' B R U' R'
 oll	OLL-14	computer	10	10		B' U' R' U2 R U R' U' R B
@@ -6169,12 +6227,14 @@ oll	OLL-15	computer	10	10		F' L' F B' U' B U F' L F
 oll	OLL-15	computer	10	10		R B R' F' R U B' U' R' F
 oll	OLL-15	known	10	10		l' U' l L' U' L U l' U l
 oll	OLL-15	known	10	9		r' U' M' U' R U r' U r
+oll	OLL-15	lead	10	10		Rw' U' Rw R' U' R U Rw' U Rw
 oll	OLL-16	computer	10	10		B L F B' U F' U' B L' B'
 oll	OLL-16	computer	10	10		B' R' B L B' U' R U B L'
 oll	OLL-16	computer	10	10		F R F' B U B' U' F R' F'
 oll	OLL-16	computer	10	10		F' L' F R F' U' L U F R'
 oll	OLL-16	known	10	10		l U l' L U L' U' l U' l'
 oll	OLL-16	known	10	9		r U M U R' U' r U' r'
+oll	OLL-16	lead	10	10		Rw U Rw' R U R' U' Rw U' Rw'
 oll	OLL-17	computer	11	11		B L F U2 F' U L' B' R' U2 R
 oll	OLL-17	computer	11	11		B L U2 L2 U' B' U B L U2 B'
 oll	OLL-17	computer	11	11		B L' B' L U2 L U' F U' F' L'
@@ -6202,6 +6262,7 @@ oll	OLL-2	computer	11	11		B U' B2 D' F R F' D B2 U B'
 oll	OLL-2	computer	11	11		B U2 F' L F U2 F' L' F U2 B'
 oll	OLL-2	known	11	11		r U r' U2 R U2 R' U2 r U' r'
 oll	OLL-2	known	12	11		F R U R' U' S R U R' U' f'
+oll	OLL-2	lead	12	12		F R U R' U' F' Fw R U R' U' Fw'
 oll	OLL-20	computer	12	12		B L U L' B' R2 L D' F' D R2 L'
 oll	OLL-20	computer	13	10		F R' F' M2 F R F' M' U' M'
 oll	OLL-20	lead	13	11		Rw U R' U' M2 U R U' R' U' M'
@@ -6248,6 +6309,7 @@ oll	OLL-27	computer	7	7		F' U2 F U F' U F
 oll	OLL-27	known	7	7		L' U2 L U L' U L
 oll	OLL-27	known	7	7		R' U2 R U R' U R
 oll	OLL-27	lead	7	7		R U R' U R U2 R'
+oll	OLL-28	computer	10	8		S' R U R' S R U' R'
 oll	OLL-28	computer	10	8		S' R U' R' S R U R'
 oll	OLL-28	computer	11	7		M U M' U2 M U M'
 oll	OLL-28	computer	11	7		M U' M' U2 M U' M'
@@ -6258,6 +6320,7 @@ oll	OLL-28	computer	9	9		B2 R2 F R F' R2 B R' B
 oll	OLL-28	known	10	8		R' F R S R' F' R S'
 oll	OLL-28	known	11	7		M' U M U2 M' U M
 oll	OLL-28	known	11	7		M' U' M U2 M' U' M
+oll	OLL-28	lead	10	9		Rw U R' U' M U R U' R'
 oll	OLL-29	computer	10	10		B L' U' L2 U' L2 U2 L U' B'
 oll	OLL-29	computer	10	10		F R' U' R2 U' R2 U2 R U' F'
 oll	OLL-29	computer	10	10		L F' U' F2 U' F2 U2 F U' L'
@@ -6290,6 +6353,7 @@ oll	OLL-32	computer	9	9		L U F' U' L' U r U r'
 oll	OLL-32	computer	9	9		R L' U' B' U B L U R'
 oll	OLL-32	known	9	9		L U F' U' L' U L F L'
 oll	OLL-32	known	9	9		R U B' U' R' U R B R'
+oll	OLL-32	lead	10	9		S R U R' U' R' F R Fw'
 oll	OLL-33	computer	8	8		B U B' U' B' R B R'
 oll	OLL-33	computer	8	8		F U F' U' F' L F L'
 oll	OLL-33	computer	8	8		L U L' U' L' B L B'
@@ -6301,6 +6365,7 @@ oll	OLL-34	computer	10	10		B2 L2 B R' U' R U B' L2 B2
 oll	OLL-34	computer	10	10		F2 L2 B L' D' L D B' L2 F2
 oll	OLL-34	known	10	10		R U R' U' B' R' F R F' B
 oll	OLL-34	known	12	12		F R U R' U' R' F' r U R U' r'
+oll	OLL-34	lead	11	11		R U R2 U' R' F R U R U' F'
 oll	OLL-35	computer	9	9		B' U2 B2 L' B' L B' U2 B
 oll	OLL-35	computer	9	9		F U2 F2 L F L' F U2 F'
 oll	OLL-35	computer	9	9		F' U2 F2 R' F' R F' U2 F
@@ -6334,6 +6399,7 @@ oll	OLL-4	computer	11	11		F' B L' F U2 F' L' B L' F B2
 oll	OLL-4	computer	11	11		L' B2 L2 U2 L' B' L U2 L2 B2 L
 oll	OLL-4	known	11	11		R' F2 R2 U2 R' F' R U2 R2 F2 R
 oll	OLL-4	known	12	10		M U' r U2 r' U' R U' R' M'
+oll	OLL-4	lead	13	13		Fw R U R' U' Fw' U F R U R' U' F'
 oll	OLL-40	computer	9	9		B' R B U B' U' R' U B
 oll	OLL-40	computer	9	9		F' L F U F' U' L' U F
 oll	OLL-40	computer	9	9		L' B L U L' U' B' U L
@@ -6347,6 +6413,7 @@ oll	OLL-41	computer	10	10		L' U' L F2 B' D R D' F2 B
 oll	OLL-41	computer	11	9		R' M' F' U' F U R U' M
 oll	OLL-41	computer	11	9		S U' R' F' U' F U R S'
 oll	OLL-41	known	10	10		F U R2 D R' U' R D' R2 F'
+oll	OLL-41	lead	13	13		R U R' U R U2 R' F R U R' U' F'
 oll	OLL-42	computer	10	10		B U B' R2 L D' F' D R2 L'
 oll	OLL-42	computer	10	10		B' U' R2 D' R U R' D R2 B
 oll	OLL-42	computer	10	10		F U F' R L2 D' B' D R' L2

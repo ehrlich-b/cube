@@ -26,11 +26,15 @@ const (
 
 // The kinds of row.
 const (
-	rowLead   = "lead"   // a page's first algorithm
-	rowPair   = "pair"   // every way on an F2L page, written for the front-right slot
-	rowOLL    = "oll"    // the shortest ways on an OLL page
-	rowLayer  = "layer"  // the shortest way for a whole last layer, by what it solves
-	rowCorner = "corner" // the shortest way for the top corners, by what it solves
+	rowLead = "lead" // a page's first algorithm
+	rowPair = "pair" // every way on an F2L page, written for the front-right slot
+	// The rest hold every way that no other for the same thing beats in both
+	// counts. A step that got more than its name says, such as an OLL that left
+	// a PLL skip, must be looked up by the whole last layer: the rows for less
+	// have dropped the longer ways that keep the rest.
+	rowOLL    = "oll"    // by OLL page
+	rowLayer  = "layer"  // by the whole last layer it solves
+	rowCorner = "corner" // by the top corners it solves
 )
 
 type listedWay struct {
@@ -128,3 +132,19 @@ func slotLetters(moves string, slot int) string {
 }
 
 var slotSuffixes = [4]string{"", "-FL", "-BL", "-BR"}
+
+// layersByCorners lists the rows for a whole last layer by the corners they
+// solve.
+var layersByCorners = sync.OnceValue(func() map[string][]listedWay {
+	out := map[string][]listedWay{}
+	for key, ways := range published().layer {
+		s := identity()
+		for i, p := range layerStickers {
+			s[p] = uint8(layerStickers[key[i]-'A'])
+		}
+		if corners, ok := stickerKey(s, cornerStickers); ok {
+			out[corners] = append(out[corners], ways...)
+		}
+	}
+	return out
+})

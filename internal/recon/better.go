@@ -542,51 +542,56 @@ func (r *Reading) leadUp(a *attempt, s *Step, held []state, met func(state) bool
 	return "", a.grip, false
 }
 
-// layerWays offers every listed way that ends the whole last layer from where
-// the stretch began. The table says which ways solve this cube after which top
-// turns.
-func layerWays(a *attempt, kind string, listed, computer **Option) {
-	now := view(a.start, a.on.hold)
-	seen := map[string]bool{}
+// offerWay offers a page's algorithm in every grip after a top turn, and before
+// the one that finishes the layer.
+func (a *attempt) offerWay(listed, computer **Option, kind string, way listedWay, before, after int) {
+	slot := listed
+	if way.tier == tierComputer {
+		slot = computer
+	}
+	if !a.solved {
+		// The step did not need the top lined up, so no turn is spent on it,
+		// and one that ends the algorithm is dropped.
+		words := strings.Fields(way.moves)
+		after = (4 - topQuarters(words[len(words)-1])) % 4
+	}
+	for _, rotation := range gripWords {
+		a.offer(slot, kind, way.page, way.tier, compose(rotation, before, way.moves, after))
+	}
+}
+
+// waysFor offers the ways a table lists for the cube the stretch began from,
+// under the key of the given stickers, with each top turn before and after.
+func waysFor(a *attempt, now state, kind string, positions []int, table map[string][]listedWay, listed, computer **Option) {
 	for after := 0; after < 4; after++ {
 		for before := 0; before < 4; before++ {
-			key, ok := stickerKey(mul(mul(power(upTurn, after), now), power(upTurn, before)), layerStickers)
+			key, ok := stickerKey(mul(mul(power(upTurn, after), now), power(upTurn, before)), positions)
 			if !ok {
-				return // the first two layers are not done
+				return // pieces of the last layer are elsewhere
 			}
-			for _, way := range published().layer[key] {
-				for _, rotation := range gripWords {
-					text := compose(rotation, before, way.moves, after)
-					if seen[text] {
-						continue
-					}
-					seen[text] = true
-					slot := listed
-					if way.tier == tierComputer {
-						slot = computer
-					}
-					a.offer(slot, kind, way.page, way.tier, text)
-				}
+			for _, way := range table[key] {
+				a.offerWay(listed, computer, kind, way, before, after)
 			}
 		}
 	}
 }
 
+// layerWays offers every listed way that ends the whole last layer from where
+// the stretch began.
+func layerWays(a *attempt, kind string, listed, computer **Option) {
+	waysFor(a, view(a.start, a.on.hold), kind, layerStickers, published().layer, listed, computer)
+}
+
 // layerPublished tries the ways for an OLL or a PLL.
 func layerPublished(a *attempt, b *Better, s *Step) {
-	if s.Step == PLL {
+	// An OLL that left a PLL skip needs a way for the whole layer.
+	if s.Step == PLL || a.solved || a.done&placed != 0 {
 		layerWays(a, KindPublished, &b.Listed, &b.Computer)
 		return
 	}
 	for _, way := range published().oll[s.Case] {
-		slot := &b.Listed
-		if way.tier == tierComputer {
-			slot = &b.Computer
-		}
 		for before := 0; before < 4; before++ {
-			for _, rotation := range gripWords {
-				a.offer(slot, KindPublished, way.page, way.tier, compose(rotation, before, way.moves, 0))
-			}
+			a.offerWay(&b.Listed, &b.Computer, KindPublished, way, before, 0)
 		}
 	}
 }
@@ -608,31 +613,13 @@ func (r *Reading) oneLook(b *Better, oll, pll *Step, held []state) {
 
 // cornerPublished tries the ways for the top corners once both blocks stand.
 func cornerPublished(a *attempt, b *Better) {
-	now := squared(view(a.start, a.on.hold))
-	seen := map[string]bool{}
-	for after := 0; after < 4; after++ {
-		for before := 0; before < 4; before++ {
-			key, ok := stickerKey(mul(mul(power(upTurn, after), now), power(upTurn, before)), cornerStickers)
-			if !ok {
-				continue
-			}
-			for _, way := range published().corner[key] {
-				// The goal allows a leftover top turn, so none is added after.
-				for _, rotation := range gripWords {
-					text := compose(rotation, before, way.moves, 0)
-					if seen[text] {
-						continue
-					}
-					seen[text] = true
-					slot := &b.Listed
-					if way.tier == tierComputer {
-						slot = &b.Computer
-					}
-					a.offer(slot, KindPublished, way.page, way.tier, text)
-				}
-			}
-		}
+	table := published().corner
+	if a.solved || a.done&^(bothBlocks|corners) != 0 {
+		// It left edges right as well, and what a way does to those is in the
+		// rows for the whole layer.
+		table = layersByCorners()
 	}
+	waysFor(a, squared(view(a.start, a.on.hold)), KindPublished, cornerStickers, table, &b.Listed, &b.Computer)
 }
 
 // text sets out the options under their step.
