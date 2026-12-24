@@ -255,8 +255,8 @@ func TestCaseIdentifiers(t *testing.T) {
 			t.Errorf("the data file has %s, which the reader never names", id)
 		}
 	}
-	// The data file stops at F2L-23 and the site has no F2L pages. The other
-	// standard cases are held to the engine's own definition of each number.
+	// The data file stops at F2L-23; the other standard cases are held to the
+	// engine's own definition of each number.
 	for _, c := range tables().f2l {
 		var n int
 		if _, err := fmt.Sscanf(c.ID, "F2L-%d", &n); err != nil || n < 1 || n > 41 {
@@ -265,9 +265,6 @@ func TestCaseIdentifiers(t *testing.T) {
 		}
 		if inData[c.ID] != (n <= listedCases) {
 			t.Errorf("%s: in the data file %v", c.ID, inData[c.ID])
-		}
-		if pages[c.ID] {
-			t.Errorf("%s has a page now; give it a link", c.ID)
 		}
 	}
 	for n := 1; n <= listedCases; n++ {
@@ -278,6 +275,26 @@ func TestCaseIdentifiers(t *testing.T) {
 	for i := listedCases; i < len(pairAlgorithms); i++ {
 		if err := cube.VerifyStandardCase(cube.Algorithm{Moves: pairAlgorithms[i]}, fmt.Sprintf("F2L-%d", i+1)); err != nil {
 			t.Error(err)
+		}
+	}
+	// The site's F2L pages number the cases as the reader does: every algorithm
+	// they show for a number solves the pair the reader calls by it.
+	raw, err = os.ReadFile("../../web/library-pairs.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, pairList, found := strings.Cut(string(raw), "export const pairs = ")
+	var sitePairs [][]string
+	pairList = strings.Replace(pairList, "],\n];", "]\n];", 1) // a trailing comma is no JSON
+	if !found || json.NewDecoder(strings.NewReader(pairList)).Decode(&sitePairs) != nil || len(sitePairs) != len(pairAlgorithms) {
+		t.Fatal("web/library-pairs.js has no list of 41 cases")
+	}
+	for n, ways := range sitePairs {
+		id := fmt.Sprintf("F2L-%d", n+1)
+		for _, way := range ways {
+			if c, ok := pairCase(byCenters(mustTurn(way)).inverse(), 0); !ok || c.ID != id {
+				t.Errorf("the site's %s %q solves %q", id, way, c.ID)
+			}
 		}
 	}
 	// Names as the site titles them, and links only where there is a page.
@@ -311,6 +328,11 @@ func TestCaseIdentifiers(t *testing.T) {
 				if !pages[s.Case] {
 					t.Errorf("%s has no page", s.Case)
 				}
+			}
+			if s.Step == Pair && s.Case != "" {
+				// The site's slots run front right, front left, back left, back right.
+				suffix := []string{"", "-FL", "-BL", "-BR"}[slices.Index(slotNames, s.Parts[0])]
+				want = Site + "#" + s.Case + suffix
 			}
 			if s.Link != want {
 				t.Errorf("solve %d: %s %s links to %q", r.ID, s.Step, s.Case, s.Link)

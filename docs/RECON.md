@@ -270,10 +270,10 @@ Besides its bounds, a step has its `moves` as written and its `turns`: the
 tokens that are not rotations, a slice or wide turn counting one. A turn shared
 by two steps is counted by the later one, so the steps add up to the solve.
 `case` is the standard number and `case_name` the site's title for an OLL or PLL
-case, which also has a `link` to its page.
+case. F2L, OLL and PLL cases have a `link` to their page; an F2L link opens the
+pair's own slot when the cross is white. CMLL has no pages.
 
-The site's data has F2L-1 to F2L-23 only, and there are no F2L or CMLL pages.
-A pair that starts as F2L-24 to F2L-41 keeps that number, and the line adds
+The solver's data file has F2L-1 to F2L-23 only. A pair that starts as F2L-24 to F2L-41 keeps that number, and the line adds
 `then F2L-n`, the first listed case it reached. `cases` lists all it stood in.
 
 ## When no step fits

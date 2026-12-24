@@ -49,7 +49,7 @@ type Step struct {
 	Turns    int      `json:"turns"`
 	CaseName string   `json:"case_name,omitempty"` // as the site titles it, such as Sune or T perm
 	Cases    []string `json:"cases,omitempty"`     // a pair: every case it stood in at rest, in order
-	Link     string   `json:"link,omitempty"`      // the site's page for the case
+	Link     string   `json:"link,omitempty"`      // the site's page for the case, if it has one
 }
 
 // Reading is what the reader says about a whole solve.
@@ -180,8 +180,13 @@ func (r *Reading) doubtFirstBlock(all []moment) {
 	}
 }
 
-// Site is where the case pages are. Only OLL and PLL cases have one.
+// Site is where the case pages are. OLL, PLL and F2L cases have one.
 const Site = "https://cube.ehrlich.dev/"
+
+// slotPages ends the address of an F2L page for each pair. The site draws a
+// pair in its slot with yellow on top, blue in front and the white cross below;
+// front right is the plain address.
+var slotPages = map[string]string{"blue-red": "", "blue-orange": "-FL", "green-orange": "-BL", "green-red": "-BR"}
 
 // fill sets what follows from a step's bounds and case.
 func (r *Reading) fill(solve []cube.Move) {
@@ -198,8 +203,16 @@ func (r *Reading) fill(solve []cube.Move) {
 			counted = end
 		}
 		s.CaseName = caseName(s.Case)
-		if (s.Step == OLL || s.Step == PLL) && s.CaseName != "" {
+		switch {
+		case (s.Step == OLL || s.Step == PLL) && s.CaseName != "":
 			s.Link = Site + "#" + s.Case
+		case s.Step == Pair && s.Case != "":
+			s.Link = Site + "#" + s.Case
+			// On another cross colour the site's slots are not these, so the
+			// case opens in front right.
+			if r.Steps[0].Step == Cross && r.Steps[0].Parts[0] == "white" {
+				s.Link += slotPages[s.Parts[0]]
+			}
 		}
 	}
 }
@@ -747,7 +760,7 @@ func (w *writer) finish() {
 	w.steps = append(w.steps, Step{Step: Unread, Start: w.at.token, End: w.tokens, Notes: []string{note}})
 }
 
-// listedCases is how many F2L cases the site's data has, F2L-1 onwards.
+// listedCases is how many F2L cases the solver's data file has, F2L-1 onwards.
 const listedCases = 23
 
 // listedCase is the first listed case a pair came to, when it began in one
@@ -802,8 +815,8 @@ func (r Reading) Text(solve []cube.Move) string {
 			fmt.Fprintf(&out, " | %d turns", s.Turns)
 		}
 		notes := append([]string(nil), s.Notes...)
-		// The site and the solver's list stop at F2L-23: say which of those
-		// the pair came to after its set-up turns.
+		// The solver's list stops at F2L-23: say which of those the pair came
+		// to after its set-up turns.
 		if then := listedCase(s.Case, s.Cases); then != "" {
 			notes = append(notes, "then "+then)
 		}

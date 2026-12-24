@@ -70,7 +70,8 @@ func TestReconTextAndJSONAgree(t *testing.T) {
 			}
 		}
 	}
-	if turns != cube.TurnCount(solve) || links != 2 {
+	// Four pairs, one OLL and one PLL.
+	if turns != cube.TurnCount(solve) || links != 6 {
 		t.Errorf("%d turns and %d links", turns, links)
 	}
 	if !strings.Contains(text, "yellow on top and blue in front") || !strings.Contains(text, "--hold white-green") {
