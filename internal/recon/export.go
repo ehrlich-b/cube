@@ -1,0 +1,384 @@
+package recon
+
+// Reading the solve lists that timers export. The formats are csTimer's (its
+// statistics text, its CSV and its backup file) and a plain list of
+// "scramble<TAB>solution" lines. This file only splits a list into solves;
+// ReadEntry reads one.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// The formats ReadExport tells apart, by content and never by file name.
+const (
+	StatsText = "csTimer statistics text"
+	StatsCSV  = "csTimer CSV"
+	Backup    = "csTimer backup file"
+	PlainList = "scramble<TAB>solution list"
+)
+
+// Entry is one solve of an exported list.
+type Entry struct {
+	Number   int    // as the list numbers it, from 1
+	Line     int    // where it starts in the file; 0 in a backup file
+	Session  string // the backup file's session name
+	Time     string // as csTimer writes it, such as 12.34, 14.34+ or DNF(12.34)
+	Scramble string
+	Solve    string // may be empty
+	Comment  bool   // Solve is a free comment, which need not hold turns
+	Problem  string // why this solve cannot be read, if the list itself shows it
+}
+
+const mostExport = 32 << 20
+
+var errNoScrambles = errors.New(`this is a list of times without scrambles: in csTimer turn on "Print scramble(s) in statistics" and export again`)
+
+// ReadExport splits an exported list into its solves and says which format it
+// was.
+func ReadExport(in io.Reader) ([]Entry, string, error) {
+	raw, err := io.ReadAll(io.LimitReader(in, mostExport+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(raw) > mostExport {
+		return nil, "", fmt.Errorf("the file is larger than %d MB", mostExport>>20)
+	}
+	if !utf8.Valid(raw) {
+		return nil, "", errors.New("the file is not UTF-8 text")
+	}
+	text := strings.ReplaceAll(strings.TrimPrefix(string(raw), "\ufeff"), "\r\n", "\n")
+	trimmed := strings.TrimSpace(text)
+	var entries []Entry
+	var format string
+	switch {
+	case trimmed == "":
+		return nil, "", errors.New("the file is empty")
+	case trimmed[0] == '{':
+		format = Backup
+		entries, err = readBackup(trimmed)
+	case strings.HasPrefix(trimmed, "No.;Time;"):
+		format = StatsCSV
+		entries, err = readCSV(text)
+	case firstStat.MatchString(text):
+		format = StatsText
+		entries, err = readStats(text)
+	case strings.Contains(trimmed, "csTimer"):
+		return nil, "", errNoScrambles
+	case strings.Contains(text, "\t"):
+		format = PlainList
+		entries = readList(text)
+	default:
+		return nil, "", errors.New("not a list this command knows: give csTimer's statistics text, CSV or backup file, or one scramble<TAB>solution per line")
+	}
+	if err == nil && len(entries) == 0 {
+		err = errors.New("the list holds no solves")
+	}
+	if err != nil {
+		return nil, format, fmt.Errorf("%s: %w", format, err)
+	}
+	return entries, format, nil
+}
+
+// statTime is a time in csTimer's text export, with its penalty.
+const statTime = `(?:DNF(?:\([0-9:.]+\))?|[0-9][0-9:.]*\+?)`
+
+var (
+	// A solve of the statistics text: "1. 12.34[comment]   scramble   @date".
+	// The best and worst may stand in brackets, and times may show phases.
+	firstStat = regexp.MustCompile(`(?m)^([0-9]+)\. \(?` + statTime)
+	statHead  = regexp.MustCompile(`^\(?(` + statTime + `)(?:=[0-9:.+]+)?`)
+	statDate  = regexp.MustCompile(`\s+@(?:[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}|N/A)\s*$`)
+	endOfNote = regexp.MustCompile(`\]\)?   `)
+)
+
+// readStats cuts the text at lines numbered one after another, so that a
+// comment of several lines, numbered ones included, stays with its solve.
+func readStats(text string) ([]Entry, error) {
+	type start struct{ number, from, body, line int }
+	var starts []start
+	for _, m := range firstStat.FindAllStringSubmatchIndex(text, -1) {
+		n, err := strconv.Atoi(text[m[2]:m[3]])
+		if err != nil || len(starts) > 0 && n != starts[len(starts)-1].number+1 {
+			continue
+		}
+		starts = append(starts, start{n, m[0], m[3] + len(". "), 1 + strings.Count(text[:m[0]], "\n")})
+	}
+	var out []Entry
+	for i, s := range starts {
+		to := len(text)
+		if i+1 < len(starts) {
+			to = starts[i+1].from
+		}
+		body := statDate.ReplaceAllString(strings.TrimRight(text[s.body:to], " \n"), "")
+		head := statHead.FindStringSubmatch(body)
+		if head == nil {
+			return nil, fmt.Errorf("line %d: no time", s.line)
+		}
+		e := Entry{Number: s.number, Line: s.line, Time: head[1], Comment: true}
+		rest := body[len(head[0]):]
+		if strings.HasPrefix(rest, "[") {
+			// Comments may hold "]", scrambles do not: cut at the last one.
+			ends := endOfNote.FindAllStringIndex(rest, -1)
+			if ends == nil {
+				return nil, fmt.Errorf("line %d: %w", s.line, errNoScrambles)
+			}
+			cut := ends[len(ends)-1]
+			e.Solve, rest = rest[1:cut[0]], rest[cut[1]:]
+		} else {
+			rest = strings.TrimPrefix(rest, ")")
+		}
+		if e.Scramble = strings.TrimSpace(rest); e.Scramble == "" {
+			return nil, fmt.Errorf("line %d: %w", s.line, errNoScrambles)
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// readCSV reads csTimer's semicolon list. It quotes a field only when the field
+// holds ";" or a line end, so a comment that merely starts with a quote mark
+// stands bare, which encoding/csv cannot read.
+func readCSV(text string) ([]Entry, error) {
+	line, rest := 1, strings.TrimLeft(text, " \n")
+	line += strings.Count(text[:len(text)-len(rest)], "\n")
+	var header []string
+	var out []Entry
+	for rest != "" {
+		from := line
+		var fields []string
+		for {
+			field, n := csvField(rest)
+			line += strings.Count(rest[:n], "\n")
+			fields, rest = append(fields, field), rest[n:]
+			if rest == "" || rest[0] == '\n' {
+				break
+			}
+			rest = rest[1:] // the ";"
+		}
+		if rest != "" {
+			rest, line = rest[1:], line+1
+		}
+		if len(fields) == 1 && strings.TrimSpace(fields[0]) == "" {
+			continue
+		}
+		if header == nil {
+			header = fields
+			if len(header) < 4 || header[2] != "Comment" || header[3] != "Scramble" {
+				return nil, errors.New("the columns are not No.;Time;Comment;Scramble")
+			}
+			continue
+		}
+		if len(fields) < 4 {
+			return nil, fmt.Errorf("line %d: %d columns, want at least 4", from, len(fields))
+		}
+		n, err := strconv.Atoi(fields[0])
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %q is no solve number", from, fields[0])
+		}
+		out = append(out, Entry{Number: n, Line: from, Time: fields[1], Solve: fields[2], Scramble: fields[3], Comment: true})
+	}
+	return out, nil
+}
+
+// csvField reads the field at the start of text and returns how many bytes of
+// it were used.
+func csvField(text string) (field string, n int) {
+	if strings.HasPrefix(text, `"`) {
+		var b strings.Builder
+		for i := 1; i < len(text); i++ {
+			if text[i] != '"' {
+				b.WriteByte(text[i])
+				continue
+			}
+			if strings.HasPrefix(text[i:], `""`) {
+				b.WriteByte('"')
+				i++
+				continue
+			}
+			end := i+1 == len(text) || text[i+1] == ';' || text[i+1] == '\n'
+			if end && strings.ContainsAny(b.String(), ";\n") {
+				return b.String(), i + 1
+			}
+			break
+		}
+	}
+	if n = strings.IndexAny(text, ";\n"); n < 0 {
+		n = len(text)
+	}
+	return text[:n], n
+}
+
+var sessionKey = regexp.MustCompile(`^session([0-9]+)$`)
+
+// readBackup reads csTimer's "export to file": one list per session, each
+// solve as [[penalty,ms,…],scramble,comment,when,[solution,puzzle]].
+func readBackup(text string) ([]Entry, error) {
+	var file map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(text), &file); err != nil {
+		return nil, fmt.Errorf("broken JSON: %w", err)
+	}
+	// unwrap decodes a value that may also come as a string holding JSON.
+	unwrap := func(raw json.RawMessage, into any) error {
+		var s string
+		if json.Unmarshal(raw, &s) == nil {
+			if s == "" {
+				return nil
+			}
+			raw = json.RawMessage(s)
+		}
+		return json.Unmarshal(raw, into)
+	}
+	var properties struct {
+		SessionData json.RawMessage `json:"sessionData"`
+	}
+	var names map[string]struct {
+		Name any `json:"name"`
+	}
+	if raw := file["properties"]; raw != nil && unwrap(raw, &properties) == nil && properties.SessionData != nil {
+		_ = unwrap(properties.SessionData, &names) // names are a nicety
+	}
+	var sessions []int
+	for key := range file {
+		if m := sessionKey.FindStringSubmatch(key); m != nil {
+			n, err := strconv.Atoi(m[1])
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", key, err)
+			}
+			sessions = append(sessions, n)
+		}
+	}
+	slices.Sort(sessions)
+	var out []Entry
+	for _, session := range sessions {
+		key := fmt.Sprintf("session%d", session)
+		var solves [][]json.RawMessage
+		if err := unwrap(file[key], &solves); err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
+		}
+		name := strconv.Itoa(session)
+		if n := names[name].Name; n != nil && fmt.Sprint(n) != name {
+			name = fmt.Sprintf("%s %v", name, n)
+		}
+		for i, solve := range solves {
+			e := Entry{Number: i + 1, Session: name, Comment: true}
+			var times []int
+			if len(solve) < 2 || json.Unmarshal(solve[0], &times) != nil || len(times) < 2 || json.Unmarshal(solve[1], &e.Scramble) != nil {
+				return nil, fmt.Errorf("%s solve %d: not [[penalty,time],scramble,…]", key, i+1)
+			}
+			e.Time = shownTime(times[0], times[1])
+			if len(solve) > 2 {
+				_ = json.Unmarshal(solve[2], &e.Solve)
+			}
+			if len(solve) > 4 {
+				smartCube(&e, solve[4])
+			}
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+// smartCube prefers the turns a smart cube recorded to the comment.
+func smartCube(e *Entry, raw json.RawMessage) {
+	var record []any
+	if json.Unmarshal(raw, &record) != nil || len(record) == 0 {
+		return
+	}
+	turns, _ := record[0].(string)
+	if strings.TrimSpace(turns) == "" {
+		return
+	}
+	e.Solve, e.Comment = turns, false
+	if len(record) > 1 {
+		if puzzle, ok := record[1].(string); ok && puzzle != "" && !strings.HasPrefix(puzzle, "333") {
+			e.Problem = fmt.Sprintf("a smart-cube solve of puzzle %q, not a 3×3", puzzle)
+		}
+	}
+}
+
+// shownTime writes a time as csTimer does, cut to hundredths.
+func shownTime(penalty, ms int) string {
+	clock := func(ms int) string {
+		s := fmt.Sprintf("%.2f", float64(ms%60000/10)/100)
+		if ms >= 60000 {
+			return fmt.Sprintf("%d:%05s", ms/60000, s)
+		}
+		return s
+	}
+	switch {
+	case penalty < 0:
+		return "DNF(" + clock(ms) + ")"
+	case penalty > 0:
+		return clock(ms+penalty) + "+"
+	}
+	return clock(ms)
+}
+
+// readList reads one solve a line, the scramble, a tab and the solution. Blank
+// lines and lines starting with # are skipped.
+func readList(text string) []Entry {
+	var out []Entry
+	for i, line := range strings.Split(text, "\n") {
+		if t := strings.TrimSpace(line); t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		e := Entry{Number: len(out) + 1, Line: i + 1}
+		if fields := strings.Split(line, "\t"); len(fields) != 2 {
+			e.Problem = fmt.Sprintf("line %d has %d tabs, want one between the scramble and the solution", i+1, len(fields)-1)
+		} else {
+			e.Scramble, e.Solve = strings.TrimSpace(fields[0]), strings.TrimSpace(fields[1])
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// ExportHold is the hold to assume for a list in this format: csTimer scrambles
+// are competition scrambles.
+func ExportHold(format string) string {
+	if format == PlainList {
+		return DefaultHold
+	}
+	return CompetitionHold
+}
+
+// proseTurns is the most turns a free comment's first word may yield before
+// failing and still be taken for prose: "DNF", "Bad" and "Dropped" all start
+// with letters that are turns.
+const proseTurns = 4
+
+// ReadEntry reads one solve of a list. It returns no reading and no error for
+// a solve that records no turns: an empty solution, or a comment that is not
+// turns from its start.
+func ReadEntry(hold string, e Entry) (*Reading, error) {
+	if e.Problem != "" {
+		return nil, errors.New(e.Problem)
+	}
+	turns, err := ParseSolve(e.Solve)
+	var bad *ParseError
+	if errors.As(err, &bad) && e.Comment && (bad.Turn == 1 || bad.Turn <= proseTurns && bad.firstWord) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("solve: %w", err)
+	}
+	if len(turns) == 0 {
+		return nil, nil
+	}
+	if strings.TrimSpace(e.Scramble) == "" {
+		return nil, errors.New("no scramble")
+	}
+	reading, err := ReadText(hold, e.Scramble, e.Solve)
+	if err != nil {
+		return nil, err
+	}
+	return &reading, nil
+}

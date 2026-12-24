@@ -1,0 +1,8 @@
+# scramble<TAB>solution, made from generated solves
+
+F2 D' L' D' U' R' F' L' F' L' B' L2 F D' L2 B L' D2 R B U2 L2 U' B D	B'D2L'F'DLB L'U'L ULU'L' U'BU'B'UBUB' U'RU2R'U'RUR' S'UFUF'U'SF'LFL' L2DLD'LB2l'BlB2LF'LB2L'FLB2L2U'
+L' R2 B D F' D L2 D' R' U F' U2 D' B L' F' U' D2 L R2 B U' B D2 B	(R' D2 R' B' D F') /* cross; done */ (L U L' U' U B' U' B U' B' U' B) /* pair F2L-9; done */ (F U F' U U F' U2 F U F' U2 F) /* pair F2L-8; done */ (B U B' U' F U F' U' F U2 F') /* pair F2L-5; done */ (B U B' U' U' R' U R) /* pair F2L-2; done */ (F U F' U F U2 F' Fw R U R' U' Fw') /* oll OLL-39; done */
+B2 L' U2 F' U D2 L' R' B U' D L2 B D U R2 U2 R' D' F2 B2 D U' F U2	B' U' F2 B' L2 R U' L' U L U2 U R' U2 R U R' U2 R U' U B' U2 B U B' U2 B Bw U B' U' Bw' R B R' U M2 U M2 U M' U2 M2 U2 M'
+F U' F D2 F U D2 F D2 R' L D2 B R2 B2 D2 R' D2 B2 R D2 U L2 B L'	U'D'BDR'F2U2D' xU2r2U2RU2R'U'rU'R MUM U'MU2MUM2 U'MU2M
+L2 U L B F2 L R' D' B R F' L' D U R' B2 U2 B R' B' F L' U2 R2 B'	F B' U' D' F2 B' R R U' R' U' F' U2 F U' F' U F B U' B' U' U B' U' B U' B' U' B U' U' F U2 F' U' F U2 F' U2 U' R' U2 R U' R' U R L U L' U' L' B L2 U' L' U' L U L' B'
+D L2 D' U' B F' R B' L B U R' U2 B2 R' L D' R' L' U' R2 D' F' D U'	

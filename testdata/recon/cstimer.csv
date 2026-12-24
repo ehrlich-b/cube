@@ -1,0 +1,23 @@
+No.;Time;Comment;Scramble;Date;P.1
+1;10.05;"(x2 F L' U' B L' F2 R') /* cross; done */ (U' U' L U2 L' U' L U2 L') /* pair F2L-7; done */ (U2 U' L' U2 L U' L' U L) /* pair F2L-20; done */ (U2 F' U F U' Dw' F U F') /* pair F2L-15; done */ (y' B U B' U R' U R U' R' U' R) /* pair F2L-13; done */ (L' U' L U' L' U L U Rw U' L' U) /* oll OLL-36; done */ (x' L2 U L U L' U' L' U' L' U L') /* pll PLL-Ub; done */";D R U' L2 F D F2 D' L2 R F D' B2 U' D2 R L U' R' L' F' D' R L F2;2026-12-24 10:00:00;10.05
+2;8.90;"x2 B' L' F' B2 D // cross
+U Dw L' U2 L Dw' L U L' // pair F2L-12
+U2 U B U' B' // pair F2L-1
+U2 U2 F' U' F U' F' U F // pair F2L-22
+L F U F' U' L' // oll OLL-45
+F U' B U2 F' U B' F U' B U2 F' U B' // pll PLL-Na";D F' D L2 F D' U2 B' F2 U' D' F D R2 D' F2 U' L2 U2 R U B R2 U2 R2;2026-12-24 10:00:00;8.90
+3;16.40+;"[x2 F B' U' D' F2 B' R] // cross [ok]
+[R U' R' U' F' U2 F U' F' U F] // pair F2L-20 [ok]
+[B U' B' U' U B' U' B U' B' U' B] // pair F2L-9 [ok]
+[U' U' F U2 F' U' F U2 F'] // pair F2L-7 [ok]
+[U2 U' R' U2 R U' R' U R] // pair F2L-20 [ok]
+[L U L' U' L' B L2 U' L' U' L U L' B'] // pll PLL-T [ok]";L2 D L F B2 L R' U' F R B' L' U D R' F2 D2 F R' F' B L' D2 R2 F';2026-12-24 10:00:00;16.40+
+4;DNF(20.00);x2F2L'D2RB'U'B2 xU2r2U'RU2RU'rUR2 fRUR'U'f'F'rUR'U'r'FR M'UMU2M'UM UM2UM2 UM2U2M'U2M';D' L' F' U R B R F D2 U' R2 F2 D F D' R F' U2 R2 F L F' L2 U' R;2026-12-24 10:00:00;DNF(20.00)
+5;1:05.09;"1.10: x2 F L' U' F2 B' R D
+2.11: U' L U2 L' Dw L' U' L
+3.12: y U F U F' U2 F U F' U' F U F'
+4.13: U2 B U2 B' U' B U B'
+5.14: R U R' U' Dw R' U2 R Dw' R U R'
+6.15: R U R' U' R U' R' F' U' F R U R'
+7.16: R U R' F2 Uw' F U' F' U F' Uw F2 U'";B2 F2 R' D U B R U2 L2 D2 L2 B F' U L D2 R' L' B' F' L2 B' D2 B2 L;2026-12-24 10:00:00;1:05.09
+6;12.00;"lockup" on the last pair;D' U' L2 U' D' R2 B' D' L B2 D R L' F B U2 L' F' L F2 D U F B R;2026-12-24 10:00:00;12.00
