@@ -24,22 +24,47 @@
    196
   ]
  },
+ "unmergedTurns": {
+  "steps": 40,
+  "savedPerSolve": [
+   1,
+   4,
+   2,
+   3,
+   2,
+   3,
+   4,
+   4,
+   3,
+   1,
+   5,
+   2,
+   1,
+   4,
+   1,
+   3,
+   3,
+   3,
+   3,
+   0
+  ]
+ },
  "namedSteps": 120,
  "turnsNotListed": {
-  "all": 35,
-  "F2L": 17,
-  "OLL": 11,
-  "PLL": 7
+  "all": 0,
+  "F2L": 0,
+  "OLL": 0,
+  "PLL": 0
  },
  "turnsNotOnShortList": {
-  "all": 45,
-  "F2L": 17,
-  "OLL": 14,
-  "PLL": 14
+  "all": 4,
+  "F2L": 0,
+  "OLL": 4,
+  "PLL": 0
  },
  "lastLayer": {
   "finishedByOneWay": 12,
-  "twoLookTurns": 23.3,
+  "twoLookTurns": 22.8,
   "easiestTurns": 14.2,
   "shortestTurns": 13.2,
   "easiestShortList": 0,
@@ -121,17 +146,17 @@
     "n": 3,
     "offered": {
      "id": "OLL-33",
-     "text": "R B2 L2 D2 F' D' F D' L2 B2 R'",
-     "ease": 23.2,
+     "text": "B L2 F2 D2 R' D' R D' F2 L2 B'",
+     "ease": 25.9,
      "short": false,
-     "shown": "U R B2 L2 D2 F' D' F D' L2 B2 R' U'",
-     "turns": 13
+     "shown": "B L2 F2 D2 R' D' R D' F2 L2 B'",
+     "turns": 11
     },
     "cases": [
      "OLL-33",
      "PLL-Ab"
     ],
-    "twoLookTurns": 17,
+    "twoLookTurns": 12,
     "easiest": {
      "id": "OLL-33",
      "text": "r U' r2 U' r2 U r2 U r U r' U' r U' r' U r",
@@ -332,7 +357,7 @@
      "OLL-47",
      "PLL-Ra"
     ],
-    "twoLookTurns": 33,
+    "twoLookTurns": 32,
     "easiest": {
      "id": "OLL-47",
      "text": "R' F' D R U R' U2 R U R' D' F U R",
@@ -391,7 +416,7 @@
      "OLL-45",
      "PLL-Rb"
     ],
-    "twoLookTurns": 21,
+    "twoLookTurns": 20,
     "easiest": null,
     "shortest": null,
     "easiestShortList": null
@@ -568,7 +593,7 @@
  },
  "competitionHold": {
   "finishedByOneWay": 15,
-  "twoLookTurns": 23.9,
+  "twoLookTurns": 23.8,
   "easiestTurns": 13.8,
   "shortestTurns": 12.7,
   "easiestShortList": 1,
@@ -1641,7 +1666,7 @@
       "OLL-22",
       "PLL-Gd"
      ],
-     "twoLookTurns": 22,
+     "twoLookTurns": 21,
      "easiest": {
       "id": "OLL-22",
       "text": "R U' R' U2 R L U' R2 U L' U' R",
@@ -2311,7 +2336,7 @@
       "OLL-26",
       "PLL-Jb"
      ],
-     "twoLookTurns": 22,
+     "twoLookTurns": 21,
      "easiest": {
       "id": "OLL-26",
       "text": "L' U R U' L U R'",
@@ -6183,8 +6208,275 @@
    ]
   },
   {
-   "id": "turns-not-listed",
-   "title": "A CFOP step plays turns that its algorithm page does not list at all",
+   "id": "unmerged-turns",
+   "title": "A CFOP step prints neighbouring turns of one face that merge into fewer",
+   "scrambles": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "items": [
+    {
+     "n": 1,
+     "step": "F2L 3",
+     "turns": "U' U' B' U B",
+     "saved": 1
+    },
+    {
+     "n": 2,
+     "step": "F2L 2",
+     "turns": "U' U' F U F' U' F U2 F'",
+     "saved": 1
+    },
+    {
+     "n": 2,
+     "step": "F2L 3",
+     "turns": "R U R' U U' L U2 L' U' L U2 L'",
+     "saved": 2
+    },
+    {
+     "n": 2,
+     "step": "F2L 4",
+     "turns": "U2 U' R U R' U R U R'",
+     "saved": 1
+    },
+    {
+     "n": 3,
+     "step": "F2L 1",
+     "turns": "U U2 B' U' B U' B' U B",
+     "saved": 1
+    },
+    {
+     "n": 3,
+     "step": "F2L 4",
+     "turns": "R U R' U' U2 F' U' F U' F' U F",
+     "saved": 1
+    },
+    {
+     "n": 4,
+     "step": "F2L 2",
+     "turns": "U U' F U F' U' F U2 F'",
+     "saved": 2
+    },
+    {
+     "n": 4,
+     "step": "F2L 4",
+     "turns": "B U B' U' U' B U' B' U B U B'",
+     "saved": 1
+    },
+    {
+     "n": 5,
+     "step": "F2L 1",
+     "turns": "R U R' U2 U B U2 B' U B U' B'",
+     "saved": 1
+    },
+    {
+     "n": 5,
+     "step": "F2L 4",
+     "turns": "U' U' R U2 R' U' R U2 R'",
+     "saved": 1
+    },
+    {
+     "n": 6,
+     "step": "F2L 1",
+     "turns": "R U R' U U' L U2 L' Dw L' U' L y",
+     "saved": 2
+    },
+    {
+     "n": 6,
+     "step": "F2L 4",
+     "turns": "U' U' R' U R",
+     "saved": 1
+    },
+    {
+     "n": 7,
+     "step": "F2L 2",
+     "turns": "U U' R U2 R' Dw R' U' R y",
+     "saved": 2
+    },
+    {
+     "n": 7,
+     "step": "F2L 3",
+     "turns": "U' U' B U B' U B U B'",
+     "saved": 1
+    },
+    {
+     "n": 7,
+     "step": "F2L 4",
+     "turns": "U2 U' F U F' U' F U2 F'",
+     "saved": 1
+    },
+    {
+     "n": 8,
+     "step": "F2L 1",
+     "turns": "U U' R' U2 R U' R' U R",
+     "saved": 2
+    },
+    {
+     "n": 8,
+     "step": "F2L 2",
+     "turns": "U2 U' L U2 L' Dw L' U' L y",
+     "saved": 1
+    },
+    {
+     "n": 8,
+     "step": "F2L 3",
+     "turns": "U2 U R U2 R' U R U' R'",
+     "saved": 1
+    },
+    {
+     "n": 9,
+     "step": "F2L 1",
+     "turns": "U U2 F U F' U F U' F'",
+     "saved": 1
+    },
+    {
+     "n": 9,
+     "step": "F2L 2",
+     "turns": "U U R' U' R U R' U2 R",
+     "saved": 1
+    },
+    {
+     "n": 9,
+     "step": "F2L 4",
+     "turns": "L U L' U U B' U' B U B' U2 B",
+     "saved": 1
+    },
+    {
+     "n": 10,
+     "step": "F2L 4",
+     "turns": "B U B' U2 U R' U2 R U R' U2 R",
+     "saved": 1
+    },
+    {
+     "n": 11,
+     "step": "F2L 1",
+     "turns": "U U' B U2 B' Dw B' U' B y",
+     "saved": 2
+    },
+    {
+     "n": 11,
+     "step": "F2L 2",
+     "turns": "R U R' U2 U' B' U B",
+     "saved": 1
+    },
+    {
+     "n": 11,
+     "step": "F2L 4",
+     "turns": "F U F' U U' L' U2 L U' L' U L",
+     "saved": 2
+    },
+    {
+     "n": 12,
+     "step": "F2L 1",
+     "turns": "R U R' U U R' U' R U' R' U' R",
+     "saved": 1
+    },
+    {
+     "n": 12,
+     "step": "F2L 3",
+     "turns": "U2 U F' U F U' F' U' F",
+     "saved": 1
+    },
+    {
+     "n": 13,
+     "step": "PLL",
+     "turns": "R' U2 R U2 R' F R U R' U' R' F' R2 U' U2",
+     "saved": 1
+    },
+    {
+     "n": 14,
+     "step": "F2L 1",
+     "turns": "U' U' R U R' U' R U2 R'",
+     "saved": 1
+    },
+    {
+     "n": 14,
+     "step": "F2L 4",
+     "turns": "L U L' L U L' U2 L U L' U' L U L'",
+     "saved": 3
+    },
+    {
+     "n": 15,
+     "step": "F2L 3",
+     "turns": "U' U' F U' F' U F U F'",
+     "saved": 1
+    },
+    {
+     "n": 16,
+     "step": "F2L 2",
+     "turns": "R U' R' U2 U B' U' B U B' U2 B",
+     "saved": 1
+    },
+    {
+     "n": 16,
+     "step": "F2L 3",
+     "turns": "F U F' U U' L' U2 L U' L' U L",
+     "saved": 2
+    },
+    {
+     "n": 17,
+     "step": "F2L 1",
+     "turns": "U U L U2 L' U L U' L'",
+     "saved": 1
+    },
+    {
+     "n": 17,
+     "step": "F2L 2",
+     "turns": "R U R' U2 U L' U' L U L' U2 L",
+     "saved": 1
+    },
+    {
+     "n": 17,
+     "step": "F2L 4",
+     "turns": "B U' B' U2 U R' U R U' R' U' R",
+     "saved": 1
+    },
+    {
+     "n": 18,
+     "step": "F2L 3",
+     "turns": "U2 U B' U2 B U B' U2 B",
+     "saved": 1
+    },
+    {
+     "n": 18,
+     "step": "F2L 4",
+     "turns": "U' U F' U2 F U F' U2 F",
+     "saved": 2
+    },
+    {
+     "n": 19,
+     "step": "F2L 1",
+     "turns": "U' U F' U F U' F' U' F",
+     "saved": 2
+    },
+    {
+     "n": 19,
+     "step": "F2L 4",
+     "turns": "B U B' U' U2 B U B' U B U' B'",
+     "saved": 1
+    }
+   ]
+  },
+  {
+   "id": "turns-written-differently",
+   "title": "A CFOP step writes a way its page lists with another grip or wide turns",
    "scrambles": [
     1,
     2,
@@ -6420,92 +6712,17 @@
    "id": "turns-not-on-short-list",
    "title": "A CFOP step plays turns that are not on its algorithm page's short list",
    "scrambles": [
-    1,
-    2,
-    3,
     4,
-    5,
     6,
-    7,
-    8,
-    9,
-    10,
     11,
-    12,
-    14,
-    15,
-    16,
-    17,
-    18,
-    19,
-    20
+    12
    ],
    "items": [
-    {
-     "n": 1,
-     "id": "F2L-16",
-     "slot": "BR",
-     "turns": "B U' B' U d B' U' B y"
-    },
-    {
-     "n": 1,
-     "id": "OLL-29",
-     "slot": null,
-     "turns": "L U L' U' L U' L' B' U' B L U L'"
-    },
-    {
-     "n": 1,
-     "id": "PLL-Ab",
-     "slot": null,
-     "turns": "B L' B R2 B' L B R2 B2"
-    },
-    {
-     "n": 2,
-     "id": "OLL-34",
-     "slot": null,
-     "turns": "B U B2 U' B' R B U B U' R'"
-    },
-    {
-     "n": 3,
-     "id": "OLL-33",
-     "slot": null,
-     "turns": "L U L' U' L' B L B'"
-    },
-    {
-     "n": 3,
-     "id": "PLL-Ab",
-     "slot": null,
-     "turns": "B L' B R2 B' L B R2 B2"
-    },
     {
      "n": 4,
      "id": "OLL-7",
      "slot": null,
      "turns": "R B U B' U' R' f R U R' U' f'"
-    },
-    {
-     "n": 4,
-     "id": "PLL-F",
-     "slot": null,
-     "turns": "F' U2 F' d' F' L' F2 U' F' U F' L F U' L y'"
-    },
-    {
-     "n": 5,
-     "id": "OLL-23",
-     "slot": null,
-     "turns": "F2 D F' U2 F D' F' U2 F'"
-    },
-    {
-     "n": 6,
-     "id": "F2L-11",
-     "slot": "BL",
-     "turns": "U' L U2 L' d L' U' L y"
-    },
-    {
-     "n": 6,
-     "id": "F2L-15",
-     "slot": "FL",
-     "turns": "L' U L U' d' L U L' y'"
     },
     {
      "n": 6,
@@ -6514,202 +6731,16 @@
      "turns": "F U2 F' U' F U' F' f' L' U' L U f"
     },
     {
-     "n": 7,
-     "id": "F2L-12",
-     "slot": "BL",
-     "turns": "d L' U2 L d' L U L'"
-    },
-    {
-     "n": 7,
-     "id": "F2L-11",
-     "slot": "FR",
-     "turns": "U' R U2 R' d R' U' R y"
-    },
-    {
-     "n": 7,
-     "id": "PLL-Gb",
-     "slot": null,
-     "turns": "U' R' U' R B2 u B' U B U' B u' B2"
-    },
-    {
-     "n": 8,
-     "id": "F2L-11",
-     "slot": "BL",
-     "turns": "U' L U2 L' d L' U' L y"
-    },
-    {
-     "n": 8,
-     "id": "OLL-43",
-     "slot": null,
-     "turns": "b' R' U' R U b"
-    },
-    {
-     "n": 9,
-     "id": "OLL-35",
-     "slot": null,
-     "turns": "R U2 R' U' R U' R' B L U L' U' B'"
-    },
-    {
-     "n": 9,
-     "id": "PLL-V",
-     "slot": null,
-     "turns": "L' U L' U' F' L' F2 U' F' U F' L F L U'"
-    },
-    {
-     "n": 10,
-     "id": "F2L-12",
-     "slot": "BL",
-     "turns": "d L' U2 L d' L U L'"
-    },
-    {
-     "n": 10,
-     "id": "F2L-15",
-     "slot": "FR",
-     "turns": "F' U F U' d' F U F' y'"
-    },
-    {
-     "n": 10,
-     "id": "PLL-Gb",
-     "slot": null,
-     "turns": "U B' U' B L2 u L' U L U' L u' L2"
-    },
-    {
-     "n": 11,
-     "id": "F2L-11",
-     "slot": "BR",
-     "turns": "U' B U2 B' d B' U' B y"
-    },
-    {
      "n": 11,
      "id": "OLL-47",
      "slot": null,
      "turns": "b L U L' U' b' R U R' U R U2 R'"
     },
     {
-     "n": 11,
-     "id": "PLL-Ra",
-     "slot": null,
-     "turns": "R2 D R D' R F2 r' F r F2 R B' R F2 R' B R F2 R2 U"
-    },
-    {
-     "n": 12,
-     "id": "F2L-15",
-     "slot": "BL",
-     "turns": "B' U B U' d' B U B' y'"
-    },
-    {
      "n": 12,
      "id": "OLL-20",
      "slot": null,
      "turns": "L U L' U' M U L U' l' r U R' U' M U R U' R'"
-    },
-    {
-     "n": 12,
-     "id": "PLL-Ab",
-     "slot": null,
-     "turns": "B L' B R2 B' L B R2 B2 U'"
-    },
-    {
-     "n": 14,
-     "id": "OLL-13",
-     "slot": null,
-     "turns": "R U B U' B2 R' B U B U' B'"
-    },
-    {
-     "n": 14,
-     "id": "PLL-Gc",
-     "slot": null,
-     "turns": "R2 u' R U' R U R' u R2 B U' B'"
-    },
-    {
-     "n": 15,
-     "id": "F2L-15",
-     "slot": "BL",
-     "turns": "B' U B U' d' B U B' y'"
-    },
-    {
-     "n": 15,
-     "id": "F2L-12",
-     "slot": "BR",
-     "turns": "d B' U2 B d' B U B'"
-    },
-    {
-     "n": 15,
-     "id": "OLL-17",
-     "slot": null,
-     "turns": "f' L' U' L U f B U B' U' B' R B R'"
-    },
-    {
-     "n": 15,
-     "id": "PLL-Ua",
-     "slot": null,
-     "turns": "B U' B U B U B U' B' U' B2 U2"
-    },
-    {
-     "n": 16,
-     "id": "F2L-12",
-     "slot": "FR",
-     "turns": "d R' U2 R d' R U R'"
-    },
-    {
-     "n": 16,
-     "id": "OLL-54",
-     "slot": null,
-     "turns": "l U L' U L U' L' U L U2 l'"
-    },
-    {
-     "n": 16,
-     "id": "PLL-Rb",
-     "slot": null,
-     "turns": "L' U2 L U2 L' B L U L' U' L' B' L2 U'"
-    },
-    {
-     "n": 17,
-     "id": "F2L-15",
-     "slot": "FR",
-     "turns": "F' U F U' d' F U F' y'"
-    },
-    {
-     "n": 17,
-     "id": "PLL-Ub",
-     "slot": null,
-     "turns": "U B2 U B U B' U' B' U' B' U B'"
-    },
-    {
-     "n": 18,
-     "id": "F2L-15",
-     "slot": "BR",
-     "turns": "R' U R U' d' R U R' y'"
-    },
-    {
-     "n": 18,
-     "id": "OLL-45",
-     "slot": null,
-     "turns": "B L U L' U' B'"
-    },
-    {
-     "n": 19,
-     "id": "PLL-V",
-     "slot": null,
-     "turns": "U' R' U R' U' B' R' B2 U' B' U B' R B R"
-    },
-    {
-     "n": 20,
-     "id": "F2L-15",
-     "slot": "BR",
-     "turns": "R' U R U' d' R U R' y'"
-    },
-    {
-     "n": 20,
-     "id": "F2L-12",
-     "slot": "BL",
-     "turns": "d L' U2 L d' L U L'"
-    },
-    {
-     "n": 20,
-     "id": "PLL-Jb",
-     "slot": null,
-     "turns": "L U L' B' L U L' U' L' B L2 U' L' U'"
     }
    ]
   }
@@ -7325,7 +7356,8 @@
    "slot": "FL",
    "turns": "U' F U2 F' U' F U2 F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 1,
@@ -7335,7 +7367,8 @@
    "slot": "FR",
    "turns": "U R U2 R' U R U' R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 1,
@@ -7345,7 +7378,8 @@
    "slot": "BL",
    "turns": "U' B' U B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 1,
@@ -7354,8 +7388,9 @@
    "name": "F2L-16 · Corner & Edge in Top #12",
    "slot": "BR",
    "turns": "B U' B' U d B' U' B y",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 1,
@@ -7364,8 +7399,9 @@
    "name": "OLL-29 · Spotted Chameleon",
    "slot": null,
    "turns": "L U L' U' L U' L' B' U' B L U L'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 1,
@@ -7375,7 +7411,8 @@
    "slot": null,
    "turns": "B L' B R2 B' L B R2 B2",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 2,
@@ -7385,7 +7422,8 @@
    "slot": "BR",
    "turns": "U' B U2 B' U' B U2 B'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 2,
@@ -7395,7 +7433,8 @@
    "slot": "FL",
    "turns": "U' F U F' U' F U2 F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 2,
@@ -7405,7 +7444,8 @@
    "slot": "BL",
    "turns": "U' L U2 L' U' L U2 L'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 2,
@@ -7415,7 +7455,8 @@
    "slot": "FR",
    "turns": "U' R U R' U R U R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 2,
@@ -7424,8 +7465,9 @@
    "name": "OLL-34 · City",
    "slot": null,
    "turns": "B U B2 U' B' R B U B U' R'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 2,
@@ -7435,7 +7477,8 @@
    "slot": null,
    "turns": "U R U R' U' R' F R2 U' R' U' R U R' F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 3,
@@ -7445,7 +7488,8 @@
    "slot": "BL",
    "turns": "U2 B' U' B U' B' U B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 3,
@@ -7455,7 +7499,8 @@
    "slot": "FL",
    "turns": "U' F U2 F' U' F U2 F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 3,
@@ -7465,7 +7510,8 @@
    "slot": "BR",
    "turns": "U' B U B' U B U B'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 3,
@@ -7475,7 +7521,8 @@
    "slot": "FR",
    "turns": "U2 F' U' F U' F' U F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 3,
@@ -7485,7 +7532,8 @@
    "slot": null,
    "turns": "L U L' U' L' B L B'",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 3,
@@ -7495,7 +7543,8 @@
    "slot": null,
    "turns": "B L' B R2 B' L B R2 B2",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 4,
@@ -7505,7 +7554,8 @@
    "slot": "FR",
    "turns": "U F' U' F U F' U2 F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 4,
@@ -7515,7 +7565,8 @@
    "slot": "FL",
    "turns": "U' F U F' U' F U2 F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 4,
@@ -7525,7 +7576,8 @@
    "slot": "BL",
    "turns": "U B' U B U' B' U' B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 4,
@@ -7535,7 +7587,8 @@
    "slot": "BR",
    "turns": "U' B U' B' U B U B'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 4,
@@ -7544,8 +7597,9 @@
    "name": "OLL-7 · OLL 7 combination",
    "slot": null,
    "turns": "R B U B' U' R' f R U R' U' f'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": false,
+   "writtenAsListed": false
   },
   {
    "n": 4,
@@ -7554,8 +7608,9 @@
    "name": "PLL-F · F Permutation",
    "slot": null,
    "turns": "F' U2 F' d' F' L' F2 U' F' U F' L F U' L y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 5,
@@ -7565,7 +7620,8 @@
    "slot": "BR",
    "turns": "U B U2 B' U B U' B'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 5,
@@ -7575,7 +7631,8 @@
    "slot": "BL",
    "turns": "B' U' B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 5,
@@ -7585,7 +7642,8 @@
    "slot": "FL",
    "turns": "F U F' U2 F U F' U' F U F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 5,
@@ -7595,7 +7653,8 @@
    "slot": "FR",
    "turns": "U' R U2 R' U' R U2 R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 5,
@@ -7605,7 +7664,8 @@
    "slot": null,
    "turns": "F2 D F' U2 F D' F' U2 F'",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 5,
@@ -7615,7 +7675,8 @@
    "slot": null,
    "turns": "R2 u R' U R' U' R u' R2 F' U F U2",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 6,
@@ -7624,8 +7685,9 @@
    "name": "F2L-11 · Corner & Edge in Top #7",
    "slot": "BL",
    "turns": "U' L U2 L' d L' U' L y",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 6,
@@ -7634,8 +7696,9 @@
    "name": "F2L-15 · Corner & Edge in Top #11",
    "slot": "FL",
    "turns": "L' U L U' d' L U L' y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 6,
@@ -7645,7 +7708,8 @@
    "slot": "FR",
    "turns": "F' U2 F U F' U' F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 6,
@@ -7655,7 +7719,8 @@
    "slot": "BR",
    "turns": "U' R' U R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 6,
@@ -7664,8 +7729,9 @@
    "name": "OLL-46 · OLL 46 combination",
    "slot": null,
    "turns": "F U2 F' U' F U' F' f' L' U' L U f",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": false,
+   "writtenAsListed": false
   },
   {
    "n": 6,
@@ -7675,7 +7741,8 @@
    "slot": null,
    "turns": "R' F R' B2 R F' R' B2 R2 U",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 7,
@@ -7684,8 +7751,9 @@
    "name": "F2L-12 · Corner & Edge in Top #8",
    "slot": "BL",
    "turns": "d L' U2 L d' L U L'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 7,
@@ -7694,8 +7762,9 @@
    "name": "F2L-11 · Corner & Edge in Top #7",
    "slot": "FR",
    "turns": "U' R U2 R' d R' U' R y",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 7,
@@ -7705,7 +7774,8 @@
    "slot": "BR",
    "turns": "U' B U B' U B U B'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 7,
@@ -7715,7 +7785,8 @@
    "slot": "FL",
    "turns": "U' F U F' U' F U2 F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 7,
@@ -7725,7 +7796,8 @@
    "slot": null,
    "turns": "F U R U' R2 F' R U R U' R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 7,
@@ -7734,8 +7806,9 @@
    "name": "PLL-Gb · G Permutation B",
    "slot": null,
    "turns": "U' R' U' R B2 u B' U B U' B u' B2",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 8,
@@ -7745,7 +7818,8 @@
    "slot": "BR",
    "turns": "U' R' U2 R U' R' U R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 8,
@@ -7754,8 +7828,9 @@
    "name": "F2L-11 · Corner & Edge in Top #7",
    "slot": "BL",
    "turns": "U' L U2 L' d L' U' L y",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 8,
@@ -7765,7 +7840,8 @@
    "slot": "FR",
    "turns": "U R U2 R' U R U' R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 8,
@@ -7775,7 +7851,8 @@
    "slot": "FL",
    "turns": "L' U' L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 8,
@@ -7784,8 +7861,9 @@
    "name": "OLL-43 · Anti-P",
    "slot": null,
    "turns": "b' R' U' R U b",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 8,
@@ -7795,7 +7873,8 @@
    "slot": null,
    "turns": "U R U' R U R U R U' R' U' R2",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 9,
@@ -7805,7 +7884,8 @@
    "slot": "FL",
    "turns": "U2 F U F' U F U' F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 9,
@@ -7815,7 +7895,8 @@
    "slot": "BR",
    "turns": "U R' U' R U R' U2 R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 9,
@@ -7825,7 +7906,8 @@
    "slot": "FR",
    "turns": "U F' U' F U' F' U' F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 9,
@@ -7835,7 +7917,8 @@
    "slot": "BL",
    "turns": "U B' U' B U B' U2 B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 9,
@@ -7844,8 +7927,9 @@
    "name": "OLL-35 · OLL 35 combination",
    "slot": null,
    "turns": "R U2 R' U' R U' R' B L U L' U' B'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 9,
@@ -7855,7 +7939,8 @@
    "slot": null,
    "turns": "L' U L' U' F' L' F2 U' F' U F' L F L U'",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 10,
@@ -7864,8 +7949,9 @@
    "name": "F2L-12 · Corner & Edge in Top #8",
    "slot": "BL",
    "turns": "d L' U2 L d' L U L'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 10,
@@ -7874,8 +7960,9 @@
    "name": "F2L-15 · Corner & Edge in Top #11",
    "slot": "FR",
    "turns": "F' U F U' d' F U F' y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 10,
@@ -7885,7 +7972,8 @@
    "slot": "FL",
    "turns": "L' U2 L U L' U' L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 10,
@@ -7895,7 +7983,8 @@
    "slot": "BR",
    "turns": "U R' U2 R U R' U2 R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 10,
@@ -7905,7 +7994,8 @@
    "slot": null,
    "turns": "F U R U2 R' U' R U2 R' U' F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 10,
@@ -7914,8 +8004,9 @@
    "name": "PLL-Gb · G Permutation B",
    "slot": null,
    "turns": "U B' U' B L2 u L' U L U' L u' L2",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 11,
@@ -7924,8 +8015,9 @@
    "name": "F2L-11 · Corner & Edge in Top #7",
    "slot": "BR",
    "turns": "U' B U2 B' d B' U' B y",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 11,
@@ -7935,7 +8027,8 @@
    "slot": "BL",
    "turns": "U' B' U B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 11,
@@ -7945,7 +8038,8 @@
    "slot": "FR",
    "turns": "U' F' U2 F U' F' U F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 11,
@@ -7955,7 +8049,8 @@
    "slot": "FL",
    "turns": "U' L' U2 L U' L' U L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 11,
@@ -7964,8 +8059,9 @@
    "name": "OLL-47 · OLL 47 combination",
    "slot": null,
    "turns": "b L U L' U' b' R U R' U R U2 R'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": false,
+   "writtenAsListed": false
   },
   {
    "n": 11,
@@ -7974,8 +8070,9 @@
    "name": "PLL-Ra · PLL Ra combination",
    "slot": null,
    "turns": "R2 D R D' R F2 r' F r F2 R B' R F2 R' B R F2 R2 U",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 12,
@@ -7985,7 +8082,8 @@
    "slot": "BR",
    "turns": "U R' U' R U' R' U' R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 12,
@@ -7994,8 +8092,9 @@
    "name": "F2L-15 · Corner & Edge in Top #11",
    "slot": "BL",
    "turns": "B' U B U' d' B U B' y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 12,
@@ -8005,7 +8104,8 @@
    "slot": "FR",
    "turns": "U F' U F U' F' U' F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 12,
@@ -8015,7 +8115,8 @@
    "slot": "FL",
    "turns": "U' L' U L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 12,
@@ -8024,8 +8125,9 @@
    "name": "OLL-20 · OLL 20 combination",
    "slot": null,
    "turns": "L U L' U' M U L U' l' r U R' U' M U R U' R'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": false,
+   "writtenAsListed": false
   },
   {
    "n": 12,
@@ -8035,7 +8137,8 @@
    "slot": null,
    "turns": "B L' B R2 B' L B R2 B2 U'",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 13,
@@ -8045,7 +8148,8 @@
    "slot": "FL",
    "turns": "F U F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 13,
@@ -8055,7 +8159,8 @@
    "slot": "FR",
    "turns": "F' U' F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 13,
@@ -8065,7 +8170,8 @@
    "slot": "BL",
    "turns": "B' U2 B U B' U' B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 13,
@@ -8075,7 +8181,8 @@
    "slot": "BR",
    "turns": "U R' U R U' R' U' R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 13,
@@ -8085,7 +8192,8 @@
    "slot": null,
    "turns": "F R U R' U' F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 13,
@@ -8095,7 +8203,8 @@
    "slot": null,
    "turns": "R' U2 R U2 R' F R U R' U' R' F' R2 U' U2",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 14,
@@ -8105,7 +8214,8 @@
    "slot": "FR",
    "turns": "U' R U R' U' R U2 R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 14,
@@ -8115,7 +8225,8 @@
    "slot": "BR",
    "turns": "R' U' R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 14,
@@ -8125,7 +8236,8 @@
    "slot": "FL",
    "turns": "L' U' L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 14,
@@ -8135,7 +8247,8 @@
    "slot": "BL",
    "turns": "L U L' U2 L U L' U' L U L'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 14,
@@ -8144,8 +8257,9 @@
    "name": "OLL-13 · Gun",
    "slot": null,
    "turns": "R U B U' B2 R' B U B U' B'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 14,
@@ -8154,8 +8268,9 @@
    "name": "PLL-Gc · G Permutation C",
    "slot": null,
    "turns": "R2 u' R U' R U R' u R2 B U' B'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 15,
@@ -8164,8 +8279,9 @@
    "name": "F2L-15 · Corner & Edge in Top #11",
    "slot": "BL",
    "turns": "B' U B U' d' B U B' y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 15,
@@ -8175,7 +8291,8 @@
    "slot": "FR",
    "turns": "R U2 R' U' R U R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 15,
@@ -8185,7 +8302,8 @@
    "slot": "FL",
    "turns": "U' F U' F' U F U F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 15,
@@ -8194,8 +8312,9 @@
    "name": "F2L-12 · Corner & Edge in Top #8",
    "slot": "BR",
    "turns": "d B' U2 B d' B U B'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 15,
@@ -8204,8 +8323,9 @@
    "name": "OLL-17 · OLL 17 combination",
    "slot": null,
    "turns": "f' L' U' L U f B U B' U' B' R B R'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 15,
@@ -8215,7 +8335,8 @@
    "slot": null,
    "turns": "B U' B U B U B U' B' U' B2 U2",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 16,
@@ -8225,7 +8346,8 @@
    "slot": "BR",
    "turns": "R' U' R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 16,
@@ -8235,7 +8357,8 @@
    "slot": "BL",
    "turns": "U B' U' B U B' U2 B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 16,
@@ -8245,7 +8368,8 @@
    "slot": "FL",
    "turns": "U' L' U2 L U' L' U L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 16,
@@ -8254,8 +8378,9 @@
    "name": "F2L-12 · Corner & Edge in Top #8",
    "slot": "FR",
    "turns": "d R' U2 R d' R U R'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 16,
@@ -8264,8 +8389,9 @@
    "name": "OLL-54 · Anti-Frying Pan",
    "slot": null,
    "turns": "l U L' U L U' L' U L U2 l'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 16,
@@ -8274,8 +8400,9 @@
    "name": "PLL-Rb · R Permutation B",
    "slot": null,
    "turns": "L' U2 L U2 L' B L U L' U' L' B' L2 U'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 17,
@@ -8285,7 +8412,8 @@
    "slot": "BL",
    "turns": "U L U2 L' U L U' L'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 17,
@@ -8295,7 +8423,8 @@
    "slot": "FL",
    "turns": "U L' U' L U L' U2 L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 17,
@@ -8304,8 +8433,9 @@
    "name": "F2L-15 · Corner & Edge in Top #11",
    "slot": "FR",
    "turns": "F' U F U' d' F U F' y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 17,
@@ -8315,7 +8445,8 @@
    "slot": "BR",
    "turns": "U R' U R U' R' U' R",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 17,
@@ -8325,7 +8456,8 @@
    "slot": null,
    "turns": "S R U R' U' R' F R f'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 17,
@@ -8335,7 +8467,8 @@
    "slot": null,
    "turns": "U B2 U B U B' U' B' U' B' U B'",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 18,
@@ -8345,7 +8478,8 @@
    "slot": "FL",
    "turns": "U' F U2 F' U' F U2 F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 18,
@@ -8354,8 +8488,9 @@
    "name": "F2L-15 · Corner & Edge in Top #11",
    "slot": "BR",
    "turns": "R' U R U' d' R U R' y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 18,
@@ -8365,7 +8500,8 @@
    "slot": "BL",
    "turns": "U B' U2 B U B' U2 B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 18,
@@ -8375,7 +8511,8 @@
    "slot": "FR",
    "turns": "U F' U2 F U F' U2 F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 18,
@@ -8385,7 +8522,8 @@
    "slot": null,
    "turns": "B L U L' U' B'",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 18,
@@ -8395,7 +8533,8 @@
    "slot": null,
    "turns": "R' F R' B2 R F' R' B2 R2 U",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 19,
@@ -8405,7 +8544,8 @@
    "slot": "FR",
    "turns": "U F' U F U' F' U' F",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 19,
@@ -8415,7 +8555,8 @@
    "slot": "FL",
    "turns": "U F U' F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 19,
@@ -8425,7 +8566,8 @@
    "slot": "BL",
    "turns": "B' U2 B U B' U' B",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 19,
@@ -8435,7 +8577,8 @@
    "slot": "BR",
    "turns": "U2 B U B' U B U' B'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 19,
@@ -8445,7 +8588,8 @@
    "slot": null,
    "turns": "F R U R' U' R U R' U' F'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 19,
@@ -8455,7 +8599,8 @@
    "slot": null,
    "turns": "U' R' U R' U' B' R' B2 U' B' U B' R B R",
    "listed": true,
-   "onShortList": false
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 20,
@@ -8465,7 +8610,8 @@
    "slot": "FR",
    "turns": "R U R'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 20,
@@ -8474,8 +8620,9 @@
    "name": "F2L-15 · Corner & Edge in Top #11",
    "slot": "BR",
    "turns": "R' U R U' d' R U R' y'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 20,
@@ -8484,8 +8631,9 @@
    "name": "F2L-12 · Corner & Edge in Top #8",
    "slot": "BL",
    "turns": "d L' U2 L d' L U L'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   },
   {
    "n": 20,
@@ -8495,7 +8643,8 @@
    "slot": "FL",
    "turns": "L' U' L",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 20,
@@ -8505,7 +8654,8 @@
    "slot": null,
    "turns": "F R U R' U' F' f R U R' U' f'",
    "listed": true,
-   "onShortList": true
+   "onShortList": true,
+   "writtenAsListed": true
   },
   {
    "n": 20,
@@ -8514,8 +8664,9 @@
    "name": "PLL-Jb · J Permutation B",
    "slot": null,
    "turns": "L U L' B' L U L' U' L' B L2 U' L' U'",
-   "listed": false,
-   "onShortList": false
+   "listed": true,
+   "onShortList": true,
+   "writtenAsListed": false
   }
  ],
  "shown": [

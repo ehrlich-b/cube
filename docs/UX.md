@@ -5,7 +5,7 @@
 **Build:** paste a scramble, get named CFOP steps on one screen (a.3). Show a better way where there is one (a.4). Then one name per case, one turn count, fewer doors (a.5).
 **Keep:** the route playback, the fast lookup, the case pages. The front page barely changes.
 
-Measured on a build of main (ed65fb2). The public site is older (`version.json` says `0ab69b146ee8b358`, this build `38529b46a1da8171`). There is no visitor data, so every line about what visitors do or want is a guess.
+Measured on main (ed65fb2). The public site is older (`version.json` says `0ab69b146ee8b358`, this build `38529b46a1da8171`). There is no visitor data, so every line about what visitors do or want is a guess.
 
 ## Today
 
@@ -32,7 +32,7 @@ Sizes are at 1440×900. "Controls" counts visible links, buttons, fields and dis
 
 ## Visitors
 
-Times are the site's own, from a scripted run (`web/test/ux-paths.mjs`, median of 3, host load 53 to 73; seconds move with load, so read them as upper bounds). Reading and hunting are not timed. An "action" is a click, a paste or a menu pick after the page is opened.
+Times are the site's own, from a scripted run (`web/test/ux-paths.mjs`, median of 3, host load 53 to 73; seconds move with load, so compare action counts). Reading and hunting are not timed. An "action" is a click, a paste or a menu pick after the page is opened.
 
 ### 1. The experienced cuber with a scramble
 
@@ -42,14 +42,14 @@ Times are the site's own, from a scripted run (`web/test/ux-paths.mjs`, median o
 - **Knowing the way already:** 5 actions, 43 s.
 - **Waste:** two dead ends; a forced animation; the wrong default method; the answer 1,527 px down, below the fold. And it shows one way per step, never a better one.
 
-The answer itself is good: seven steps, each case named and linked to its page. My guess is that it is the best thing the site has for this visitor.
+The answer has seven steps, each case linked to its page. My guess is that it is the best thing here for this visitor, once it merges its turns (below).
 
 ### 2. The cuber looking up one algorithm
 
 - **From** (guess): a search engine or a bookmark, mid-practice, often on a phone.
 - **First ten seconds** (guess): see the moves.
 - **Today:** T perm is on the first screen with no action; 1 click plays it (3.6 s for load and click). Sune by name: 2 actions, 4.8 s.
-- **Waste:** little. Measured 12/21 against the public sites (an older build): 264 ms to an algorithm here, 487 ms at J Perm.
+- **Waste:** little on a desktop. Only a desktop window was measured; on the phone screenshot T perm is below the first screen. Measured 12/21 against the public sites (an older build): 264 ms to an algorithm here, 487 ms at J Perm.
 
 ### 3. The person who wants to solve a cube once
 
@@ -74,7 +74,7 @@ Keep this path working on the Solve page, but don't design around it. People who
 
 Twenty fixed scrambles (`web/test/ux-consistency.mjs`; full results in [`consistency.json`](../evidence/ux/consistency.json)). All 20 went through the engine twice, and through the Explorer with each of its three methods. The Solver page was read with scramble 1 only.
 
-**It isn't changing answers.** Kociemba, Beginner, CFOP and the guided lesson each gave the same moves both times, 20 of 20. What differs is names and counts.
+**It isn't changing answers.** Every method and the lesson gave the same moves both times, 20 of 20. What differs is names and counts.
 
 | Method | Turns | Steps shown |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Twenty fixed scrambles (`web/test/ux-consistency.mjs`; full results in [`consist
 | CFOP | 55 to 76 | 7, short names, cases linked |
 | Beginner | 107 to 197 | 12 to 16, long sentences |
 
-Every inconsistency found, by scramble number (the twenty are listed at the top of the script; number 1 is `R2 B' D U B U' B2 D2 U2 R D' R2 L2 F B U' B2 L2 B D2 U2 B R2 F2 B`):
+Every inconsistency found, by scramble number (listed in the script; number 1 is `R2 B' D U B U' B2 D2 U2 R D' R2 L2 F B U' B2 L2 B D2 U2 B R2 F2 B`):
 
 | Id | What you see | Scrambles |
 | --- | --- | --- |
@@ -97,20 +97,21 @@ Every inconsistency found, by scramble number (the twenty are listed at the top 
 | `names-oll` | "OLL 7 combination" on the step, "OLL 7, Wide Sune" on the page | 4, 6, 9, 11, 12, 15, 19 |
 | `names-pll` | "PLL Ra combination" on the step, "Ra perm" on the page | 11 |
 | `names-combination` | "combination" is used as if it were a name | 4, 6, 9, 11, 12, 15, 19 |
-| `turns-not-listed` | A CFOP step plays turns its own case page does not list anywhere: 35 of 120 steps with a named case | 1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 20 |
-| `turns-not-on-short-list` | The turns are not on the case page's short list: 45 of 120 | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20 |
+| `unmerged-turns` | A CFOP step prints turns a cuber would merge, such as `U' U'` or `U2 U'`: 40 steps, 1 to 5 extra turns in a solve | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 |
+| `turns-written-differently` | A step does what a way on its page does, written with another grip or wide turns: 35 of 120 steps with a named case | 1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 20 |
+| `turns-not-on-short-list` | No way on the case page's short list does what the step does: 4 of 120. All 120 are somewhere on their page | 4, 6, 11, 12 |
 
-PLL names also differ in form ("Ab Permutation" and "Ab perm"; "T-Perm" and "T perm"). The Editor uses the step's names, "combination" included.
+The Editor uses the step's names, "combination" included.
 
 ### The one-algorithm finish
 
-The strongest new way the site has and never shows. With white on top and green in front, the hold this page recommends, one published way finishes the whole last layer for 15 of 20. On those 15, counting the turns that line up the top on both sides, OLL then PLL took 23.9 turns, the easiest one-algorithm way 13.8 and the shortest 12.7. One of the 15 (scramble 2) has a way on a case page's short list. In the site's own hold, yellow on top and blue in front, it is 12 of 20 (23.3, 14.2 and 13.2 turns), none on a short list.
+The strongest new way the site has and never shows. With white on top and green in front, the hold this page recommends, one published way finishes the whole last layer for 15 of 20. On those 15, counting lining-up turns and merging neighbouring turns, OLL then PLL took 23.8 turns, the easiest one-algorithm way 13.8 and the shortest 12.7. One of the 15 (scramble 2) has a way on a case page's short list. In the site's own hold, yellow on top and blue in front, it is 12 of 20 (22.8, 14.2 and 13.2 turns), none on a short list.
 
 What that does not mean:
 
-- It is not a method to learn. An unreviewed count (12/21 study, rerun on this build) has published ways finishing 64.7% of random last layers, across 2,536 cases. My guess is that nobody recognizes that many mid-solve. It tells a cuber afterwards: here, one algorithm would have done it.
+- It is not a method to learn. An unreviewed count (12/21 study, rerun on this build) has published ways finishing 64.7% of random last layers, across 2,536 cases. My guess is that nobody recognizes that many mid-solve. It is something to tell a cuber afterwards.
 - Most of these ways are computer-found and some are awkward. Say so, and let the cuber reject one.
-- It isn't always fewer turns. In the site's hold, scramble 3's easiest way takes as many turns as two looks.
+- It isn't always fewer turns. In the site's hold, scramble 3's easiest way takes 17 turns against 12 for two looks.
 
 ## Keep
 
@@ -118,7 +119,7 @@ Bryan: "preserve what is valuable, not just strip features".
 
 - **The route playback.** Bryan: "I love this." It lives in `case.html` (menu name "Editor"), with `masked-editor.js` and `masked-routes.js`, not in `explorer.html`. Press "Three-corner cycle", then Play on a route. Why it works (guess): a flat cube shows every sticker at once, it is one thing on screen, and it starts at once. It becomes the player on the Solve page and the case pages.
 - **264 ms to an algorithm**, against J Perm's 487. Why: speed is what a lookup visitor comes for (guess). Nothing in a.3 to a.5 may add weight to the front page.
-- **Case pages:** several ways per case, each checked, easiest first, with "My way" and "I know this one". Why: every step of a solve can point at one.
+- **Case pages:** several ways per case, each checked, easiest first, with "My way" and "I know this one". Why: solve steps point at them.
 - **Links from solve steps to case pages**, and F2L pages that know which slot. Why: they turn a solve into something to learn from.
 - **Practice** and **Find by stickers.** Why: they cover the case you can't yet do, and the case you can't name.
 - **"Follow with my cube"**, including recovery from a wrong turn. Why: it follows a solve on the cube in your hand. It moves to the Solve page.
@@ -136,7 +137,7 @@ Bryan: "preserve what is valuable, not just strip features".
 | Case names | One per case, the algorithm page's ("Ab perm", "OLL 7") | See Consistency |
 | Turn counts | Face turns everywhere; grip changes named separately | One CFOP solve reads "61 moves" in one spot and "60 turns · 1 grips" in another |
 | Beginner | One solution per cube and one set of 7 step names, on the Solve page's "Beginner, step by step" | Two solutions and two namings today |
-| Method steps | Each plays turns its case page lists, or says it differs | A cuber who follows the link expects the same turns (guess) |
+| Method steps | Merge neighbouring turns, and write each step as its case page does | `U' U'` is two turns where one does; a cuber who follows the link sees other notation (guess: it confuses) |
 | Player | The flat route playback, plus Pause and Back; write `y'`, not `y y y` | Today only Stop |
 | Run results | Lead with turns, not "Compute 1377 ms" | Compute time is about the program, not the solve |
 | Menu | Algorithms · Solve · Practice, with Explorer and Editor in the footer | "Solver", "Explorer" and "Editor" don't say which to open (guess) |
@@ -160,7 +161,7 @@ Bryan: "preserve what is valuable, not just strip features".
 | "Historical native CLI timings" | One scramble per size, on one machine | Not in the README; move the table to `docs/solvers.md` |
 | "Try an experiment" (3 links) | Repeats the Explorer's size menu | Explorer |
 | "20 × 20", "4D hypercube" and "Open current cube" links | They lead away from the cube being solved | Explorer, linked from the footer |
-| `solver.html` itself | Nothing is left on it | Its address redirects to Solve and keeps the part after `#`. Shared and saved links are written as `solver.html#…`; each must still open its cube |
+| `solver.html` itself | Nothing is left on it | Its address redirects to Solve and keeps the part after `#`. Shared and saved links are `solver.html#…` and go where they go today: any size or hypercube to the Explorer, `#walkthrough` to the lesson |
 
 The Explorer and the Editor stay as they are, off the main menu.
 
@@ -171,18 +172,18 @@ For visitor 1, sketched with one real solve.
 1. **Paste the scramble into the front page box.** It is recognized as a scramble. White top, green front is assumed, one click changes it. Enter. ![paste](../evidence/ux/flow-1-paste.png)
 2. **The Solve page opens** with the cube as you should now hold it and the CFOP solve in seven named steps, on one screen. Nothing animates until asked. A switch gives "Beginner, step by step". ![solve](../evidence/ux/flow-2-solve.png)
 3. **Pick a step.** It plays like the route playback, beside the other ways to do it, easiest first. ![step](../evidence/ux/flow-3-step.png)
-4. **At the last layer**, offer one algorithm only when it takes fewer turns than OLL then PLL: "One algorithm finishes this", with both counts. If one on a case page's short list does it, show that first, marked as one to learn; otherwise the easiest by the site's hand-effort score. Else nothing appears. ![finish](../evidence/ux/flow-4-finish.png)
-5. **Keep it:** "Make it mine" or "Practice this case", both already on the case pages.
+4. **At the last layer**, offer one algorithm only when it takes fewer turns than OLL then PLL, both merged: "One algorithm finishes this", with both counts. If one on a case page's short list does it, show that first, marked as one to learn; otherwise the easiest by the site's hand-effort score. Else nothing appears. ![finish](../evidence/ux/flow-4-finish.png)
+5. **Keep it:** "Use this" (then "My way") or "Practice this case", both already on the case pages.
 
 ## What to build
 
 `ux-paths.mjs` and `ux-consistency.mjs` drive `solver.html`, the Explorer's menu link and today's case names, so each stage updates both scripts for the pages it changes. This pass's JSON stays as the "before".
 
-**a.3, the Solve page.** Front box takes a scramble; one screen with hold, cube, CFOP steps, player, Follow with my cube and "Beginner, step by step"; `solver.html` redirects, keeping the part after `#`.
-*Done when* both scripts run to the end; paste and Enter reach seven named steps on the first screen (1440×900), neither wait longer than opening the front page; an old shared link opens its cube; and "Start the guided solve" (today `solver.html#walkthrough`) opens the Beginner lesson.
+**a.3, the Solve page.** Front box takes a scramble; turns are merged; one screen with hold, cube, CFOP steps, player, Follow with my cube and "Beginner, step by step"; `solver.html` redirects, keeping the part after `#`.
+*Done when* both scripts run to the end; paste and Enter reach seven named steps on the first screen (1440×900), neither wait longer than opening the front page; old links to a 3×3, a 20×20 and a hypercube each open their cube; and "Start the guided solve" (today `solver.html#walkthrough`) opens the Beginner lesson.
 
 **a.4, new ways to solve.** The one-algorithm last layer; other ways per step, easiest first; then "paste your own solve", with better ways step by step. That last part needs track c's solve reader (`cube recon`), which is not on main.
 *Done when* `ux-consistency.mjs`, extended to read the finish line, finds it on exactly the scrambles where a published way finishes in fewer turns than two looks, and every sequence shown solves the cube.
 
 **a.5, the rest of the site.** One name per case, one turn count, one Beginner answer, three menu items, the cuts above.
-*Done when* `ux-consistency.mjs` reports no findings for names, counts or Beginner, and a scripted walk through the Cut table reaches every function where it says.
+*Done when* `ux-consistency.mjs` reports no findings for names, counts, turns or Beginner, and a scripted walk through the Cut table reaches every function where it says.
