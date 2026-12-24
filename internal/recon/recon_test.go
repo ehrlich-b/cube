@@ -140,6 +140,10 @@ func rouxDone(t *testing.T, c *cube.Cube) int {
 	best := 0
 	for _, side := range []string{"", "y", "y2", "y'", "z", "z'"} {
 		for _, roll := range []string{"", "x", "x2", "x'"} {
+			// Only a grip that brings the orange center to the left can count.
+			if c.Faces[leftFrom(t, side+" "+roll)][1][1] != cube.Orange {
+				continue
+			}
 			held := copied(c)
 			if err := held.ApplyMoves(parse(t, side+" "+roll)); err != nil {
 				t.Fatal(err)
@@ -151,6 +155,20 @@ func rouxDone(t *testing.T, c *cube.Cube) int {
 		}
 	}
 	return best
+}
+
+// leftFrom is the face whose center a rotation brings to the left.
+func leftFrom(t *testing.T, grip string) cube.Face {
+	t.Helper()
+	home := cube.NewCube(3)
+	turned := after(t, parse(t, grip))
+	for f := range home.Faces {
+		if home.Faces[f][1][1] == turned.Faces[cube.Left][1][1] {
+			return cube.Face(f)
+		}
+	}
+	t.Fatalf("grip %q has no left center", grip)
+	return 0
 }
 
 // rouxDoneHeld counts the steps with the orange block at the left, white down.
@@ -198,7 +216,8 @@ func rouxDoneHeld(c *cube.Cube) int {
 // turn, by the engine's colours.
 func TestGeneratedRoux(t *testing.T) {
 	t.Parallel()
-	for _, r := range readLines[Record](t, "roux-200.jsonl") {
+	records := append(readLines[Record](t, "roux-200.jsonl"), readLines[Record](t, "roux-1000.jsonl")...)
+	for _, r := range records {
 		scramble, solve := parse(t, r.Scramble), parse(t, r.Solve)
 		if !after(t, scramble, solve).IsSolved() {
 			t.Fatalf("solve %d does not solve its scramble", r.ID)
@@ -207,17 +226,21 @@ func TestGeneratedRoux(t *testing.T) {
 			t.Fatalf("solve %d has %d steps, want 6", r.ID, len(r.Steps))
 		}
 		at := 0
+		now := after(t, scramble)
 		for i, s := range r.Steps {
 			if s.Start != at || s.Skip != (s.Start == s.End) {
 				t.Fatalf("solve %d: %s is out of order at %d", r.ID, s.Step, at)
 			}
 			at = s.End
 			for end := s.Start; end < s.End; end++ {
-				if n := rouxDone(t, after(t, scramble, solve[:end])); n > i {
+				if n := rouxDone(t, now); n > i {
 					t.Fatalf("solve %d: %s is finished at %d, recorded at %d", r.ID, s.Step, end, s.End)
 				}
+				if err := now.ApplyMove(solve[end]); err != nil {
+					t.Fatal(err)
+				}
 			}
-			if n := rouxDone(t, after(t, scramble, solve[:s.End])); n <= i {
+			if n := rouxDone(t, now); n <= i {
 				t.Fatalf("solve %d: %s is not finished at %d", r.ID, s.Step, s.End)
 			}
 		}
@@ -241,6 +264,18 @@ func TestGenerateIsRepeatable(t *testing.T) {
 		if !bytes.HasPrefix(want, got.Bytes()) {
 			t.Errorf("%s: the first 10 solves differ from %s", method, file)
 		}
+	}
+	// The 1,000 Roux solves are on a seed of their own.
+	want, err := os.ReadFile(data + "roux-1000.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got bytes.Buffer
+	if err := Generate(&got, "roux", 10, 1224); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(want, got.Bytes()) {
+		t.Error("roux-1000.jsonl: the first 10 solves differ")
 	}
 	if Generate(&bytes.Buffer{}, "zz", 1, 1) == nil || Generate(&bytes.Buffer{}, "cfop", 0, 1) == nil {
 		t.Error("accepted an unknown method or an empty count")
