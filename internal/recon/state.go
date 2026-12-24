@@ -166,13 +166,18 @@ func (s state) solved() bool { return s == identity() }
 
 var brackets = strings.NewReplacer("(", " ", ")", " ", "[", " ", "]", " ", "’", "'", "′", "'", "‘", "'", "`", "'", ",", " ")
 var lowerWide = regexp.MustCompile(`^([0-9]*)([rludfb])(['0-9]*)$`)
+var repeat = regexp.MustCompile(`[)\]](x?[0-9]+)(\s|$)`)
 var comment = regexp.MustCompile(`//[^\n]*`)
 
 // ParseSolve accepts the notation people write solves in: Rw or r, brackets
 // around triggers, and // comments. Comments are dropped, never believed.
 func ParseSolve(text string) ([]cube.Move, error) {
 	var words []string
-	for _, word := range strings.Fields(brackets.Replace(comment.ReplaceAllString(text, " "))) {
+	text = comment.ReplaceAllString(text, " ")
+	if m := repeat.FindStringSubmatch(text); m != nil {
+		return nil, fmt.Errorf("%q after a bracket: write repeated turns out in full, or put a space before a rotation", m[1])
+	}
+	for _, word := range strings.Fields(brackets.Replace(text)) {
 		if m := lowerWide.FindStringSubmatch(word); m != nil {
 			word = m[1] + strings.ToUpper(m[2]) + "w" + m[3]
 		}

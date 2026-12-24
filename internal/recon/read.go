@@ -49,6 +49,8 @@ type Reading struct {
 	Solved bool   `json:"solved"`
 	Tokens int    `json:"tokens"`
 	Steps  []Step `json:"steps"`
+	// Caution says, for a cube left unsolved, which turn may be wrong.
+	Caution string `json:"caution,omitempty"`
 }
 
 const noFit = "fits no CFOP or Roux step"
@@ -73,45 +75,105 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 		return Reading{}, err
 	}
 	reading := Reading{Tokens: len(solve), Solved: all[len(all)-1].state.solved()}
-	cfop, cfopPlan, isCFOP := choose("cfop", all, reading.Solved)
-	roux, rouxPlan, isRoux := choose("roux", all, reading.Solved)
-	// Method and colours are settled by where the cube really stood. Every
-	// finished CFOP first two layers also holds two blocks, and a Roux block
-	// can make a cross by luck, so some solves fit both. Then the reading with
-	// more separate steps holds; if they tie, it is CFOP when the cross stood
-	// before both blocks did.
-	if isRoux && isCFOP {
-		isCFOP = len(cfop.points) > len(roux.points) ||
-			len(cfop.points) == len(roux.points) && cfop.points[0].time() < roux.built(bothBlocks)
-		isRoux = !isCFOP
+	on, found := pick(all, reading.Solved)
+	var changes []mend
+	if !reading.Solved {
+		if changes, err = mends(scramble, solve); err != nil {
+			return Reading{}, err
+		}
 	}
-	// Only then are the turns searched for ends that merging hid.
-	if isCFOP {
-		cfop, _ = readChain(cfopPlan, all, true)
+	// When one change would make the solve end solved, what it was built on is
+	// read from the solve with that change: it is not wrecked anywhere.
+	if len(changes) > 0 {
+		whole, err := changes[0].made(solve)
+		if err != nil {
+			return Reading{}, err
+		}
+		mended, err := moments(scramble, whole)
+		if err != nil {
+			return Reading{}, err
+		}
+		on, found = pick(mended, true)
 	}
-	if isRoux {
-		roux, _ = readChain(rouxPlan, all, true)
+	if found {
+		// Only now are the turns searched for ends that merging hid.
+		var c chain
+		if c, found = readChain(on, all, true); found {
+			reading.Method, reading.Steps = on.method, describe(on, c, all, len(solve))
+		}
 	}
-	switch {
-	case isRoux:
-		reading.Method, reading.Steps = "roux", describe(rouxPlan, roux, all, len(solve))
-	case isCFOP:
-		reading.Method, reading.Steps = "cfop", describe(cfopPlan, cfop, all, len(solve))
-	default:
+	if !found {
 		reading.Steps = []Step{{Step: Unread, End: len(solve), Notes: []string{noFit}}}
+	}
+	if !reading.Solved {
+		reading.doubtUnsolved(changes, len(solve))
 	}
 	return reading, nil
 }
 
-// choose reads the solve under every colour choice of a method and keeps the best.
-func choose(method string, all []moment, solved bool) (best chain, on plan, found bool) {
-	for _, p := range plans(method) {
-		c, ok := readChain(p, all, false)
-		if ok && fits(method, c, solved) && (!found || preferred(method, c, best)) {
-			best, on, found = c, p, true
+// pick settles the method and colours by where the cube really stood. Every
+// finished CFOP first two layers also holds two blocks, and a Roux block can
+// make a cross by luck, so some solves fit both. Then the reading with more
+// separate steps holds; if they tie, it is CFOP when the cross stood before
+// both blocks did. In an unsolved cube a wrong turn may have wrecked everything
+// after it, and later steps may stand there by luck, so there the reading that
+// starts first holds.
+func pick(all []moment, solved bool) (on plan, found bool) {
+	cfop, cfopPlan, isCFOP := choose("cfop", all, solved)
+	roux, rouxPlan, isRoux := choose("roux", all, solved)
+	if isRoux && isCFOP {
+		if solved {
+			isRoux = len(cfop.points) < len(roux.points) ||
+				len(cfop.points) == len(roux.points) && cfop.points[0].time() >= roux.built(bothBlocks)
+		} else {
+			isRoux = sooner(roux, cfop)
 		}
 	}
-	return best, on, found
+	if isRoux {
+		return rouxPlan, true
+	}
+	return cfopPlan, isCFOP
+}
+
+// choose reads the solve under every colour choice of a method and keeps the
+// best. In an unsolved cube two choices that do equally well are no evidence of
+// either, so neither is named.
+func choose(method string, all []moment, solved bool) (best chain, on plan, found bool) {
+	tied := false
+	for _, p := range plans(method) {
+		c, ok := readChain(p, all, false)
+		if !ok || !fits(method, c, solved) {
+			continue
+		}
+		before := sooner
+		if solved {
+			before = func(a, b chain) bool { return preferred(method, a, b) }
+		}
+		switch {
+		case !found || before(c, best):
+			best, on, found, tied = c, p, true, false
+		case !solved && !before(best, c):
+			tied = true
+		}
+	}
+	return best, on, found && !tied
+}
+
+// sooner picks between readings of an unsolved cube: the one whose first step
+// ends first, then the one with more steps, then whichever ends a step first.
+func sooner(a, b chain) bool {
+	if x, y := a.points[0].time(), b.points[0].time(); x != y {
+		return x < y
+	}
+	if len(a.points) != len(b.points) {
+		return len(a.points) > len(b.points)
+	}
+	for i := range a.points {
+		if x, y := a.points[i].time(), b.points[i].time(); x != y {
+			return x < y
+		}
+	}
+	return false
 }
 
 // built is when the given parts first stood together, or never.
@@ -536,7 +598,10 @@ func (w *writer) finish() {
 				continue
 			}
 			if !solvedButTop(view(m.state, w.plan.hold)) {
-				break
+				if w.at.state.solved() {
+					break // whatever follows is no part of the PLL
+				}
+				continue // a turn made and taken back before the closing one
 			}
 			topped = topped || !m.state.solved()
 			if m.state.solved() {
@@ -549,9 +614,13 @@ func (w *writer) finish() {
 			last.Notes = append(last.Notes, "ends with a top turn")
 		}
 	}
+	end := w.all[len(w.all)-1]
+	if last.Step == PLL && !end.state.solved() && !w.at.state.solved() && solvedButTop(view(end.state, w.plan.hold)) {
+		last.End, last.Shared, w.at = w.tokens, false, end // top turns that never met the rest
+	}
 	if w.at.token == w.tokens {
 		if last.Step == PLL && !w.at.state.solved() {
-			last.Notes = append(last.Notes, "stops one top turn short")
+			last.Notes = append(last.Notes, shortNote)
 		}
 		return
 	}

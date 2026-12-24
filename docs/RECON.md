@@ -146,6 +146,33 @@ its end. For each choice, and then between choices:
 Every CFOP first two layers contains two blocks, and a Roux block can make a
 stray cross by luck. This is what tells them apart.
 
+That is for a solve that ends solved. An unsolved one is read differently; see
+[Wrong turns](#wrong-turns).
+
+## Wrong turns
+
+One wrong turn wrecks everything after it, and in the wreckage a cross or a
+block can stand by luck. So when the cube is not solved at the end:
+
+1. The reader looks for one change that would make the solve end solved: a turn
+   made another way, left out, or added. It tries every place, and checks the
+   end state only.
+2. If there is one, the method and colours are read from the solve *with* that
+   change. The steps are still those of the turns as written. The reader says
+   which turn may be wrong, and any step that ends after it carries a caution.
+   If no step ended before it, no step is named.
+3. If there is none, nothing vouches for the later steps. The reading whose first
+   step ends first wins, then the one with more steps. Two that do equally well
+   are both dropped. The reader warns that steps after a wrong turn may stand by
+   luck, or, when only one step is named, that one step does not show the method.
+
+A PLL that stops one top turn short needs none of this and gets its own note.
+
+Solve 281 of `cfop-2000.jsonl` with turn 7 made `R'` instead of `R` reads as
+`cross white` for turns 1 to 6 and `unread` from there, with "turn 7 (R') may be
+wrong: with R there the solve would end solved". A yellow cross also stands at
+turn 68. It is not named.
+
 ## Merged turns
 
 People leave out turns that cancel. `… R'` then `R2 …` is written `R`, so the
@@ -203,8 +230,8 @@ reader then names the two steps.
 ## When no step fits
 
 - **The whole solve:** one step called `unread`, with "fits no CFOP or Roux
-  step". This is the answer for other methods, computer solutions and stray
-  turns. A solve that ends solved must also show its steps at separate moments:
+  step". This is the answer for other methods, complete computer solutions and
+  stray turns. A solve that ends solved must also show its steps at separate moments:
   - CFOP: at most two pairs with the cross, at most two at any later moment, and
     at least two moments that add pairs.
   - Roux: the first block before the second, corners and edges not both finished
@@ -214,6 +241,8 @@ reader then names the two steps.
   nothing, they are `unread`, with "no step finishes in these turns". They are
   not named after what they look like the start of. Turns made after the cube
   was solved are `unread` too.
+- **Another method, stopped early:** a block or a cross that stood is named,
+  because it did stand, with the warning that one step does not show the method.
 - **A case:** if the state is not one of the known cases, the step has no case.
 - **One top turn short:** PLL keeps its name and the note says the turn is missing.
 
@@ -431,6 +460,12 @@ F2L names are not part of the count; they are checked apart, below.
   from the name in the file. The reader names the case where the step starts;
   the file has the case the solver looked up after its set-up turns (`case_at`).
 - 40 Kociemba solutions and 500 scrambles simply undone all come back `unread`.
+  So do the 40 with their last turn left off. With two or three left off, 22 of
+  the 40 have one block or cross named, always with the warning.
+- One wrong turn put into 400 solves in three ways gives 1,167 unsolved ones.
+  Where a step ended before the wrong turn (1,038), every such step is kept. In
+  the other 129 no step is named. With two wrong turns, 251 of 252
+  solves keep every step before the first one.
 
 These solves are cleaner than a person's. They have no wrong turns and few
 partial steps, so expect less on real solves. The hand-built file covers those

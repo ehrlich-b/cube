@@ -600,6 +600,166 @@ func TestOtherMethodsAreRefused(t *testing.T) {
 	}
 }
 
+// One wrong turn must not cost the steps finished before it. Each solve here
+// gets one token turned the other way, swapped for another face, or dropped.
+// The reader must keep every earlier step, find the place, and warn on every
+// step it names after it.
+func TestWrongTurnKeepsEarlierSteps(t *testing.T) {
+	t.Parallel()
+	broken, kept, refused := 0, 0, 0
+	twice, twiceKept := 0, 0 // with a second wrong turn no single change helps
+	for _, file := range []string{"cfop-2000.jsonl", "roux-200.jsonl"} {
+		for _, r := range readLines[Record](t, file)[:200] {
+			for kind := 0; kind < 4; kind++ {
+				random := rand.New(rand.NewPCG(11, uint64(r.ID*3+kind)))
+				scramble, solve := parse(t, r.Scramble), parse(t, r.Solve)
+				n := random.IntN(len(solve))
+				for solve[n].Double || strings.ContainsAny(solve[n].String(), "xyz") {
+					n = random.IntN(len(solve))
+				}
+				switch kind {
+				case 0:
+					solve[n].Clockwise = !solve[n].Clockwise
+				case 1:
+					solve[n] = parse(t, []string{"U", "R", "F", "L", "B", "D"}[random.IntN(6)])[0]
+				case 2:
+					solve = slices.Delete(solve, n, n+1)
+				case 3:
+					other := n + 1 + random.IntN(len(solve)-n)
+					if other == len(solve) || solve[other].Double {
+						continue
+					}
+					solve[n].Clockwise, solve[other].Clockwise = !solve[n].Clockwise, !solve[other].Clockwise
+				}
+				if after(t, scramble, solve).IsSolved() {
+					continue // the same turn again
+				}
+				if kind < 3 {
+					broken++
+				}
+				got, err := Read(scramble, solve)
+				if err != nil {
+					t.Fatal(err)
+				}
+				short := slices.Contains(got.Steps[len(got.Steps)-1].Notes, shortNote)
+				if kind < 3 && !short && !strings.Contains(got.Caution, "the solve would end solved") && n < len(solve) { // a turn dropped off the end is only an unfinished solve
+					t.Errorf("%s solve %d, turn %d: the place is not found: %q", file, r.ID, n+1, got.Caution)
+				}
+				if kind == 0 && !short && !strings.Contains(got.Caution, fmt.Sprintf("turn %d (", n+1)) {
+					t.Errorf("%s solve %d: turn %d reversed, reader says %s", file, r.ID, n+1, got.Caution)
+				}
+				good, done := true, 0
+				for i, want := range r.Steps {
+					if want.End > n {
+						break
+					}
+					done++
+					if i >= len(got.Steps) {
+						good = false
+						break
+					}
+					s := got.Steps[i]
+					good = good && got.Method == r.Method && s.Step == want.Step && s.Start == want.Start && s.End == want.End && s.Skip == want.Skip
+				}
+				if kind == 3 {
+					twice += btoi(done > 0)
+					twiceKept += btoi(done > 0 && good)
+					if got.Method != "" && got.Caution == "" && !short {
+						t.Errorf("%s solve %d, two wrong turns: no caution", file, r.ID)
+					}
+					continue
+				}
+				if done == 0 {
+					refused += btoi(got.Method == "")
+				} else if good {
+					kept++
+				} else {
+					t.Errorf("%s solve %d, turn %d, kind %d:\n%s", file, r.ID, n+1, kind, got.Text(solve))
+				}
+				for i, s := range got.Steps {
+					if i >= done && s.Step != Unread && s.End > n+1 && s.Caution == "" && !short {
+						t.Errorf("%s solve %d, turn %d: %s at %d has no caution", file, r.ID, n+1, s.Step, s.End)
+					}
+				}
+			}
+		}
+	}
+	t.Logf("%d solves with one wrong turn: %d keep every step before it, %d had none and are refused", broken, kept, refused)
+	t.Logf("%d solves with two: %d keep every step before the first", twice, twiceKept)
+	if kept+refused != broken || twiceKept*100 < twice*98 {
+		t.Error("finished steps were lost to a later wrong turn")
+	}
+}
+
+// Turns that close the solve belong to the PLL, whatever was made and taken
+// back before them, and a repeat after a bracket is refused, not misread.
+func TestClosingTurnsAndRepeats(t *testing.T) {
+	records := readLines[Record](t, "cfop-2000.jsonl")
+	last := func(id int, change func([]cube.Move) []cube.Move) (Step, int) {
+		solve := change(parse(t, records[id-1].Solve))
+		got, err := Read(parse(t, records[id-1].Scramble), solve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Steps[len(got.Steps)-1], len(solve)
+	}
+	for _, id := range []int{33, 871, 1591} {
+		s, n := last(id, func(m []cube.Move) []cube.Move { return slices.Insert(m, len(m)-1, parse(t, "D D'")...) })
+		if s.Step != PLL || s.End != n {
+			t.Errorf("solve %d with D D' before its last turn ends in %+v", id, s)
+		}
+	}
+	s, n := last(13, func(m []cube.Move) []cube.Move { return m[:len(m)-1] })
+	if s.Step != PLL || s.End != n || !slices.Contains(s.Notes, shortNote) {
+		t.Errorf("solve 13 without its last turn ends in %+v", s)
+	}
+	s, n = last(13, func(m []cube.Move) []cube.Move { return append(m, parse(t, "R R'")...) })
+	if s.Step != Unread || s.End != n {
+		t.Errorf("turns after the cube was solved are read as %+v", s)
+	}
+	for _, text := range []string{"(R U R' U')2", "(R U R' U')x2", "[R U]3 F"} {
+		if _, err := ParseSolve(text); err == nil {
+			t.Errorf("%s is accepted", text)
+		}
+	}
+	if m := parse(t, "(R U R' U') x2 (F)"); len(m) != 6 {
+		t.Errorf("a rotation after a bracket is lost: %v", m)
+	}
+}
+
+// A computer solution short of its last turns may stand with a block or a
+// cross. That much is true and is named, but never as a method shown.
+func TestUnfinishedComputerSolutions(t *testing.T) {
+	t.Parallel()
+	solver, err := cube.GetSolver("kociemba")
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := [4]int{}
+	for i := 0; i < 40; i++ {
+		scramble := parse(t, randomScramble(rand.New(rand.NewPCG(98, uint64(i)))))
+		result, err := solver.Solve(after(t, scramble))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for less := 1; less <= 3; less++ {
+			solve := result.Solution[:len(result.Solution)-less]
+			got, err := Read(scramble, solve)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Method == "" {
+				continue
+			}
+			named[less]++
+			if len(got.Steps) > 1 && got.Steps[1].Step != Unread || !strings.Contains(got.Caution, "does not show the method") {
+				t.Errorf("%s | %s\n%s%s", cube.FormatMoves(scramble), cube.FormatMoves(solve), got.Text(solve), got.Caution)
+			}
+		}
+	}
+	t.Logf("of 40, with 1, 2 or 3 turns left off, %v have one step named", named[1:])
+}
+
 // Hard is a solve built by hand to sit on an edge of the rule.
 type Hard struct {
 	ID       int      `json:"id"`

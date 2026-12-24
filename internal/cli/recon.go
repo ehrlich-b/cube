@@ -64,7 +64,9 @@ var reconCmd = &cobra.Command{
 	Short: "Name each step of a CFOP or Roux solve",
 	Long: `Read a scramble and the turns that followed, and say where each step starts and
 ends and which known case it began from. The rule is in docs/RECON.md. Turns no
-step explains are marked "unread"; the reader never guesses a name.`,
+step explains are marked "unread". If the cube is not solved at the end, a
+wrong turn can leave later steps standing by luck; the reader then says which
+turn may be wrong, when changing one would solve the cube.`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		reading, err := recon.ReadText(args[0], args[1])
@@ -81,6 +83,9 @@ step explains are marked "unread"; the reader never guesses a name.`,
 		fmt.Fprint(cmd.OutOrStdout(), reading.Text(solve))
 		if !reading.Solved {
 			fmt.Fprintln(cmd.OutOrStdout(), "The cube is not solved at the end.")
+			if reading.Caution != "" {
+				fmt.Fprintln(cmd.OutOrStdout(), "CAUTION: "+reading.Caution)
+			}
 		}
 		return nil
 	},
