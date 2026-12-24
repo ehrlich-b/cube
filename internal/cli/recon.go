@@ -109,9 +109,18 @@ turn may be wrong, when changing one would solve the cube.`,
 			}
 			cmd.SilenceUsage = true // a mistake in the turns needs no usage text
 			hold, _ := cmd.Flags().GetString("hold")
+			better, err := betterFlags(cmd)
+			if err != nil {
+				return err
+			}
 			reading, err := recon.ReadText(hold, scramble, turns)
 			if err != nil {
 				return err
+			}
+			if better.on {
+				if err := reading.Improve(better.limit); err != nil {
+					return err
+				}
 			}
 			if asJSON, _ := cmd.Flags().GetBool("json"); asJSON {
 				return json.NewEncoder(cmd.OutOrStdout()).Encode(reading)
@@ -129,6 +138,9 @@ turn may be wrong, when changing one would solve the cube.`,
 				fmt.Fprintln(out)
 			}
 			printDoubts(out, reading)
+			if better.on {
+				fmt.Fprintln(out, better.said())
+			}
 			return nil
 		},
 	}
@@ -137,6 +149,7 @@ turn may be wrong, when changing one would solve the cube.`,
 	cmd.Flags().String("hold", recon.DefaultHold, "Top and front colours the scramble was made with; white-green for competition scrambles")
 	cmd.Flags().Bool("json", false, "Write the reading as JSON; with --file, one object a line")
 	cmd.Flags().String("file", "", "A timer's export or a scramble<TAB>solution list: read every solve in it")
+	addBetterFlags(cmd)
 	return cmd
 }
 
@@ -183,6 +196,10 @@ func reconFile(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 || cmd.Flags().Changed("scramble") || cmd.Flags().Changed("solve") {
 		return fmt.Errorf("give --file alone, without --scramble, --solve or arguments")
 	}
+	better, err := betterFlags(cmd)
+	if err != nil {
+		return err
+	}
 	cmd.SilenceUsage = true
 	path, _ := cmd.Flags().GetString("file")
 	file, err := os.Open(path)
@@ -210,8 +227,8 @@ func reconFile(cmd *cobra.Command, args []string) error {
 		fmt.Fprintf(out, "Read as a %s. Colours are for scrambles made with %s on top and %s in front; --hold changes that.\n", format, top, front)
 	}
 	read, none, failed := 0, 0, 0
-	for _, e := range entries {
-		reading, err := recon.ReadEntry(hold, e)
+	var sum recon.Summary
+	err = readEntries(hold, entries, better, func(e recon.Entry, reading *recon.Reading, err error) error {
 		switch {
 		case err != nil:
 			failed++
@@ -219,6 +236,13 @@ func reconFile(cmd *cobra.Command, args []string) error {
 			none++
 		default:
 			read++
+			if better.summary {
+				sum.Add(reading)
+				return nil
+			}
+		}
+		if better.summary {
+			return nil
 		}
 		if asJSON {
 			line := fileSolve{Solve: e.Number, Session: e.Session, Time: e.Time, Reading: reading}
@@ -230,7 +254,7 @@ func reconFile(cmd *cobra.Command, args []string) error {
 			if err := json.NewEncoder(out).Encode(line); err != nil {
 				return err
 			}
-			continue
+			return nil
 		}
 		heading := fmt.Sprintf("Solve %d", e.Number)
 		if e.Session != "" {
@@ -257,12 +281,26 @@ func reconFile(cmd *cobra.Command, args []string) error {
 			}
 			printDoubts(out, *reading)
 		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	summary := fmt.Sprintf("%d solves: %d read, %d with no turns recorded", len(entries), read, none)
 	if failed > 0 {
 		summary += fmt.Sprintf(", %d could not be read", failed)
 	}
-	if !asJSON {
+	switch {
+	case better.summary && asJSON:
+		if err := json.NewEncoder(out).Encode(sum); err != nil {
+			return err
+		}
+	case better.summary:
+		fmt.Fprint(out, "\n"+sum.Text()+"\n"+summary+"\n")
+	case !asJSON:
+		if better.on {
+			fmt.Fprintln(out, "\n"+better.said())
+		}
 		fmt.Fprintf(out, "\n%s\n", summary)
 	}
 	if failed > 0 || read == 0 {

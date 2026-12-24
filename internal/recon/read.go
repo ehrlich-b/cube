@@ -51,6 +51,12 @@ type Step struct {
 	CaseName string   `json:"case_name,omitempty"` // as the site titles it, such as Sune or T perm
 	Cases    []string `json:"cases,omitempty"`     // a pair: every case it stood in at rest, in order
 	Link     string   `json:"link,omitempty"`      // the site's page for the case, if it has one
+	Better   *Better  `json:"better,omitempty"`    // shorter ways to do it, after Improve
+
+	// Where the cube stood as the step began and ended, and every part that
+	// stood or had been finished at its end.
+	from, to moment
+	done     parts
 }
 
 // Reading is what the reader says about a whole solve.
@@ -65,6 +71,10 @@ type Reading struct {
 	// Caution says, for a cube left unsolved, which turn may be wrong, and
 	// whether any end had to be worked out from merged turns.
 	Caution string `json:"caution,omitempty"`
+
+	// What was read, and the colours it was read as built on.
+	scramble, solve []cube.Move
+	on              plan
 }
 
 const noFit = "fits no CFOP or Roux step"
@@ -102,7 +112,7 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 	if err != nil {
 		return Reading{}, err
 	}
-	reading := Reading{Tokens: len(solve), Solved: all[len(all)-1].state.solved()}
+	reading := Reading{Tokens: len(solve), Solved: all[len(all)-1].state.solved(), scramble: scramble, solve: solve}
 	on, found := pick(all, reading.Solved)
 	var changes []mend
 	if !reading.Solved {
@@ -127,7 +137,7 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 		// Only now are the turns searched for ends that merging hid.
 		var c chain
 		if c, found = readChain(on, all, true); found {
-			reading.Method, reading.Steps = on.method, describe(on, c, all, len(solve))
+			reading.Method, reading.Steps, reading.on = on.method, describe(on, c, all, len(solve)), on
 		}
 	}
 	if !found {
@@ -396,6 +406,7 @@ type writer struct {
 // add closes a step at the given moment, starting where the last one ended.
 func (w *writer) add(s Step, end moment) {
 	s.Start, s.End, s.Shared, s.Cancelled = w.at.token, end.token, end.inside, end.undone
+	s.from, s.to = w.at, end
 	if end.inside {
 		s.End++
 	}
@@ -405,7 +416,7 @@ func (w *writer) add(s Step, end moment) {
 
 // skip records a step that was already done when the last one ended.
 func (w *writer) skip(name string) {
-	w.steps = append(w.steps, Step{Step: name, Start: w.at.token, End: w.at.token, Skip: true})
+	w.steps = append(w.steps, Step{Step: name, Start: w.at.token, End: w.at.token, Skip: true, from: w.at, to: w.at})
 }
 
 // between lists the moments the solve really stood at from the step's start
@@ -460,7 +471,15 @@ func (w *writer) cfop(c chain) {
 			}
 		}
 		w.doubt(from, step, done, point.done, i == 0)
+		w.stood(step, point.done)
 		done = point.done
+	}
+}
+
+// stood notes on each step from the given one which parts stood when it ended.
+func (w *writer) stood(step int, done parts) {
+	for ; step < len(w.steps); step++ {
+		w.steps[step].done = done
 	}
 }
 
@@ -714,6 +733,7 @@ func (w *writer) roux(c chain) {
 			}
 		}
 		w.doubt(from, step, done, point.done, i == 0)
+		w.stood(step, point.done)
 		done = point.done
 	}
 }
@@ -744,7 +764,7 @@ func (w *writer) finish() {
 			}
 			topped = topped || !m.state.solved()
 			if m.state.solved() {
-				last.End, w.at = m.token, m
+				last.End, last.to, w.at = m.token, m, m
 				last.Shared = false
 				ended = true
 			}
@@ -755,7 +775,7 @@ func (w *writer) finish() {
 	}
 	end := w.all[len(w.all)-1]
 	if last.Step == PLL && !end.state.solved() && !w.at.state.solved() && solvedButTop(view(end.state, w.plan.hold)) {
-		last.End, last.Shared, w.at = w.tokens, false, end // top turns that never met the rest
+		last.End, last.Shared, last.to, w.at = w.tokens, false, end, end // top turns that never met the rest
 	}
 	if w.at.token == w.tokens {
 		if last.Step == PLL && !w.at.state.solved() {
@@ -846,6 +866,9 @@ func (r Reading) Text(solve []cube.Move) string {
 			out.WriteString(" | " + strings.Join(notes, "; "))
 		}
 		out.WriteByte('\n')
+		if s.Better != nil {
+			out.WriteString(s.Better.text(s))
+		}
 	}
 	return out.String()
 }

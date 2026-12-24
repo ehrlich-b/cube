@@ -148,7 +148,10 @@ func buildPublished() (string, error) {
 			if metric == 1 {
 				a[0], a[1], z[0], z[1] = a[1], a[0], z[1], z[0]
 			}
-			if c := slices.Compare(a[:], z[:]); c < 0 || c == 0 && w.moves < old.moves {
+			// Among equals the page's first algorithm stands for them all.
+			c := slices.Compare(a[:], z[:])
+			first, was := w.tier == tierLead, old.tier == tierLead
+			if c < 0 || c == 0 && (first && !was || first == was && w.moves < old.moves) {
 				b[metric] = &w
 			}
 		}
