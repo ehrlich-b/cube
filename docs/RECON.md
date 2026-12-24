@@ -250,6 +250,32 @@ This cuts both ways. A last pair inserted to force an OLL skip can be
 turn-for-turn the same as an insertion and an OLL with a cancelled turn. The
 reader then names the two steps.
 
+## Turns made and taken straight back
+
+People turn a layer and turn it back, or try two turns and undo both. Those
+turns change nothing, but they are read like any other:
+
+- **A result that stands among them has stood.** The cube was really there, so
+  the step ends there, which can be a turn or two before the turn meant to finish it.
+- **No merged end is looked for among them.** Turns taken back and turns merged
+  away are opposites; a hidden moment there would be a state nobody stood in.
+- **What they broke is not held against a reading**, and the reader looks past
+  them for what comes next.
+
+A single extra turn that is never taken back is a [wrong turn](#wrong-turns).
+
+## What each step gives
+
+Besides its bounds, a step has its `moves` as written and its `turns`: the
+tokens that are not rotations, a slice or wide turn counting one. A turn shared
+by two steps is counted by the later one, so the steps add up to the solve.
+`case` is the standard number and `case_name` the site's title for an OLL or PLL
+case, which also has a `link` to its page.
+
+The site's data has F2L-1 to F2L-23 only, and there are no F2L or CMLL pages.
+A pair that starts as F2L-24 to F2L-41 keeps that number, and the line adds
+`then F2L-n`, the first listed case it reached. `cases` lists all it stood in.
+
 ## When no step fits
 
 - **The whole solve:** one step called `unread`, with "fits no CFOP or Roux
@@ -447,6 +473,7 @@ solver, with each step's bounds and case taken from the solver, not the reader:
 ```bash
 go run ./cmd/cube gen-solves --method cfop --count 2000 --seed 1223 --out testdata/recon/cfop-2000.jsonl
 go run ./cmd/cube gen-solves --method roux --count 200 --seed 1223 --out testdata/recon/roux-200.jsonl
+go run ./cmd/cube gen-solves --method roux --count 1000 --seed 1224 --out testdata/recon/roux-1000.jsonl
 ```
 
 The repo has no Roux solver, so the generator has a small one for this purpose.
@@ -465,6 +492,7 @@ F2L names are not part of the count; they are checked apart, below.
 | --- | --- |
 | `cfop-2000.jsonl` | 2,000 of 2,000 |
 | `roux-200.jsonl` | 200 of 200 |
+| `roux-1000.jsonl`, a seed the rule was not written on | 1,000 of 1,000 |
 | CFOP, seed 79, 2,000 solves not used while writing the rule | 2,000 |
 | Roux, seed 79, 2,000 solves not used while writing the rule | 1,999 |
 | `cfop-2000.jsonl` with cancelling turns merged | 1,953 of 2,000 |
@@ -495,6 +523,33 @@ F2L names are not part of the count; they are checked apart, below.
   Where a step ended before the wrong turn (1,038), every such step is kept. In
   the other 129 no step is named. With two wrong turns, 251 of 252
   solves keep every step before the first one.
+
+Step by step, `go test ./internal/recon/ -run TestGenerated -v` finds the true
+start, end and case in all 13,988 steps of `cfop-2000.jsonl` and all 6,000 of
+`roux-1000.jsonl`. Two notes on what "true" means there:
+
+- The F2L record names the case the solver looked up *after* its set-up turns. It
+  equals the reader's name for 6,098 of 7,988 pairs. The other 1,890 start as
+  F2L-24 to F2L-41: the engine confirms that case at the start of the step, and
+  the recorded case is among those the pair then reaches.
+- The Roux record has no CMLL case. The test takes it from the engine, by which
+  of OLL-21 to OLL-27 untwists the corners.
+
+Noise: one to three places in each of 500 CFOP and 500 Roux solves got a turn and
+its undoing (`X X'`), a pointless top turn (`U U'`) or two undone turns
+(`X Y Y' X'`). Truth for these is the first turn at which the engine shows the
+step's result, since noise can finish a step early. With each kind in all 1,000
+solves (`RECON_NOISE=all`), every solve of every kind is read fully right. One
+extra `U` never taken back leaves the cube unsolved:
+
+- CFOP: the place is named, or the solve is said to stop one turn short, in 495
+  of 500. No earlier step is lost. In 2 a later step has no caution of its own,
+  though the reading as a whole says a turn may be missing.
+- Roux: the place is named in 492 of 500, and 2 lose a step finished before the
+  extra turn, with a caution naming the turn before it.
+
+Every case named in these readings is on the cube at that moment, checked on the
+engine with none of the reader's code.
 
 These solves are cleaner than a person's. They have no wrong turns and few
 partial steps, so expect less on real solves. The hand-built file covers those

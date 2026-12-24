@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/ehrlich-b/cube/internal/cube"
@@ -40,12 +41,18 @@ func readLines[T any](t *testing.T, name string) (out []T) {
 	return out
 }
 
+var parsed sync.Map // the tests parse the same short texts many thousands of times
+
 func parse(t *testing.T, text string) []cube.Move {
 	t.Helper()
+	if moves, ok := parsed.Load(text); ok {
+		return slices.Clone(moves.([]cube.Move))
+	}
 	moves, err := ParseSolve(text)
 	if err != nil {
 		t.Fatalf("%q: %v", text, err)
 	}
+	parsed.Store(text, slices.Clone(moves))
 	return moves
 }
 
@@ -71,20 +78,50 @@ func copied(c *cube.Cube) *cube.Cube {
 	return out
 }
 
+// uprightGrips has, for the faces that hold the yellow and blue centers, the
+// rotation that brings them to the top and front.
+var uprightGrips = sync.OnceValue(func() map[[2]cube.Face]string {
+	home := cube.NewCube(3)
+	source := func(colour cube.Color) cube.Face {
+		for f := range home.Faces {
+			if home.Faces[f][1][1] == colour {
+				return cube.Face(f)
+			}
+		}
+		return 0
+	}
+	out := map[[2]cube.Face]string{}
+	for _, roll := range []string{"", "x", "x2", "x'", "z", "z'"} {
+		for _, spin := range []string{"", "y", "y2", "y'"} {
+			turned := cube.NewCube(3)
+			moves, err := cube.ParseMoves(roll + " " + spin)
+			if err != nil || turned.ApplyMoves(moves) != nil {
+				panic("no such grip")
+			}
+			out[[2]cube.Face{source(turned.Faces[cube.Up][1][1]), source(turned.Faces[cube.Front][1][1])}] = roll + " " + spin
+		}
+	}
+	return out
+})
+
 // upright turns a solver cube back to yellow top, blue front.
 func upright(t *testing.T, c *cube.Cube) *cube.Cube {
 	t.Helper()
-	for _, roll := range []string{"", "x", "x2", "x'", "z", "z'"} {
-		for _, spin := range []string{"", "y", "y2", "y'"} {
-			held := copied(c)
-			held.ApplyMoves(parse(t, roll+" "+spin))
-			if held.Faces[cube.Up][1][1] == cube.Yellow && held.Faces[cube.Front][1][1] == cube.Blue {
-				return held
-			}
+	var faces [2]cube.Face
+	for f := range c.Faces {
+		switch c.Faces[f][1][1] {
+		case cube.Yellow:
+			faces[0] = cube.Face(f)
+		case cube.Blue:
+			faces[1] = cube.Face(f)
 		}
 	}
-	t.Fatal("no such grip")
-	return nil
+	held := copied(c)
+	held.ApplyMoves(parse(t, uprightGrips()[faces]))
+	if held.Faces[cube.Up][1][1] != cube.Yellow || held.Faces[cube.Front][1][1] != cube.Blue {
+		t.Fatal("no such grip")
+	}
+	return held
 }
 
 // The truth is checked with the engine's own step tests: every solve ends
