@@ -495,7 +495,71 @@ algorithms, by page and by what they solve. It is made from the site's files by
 `RECON_UPDATE=1 go test ./internal/recon -run TestPublishedMatchesSite`, and
 that test fails when the two no longer agree.
 
-RESULTS
+**How it is tested.** `go test ./internal/recon/ -run TestBetter -v` judges every
+suggestion with the engine's cube: it replays the scramble, your turns up to the
+step and the suggestion, and expects the state your turns reached, or one with
+that step done and the earlier ones intact. It counts the turns again from the
+text and looks up each published algorithm in the site's files. It runs on 300
+CFOP and 100 Roux solves made for it, on merged turns, other grips, crosses of
+all six colours and turns wasted on purpose, and checks that it notices a broken
+suggestion.
+
+### What it adds up to
+
+`cube recon --file testdata/recon/cfop-2000.jsonl --better --summary`, mean face
+turns (HTM) a step, as done and with the best suggestion for that step:
+
+| Step | Solves' own | With the best suggestion | Steps with a shorter one |
+| --- | --- | --- | --- |
+| cross | 5.79 | 5.79 | 0% |
+| pair | 9.20 | 6.05 | 87.5% |
+| OLL | 10.92 | 9.30 | 63.2% |
+| PLL | 13.73 | 11.71 | 64.7% |
+
+How often each kind of suggestion is there to take (a step can have several):
+
+| Step | page's lead | other known | computer-found | search |
+| --- | --- | --- | --- | --- |
+| pair (of 7,988) | 3,051 | 2,956 | — | 6,993 |
+| OLL (of 2,000) | 401 | 623 | 470 | — |
+| PLL (of 2,000) | 61 | 881 | 1,163 | — |
+
+The last layer of the 1,962 solves with both an OLL and a PLL, mean HTM. These
+are alternatives:
+
+| Last layer | HTM |
+| --- | --- |
+| as done | 24.89 |
+| best OLL, then best PLL | 21.18 |
+| or one known algorithm, where shorter (there is one for 40 solves, 2.0%) | 20.97 |
+| or a computer-found one, where shorter (any listed one for 1,247, 63.6%) | 16.08 |
+
+So the large one-look saving is almost all computer-found. Those sequences are
+also hard to learn: 991 different ones cover the 1,214 layers where they beat
+every known option, and the 20 most frequent cover 63 of them (5.2%).
+
+A second seed (4242, 2,000 new solves) gives the same picture: pairs 9.20 to
+6.05, OLL 10.97 to 9.24, PLL 13.74 to 11.73, one look known for 1.9%.
+
+**Read these with the generator in mind.** Its crosses are already shortest, so
+0% of them improve, and its last layers come from this repo's own database. In
+the hand-built solves 31 of 48 crosses can be shortened. Roux over
+`roux-1000.jsonl`: CMLL goes from 12.73 to 9.26 HTM (88% shorter), 5.6% of
+second blocks are shortened, and first blocks and the last six edges hardly ever,
+because that generator already makes them shortest.
+
+**Savings do not carry over in full, in either direction.** Taking the suggested
+OLL and then solving the PLL it leaves by its page's lead (382 solves) saves 2.06
+turns over the two steps, where the OLL step alone saves 2.54. Taking the
+suggested last pair and then both layers by their pages' leads (497 solves)
+saves 3.86 turns, where the pair alone saves 3.35; part of that is the leads
+being shorter than the solver's last layer.
+
+**The limits.** Of 1,999 pair searches without a depth cap, the shortest is
+within 7 turns for 94.1%, 8 for 99.4% and 10 for 99.95%; 95.9% finished within
+100 ms, 98.9% within 300 ms and 99.75% within 1 s, on a machine with a load
+above 70. So 10 turns and 1 s lose very little. One single solve with `--better`
+takes a median 0.2 to 0.6 s there.
 
 ## Worked examples
 
