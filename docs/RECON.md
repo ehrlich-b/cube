@@ -293,8 +293,8 @@ Solve 21 of `cfop-2000.jsonl`, with its cancelling turns merged, is OLL-5 and
 then PLL-Gd. The reading loses the PLL and says so:
 
 ```
-34-54 | oll OLL-5 Left Square | F R U R' U' F' L F U F' L' B2 Uw' B U' B' U B' Uw B2 | 20 turns | looks: OLL-5, then OLL-45; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with oll done and PLL-Gd to do
-54-54 | pll (skip) | 0 turns | CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with oll done and PLL-Gd to do
+34-54 | oll OLL-5 Left Square | F R U R' U' F' L F U F' L' B2 Uw' B U' B' U B' Uw B2 | 20 HTM, 20 STM | looks: OLL-5, then OLL-45; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with oll done and PLL-Gd to do
+54-54 | pll (skip) | 0 HTM, 0 STM | CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with oll done and PLL-Gd to do
 ```
 
 **The same steps, one ended elsewhere.** The written turns also pass through
@@ -326,9 +326,19 @@ A single extra turn that is never taken back is a [wrong turn](#wrong-turns).
 
 ## What each step gives
 
-Besides its bounds, a step has its `moves` as written and its `turns`: the
-tokens that are not rotations, a slice or wide turn counting one. A turn shared
-by two steps is counted by the later one, so the steps add up to the solve.
+Besides its bounds, a step has its `moves` as written and two turn counts, since
+cubers count slices differently:
+
+- **HTM** (half-turn metric, or face turns): a turn of one face, by any amount,
+  is one. A slice is two faces, so `M` or `M2` is 2.
+- **STM** (slice-turn metric): a slice is one.
+
+In both, a wide turn is one and a rotation is none, and a numbered turn of all
+three layers (`3Rw`) is a rotation. Turns count as written: `R R` is 2 and `R L'`
+is 2 in both. A turn shared by two steps is counted by the later one, so the
+steps add up to the solve, whose totals are `htm` and `stm` in the reading and
+a `Total` line after the steps in the text output.
+
 `case` is the standard number and `case_name` the site's title for an OLL or PLL
 case. F2L, OLL and PLL cases have a `link` to their page; an F2L link opens the
 pair's own slot when the cross is white. CMLL has no pages.
@@ -367,162 +377,162 @@ and any notes. A test checks every block against the reader.
 A cross with a pair already joined, four pairs, and one OLL look. The PLL algorithm stood at a second case half-way, so it took two looks. The last `U'` closes the PLL step.
 
 ```recon cfop-2000 48
-0-7 | cross white | B' D2 L' F' D L B | 7 turns | green-orange pair already joined
-7-10 | pair blue-orange F2L-3 | L' U' L | 3 turns
-10-14 | pair green-orange F2L-1 | U L U' L' | 4 turns
-14-22 | pair green-red F2L-14 | U' B U' B' U B U B' | 8 turns
-22-30 | pair blue-red F2L-17 | U' R U2 R' U' R U R' | 8 turns
-30-41 | oll OLL-19 Little Lightning | S' U F U F' U' S F' L F L' | 11 turns
-41-61 | pll PLL-Ra Ra perm | L2 D L D' L B2 Lw' B Lw B2 L F' L B2 L' F L B2 L2 U' | 20 turns | ends with a top turn; looks: PLL-Ra, then PLL-Ab
+0-7 | cross white | B' D2 L' F' D L B | 7 HTM, 7 STM | green-orange pair already joined
+7-10 | pair blue-orange F2L-3 | L' U' L | 3 HTM, 3 STM
+10-14 | pair green-orange F2L-1 | U L U' L' | 4 HTM, 4 STM
+14-22 | pair green-red F2L-14 | U' B U' B' U B U B' | 8 HTM, 8 STM
+22-30 | pair blue-red F2L-17 | U' R U2 R' U' R U R' | 8 HTM, 8 STM
+30-41 | oll OLL-19 Little Lightning | S' U F U F' U' S F' L F L' | 13 HTM, 11 STM
+41-61 | pll PLL-Ra Ra perm | L2 D L D' L B2 Lw' B Lw B2 L F' L B2 L' F L B2 L2 U' | 20 HTM, 20 STM | ends with a top turn; looks: PLL-Ra, then PLL-Ab
 ```
 
 An x-cross: blue-orange was home when the cross first stood. Only three pair steps follow.
 
 ```recon cfop-2000 191
-0-5 | cross white, blue-orange | B' L' F' B2 D | 5 turns | x-cross; CAUTION: right unless more than 2 turns cancelled out here
-5-14 | pair green-orange F2L-12 | U Dw L' U2 L Dw' L U L' | 9 turns
-14-19 | pair green-red F2L-1 | U2 U B U' B' | 5 turns
-19-28 | pair blue-red F2L-22 | U2 U2 F' U' F U' F' U F | 9 turns
-28-34 | oll OLL-45 Cross OLL | L F U F' U' L' | 6 turns
-34-48 | pll PLL-Na Na perm | F U' B U2 F' U B' F U' B U2 F' U B' | 14 turns
+0-5 | cross white, blue-orange | B' L' F' B2 D | 5 HTM, 5 STM | x-cross; CAUTION: right unless more than 2 turns cancelled out here
+5-14 | pair green-orange F2L-12 | U Dw L' U2 L Dw' L U L' | 9 HTM, 9 STM
+14-19 | pair green-red F2L-1 | U2 U B U' B' | 5 HTM, 5 STM
+19-28 | pair blue-red F2L-22 | U2 U2 F' U' F U' F' U F | 9 HTM, 9 STM
+28-34 | oll OLL-45 Cross OLL | L F U F' U' L' | 6 HTM, 6 STM
+34-48 | pll PLL-Na Na perm | F U' B U2 F' U B' F U' B U2 F' U B' | 14 HTM, 14 STM
 ```
 
 An x-cross, with a second pair joined on top but not yet in. That pair is its own step.
 
 ```recon cfop-2000 1034
-0-6 | cross white, blue-red | B' U' F2 B' L2 R | 6 turns | x-cross; blue-orange pair already joined; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with only the cross done
-6-10 | pair blue-orange F2L-2 | U' L' U L | 4 turns
-10-19 | pair green-red F2L-8 | U2 U R' U2 R U R' U2 R | 9 turns
-19-28 | pair green-orange F2L-8 | U' U B' U2 B U B' U2 B | 9 turns
-28-36 | oll OLL-24 T | Bw U B' U' Bw' R B R' | 8 turns | edges already oriented
-36-46 | pll PLL-Z Z perm | U M2 U M2 U M' U2 M2 U2 M' | 10 turns
+0-6 | cross white, blue-red | B' U' F2 B' L2 R | 6 HTM, 6 STM | x-cross; blue-orange pair already joined; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with only the cross done
+6-10 | pair blue-orange F2L-2 | U' L' U L | 4 HTM, 4 STM
+10-19 | pair green-red F2L-8 | U2 U R' U2 R U R' U2 R | 9 HTM, 9 STM
+19-28 | pair green-orange F2L-8 | U' U B' U2 B U B' U2 B | 9 HTM, 9 STM
+28-36 | oll OLL-24 T | Bw U B' U' Bw' R B R' | 8 HTM, 8 STM | edges already oriented
+36-46 | pll PLL-Z Z perm | U M2 U M2 U M' U2 M2 U2 M' | 15 HTM, 10 STM
 ```
 
 Both pieces of the second pair were stuck in other slots. The case is the one met after they were freed. The last pair happened to leave the top all yellow: OLL skip.
 
 ```recon cfop-2000 595
-0-7 | cross white | F B' U' D' F2 B' R | 7 turns
-7-18 | pair blue-red F2L-28 | R U' R' U' F' U2 F U' F' U F | 11 turns | then F2L-20
-18-30 | pair green-orange F2L-9 | B U' B' U' U B' U' B U' B' U' B | 12 turns | started with the corner and edge in another slot
-30-39 | pair blue-orange F2L-7 | U' U' F U2 F' U' F U2 F' | 9 turns
-39-48 | pair green-red F2L-20 | U2 U' R' U2 R U' R' U R | 9 turns | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
-48-48 | oll (skip) | 0 turns | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
-48-62 | pll PLL-T T perm | L U L' U' L' B L2 U' L' U' L U L' B' | 14 turns
+0-7 | cross white | F B' U' D' F2 B' R | 7 HTM, 7 STM
+7-18 | pair blue-red F2L-28 | R U' R' U' F' U2 F U' F' U F | 11 HTM, 11 STM | then F2L-20
+18-30 | pair green-orange F2L-9 | B U' B' U' U B' U' B U' B' U' B | 12 HTM, 12 STM | started with the corner and edge in another slot
+30-39 | pair blue-orange F2L-7 | U' U' F U2 F' U' F U2 F' | 9 HTM, 9 STM
+39-48 | pair green-red F2L-20 | U2 U' R' U2 R U' R' U R | 9 HTM, 9 STM | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
+48-48 | oll (skip) | 0 HTM, 0 STM | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
+48-62 | pll PLL-T T perm | L U L' U' L' B L2 U' L' U' L U L' B' | 14 HTM, 14 STM
 ```
 
 OLL left the cube solved: PLL skip. OLL-39 was done as two algorithms, and the cube stood at OLL-44 between them.
 
 ```recon cfop-2000 91
-0-6 | cross white | R' D2 R' B' D F' | 6 turns
-6-18 | pair green-orange F2L-26 | L U L' U' U B' U' B U' B' U' B | 12 turns | then F2L-9
-18-30 | pair blue-red F2L-8 | F U F' U U F' U2 F U F' U2 F | 12 turns | started with the edge in another slot
-30-41 | pair blue-orange F2L-5 | B U B' U' F U F' U' F U2 F' | 11 turns | started with the edge in another slot
-41-49 | pair green-red F2L-28 | B U B' U' U' R' U R | 8 turns | then F2L-2
-49-62 | oll OLL-39 Big Lightning | F U F' U F U2 F' Fw R U R' U' Fw' | 13 turns | looks: OLL-39, then OLL-44
-62-62 | pll (skip) | 0 turns | CAUTION: right unless more than 3 turns cancelled out here
+0-6 | cross white | R' D2 R' B' D F' | 6 HTM, 6 STM
+6-18 | pair green-orange F2L-26 | L U L' U' U B' U' B U' B' U' B | 12 HTM, 12 STM | then F2L-9
+18-30 | pair blue-red F2L-8 | F U F' U U F' U2 F U F' U2 F | 12 HTM, 12 STM | started with the edge in another slot
+30-41 | pair blue-orange F2L-5 | B U B' U' F U F' U' F U2 F' | 11 HTM, 11 STM | started with the edge in another slot
+41-49 | pair green-red F2L-28 | B U B' U' U' R' U R | 8 HTM, 8 STM | then F2L-2
+49-62 | oll OLL-39 Big Lightning | F U F' U F U2 F' Fw R U R' U' Fw' | 13 HTM, 13 STM | looks: OLL-39, then OLL-44
+62-62 | pll (skip) | 0 HTM, 0 STM | CAUTION: right unless more than 3 turns cancelled out here
 ```
 
 Two looks in OLL. The step keeps the name of the case it began from.
 
 ```recon cfop-2000 21
-0-6 | cross white | F2 B R' B' L' R2 | 6 turns
-6-14 | pair green-red F2L-6 | U R' U' R U R' U2 R | 8 turns
-14-22 | pair blue-orange F2L-17 | U2 F U2 F' U' F U F' | 8 turns
-22-26 | pair blue-red F2L-4 | U R U R' | 4 turns
-26-35 | pair green-orange F2L-14 | U2 U' L U' L' U L U L' | 9 turns
-35-47 | oll OLL-5 Left Square | F R U R' U' F' L F U F' U' L' | 12 turns | looks: OLL-5, then OLL-45
-47-59 | pll PLL-Gd Gd perm | L U L' B2 Uw' B U' B' U B' Uw B2 | 12 turns
+0-6 | cross white | F2 B R' B' L' R2 | 6 HTM, 6 STM
+6-14 | pair green-red F2L-6 | U R' U' R U R' U2 R | 8 HTM, 8 STM
+14-22 | pair blue-orange F2L-17 | U2 F U2 F' U' F U F' | 8 HTM, 8 STM
+22-26 | pair blue-red F2L-4 | U R U R' | 4 HTM, 4 STM
+26-35 | pair green-orange F2L-14 | U2 U' L U' L' U L U L' | 9 HTM, 9 STM
+35-47 | oll OLL-5 Left Square | F R U R' U' F' L F U F' U' L' | 12 HTM, 12 STM | looks: OLL-5, then OLL-45
+47-59 | pll PLL-Gd Gd perm | L U L' B2 Uw' B U' B' U B' Uw B2 | 12 HTM, 12 STM
 ```
 
 The `y` between the second and third pair belongs to the third. `Dw` inside a pair is a top turn and a rotation. PLL skip.
 
 ```recon cfop-2000 154
-0-7 | cross white | F' R D' B L D' F | 7 turns
-7-15 | pair blue-orange F2L-14 | U' F U' F' U F U F' | 8 turns
-15-23 | pair green-orange F2L-16 | L U' L' U Dw L' U' L | 8 turns
-23-32 | pair green-red F2L-17 | y U B U2 B' U' B U B' | 8 turns
-32-41 | pair blue-red F2L-21 | U' U2 R U R' U R U' R' | 9 turns
-41-48 | oll OLL-27 Sune | F U F' U F U2 F' | 7 turns | edges already oriented
-48-48 | pll (skip) | 0 turns | CAUTION: right unless more than 3 turns cancelled out here
+0-7 | cross white | F' R D' B L D' F | 7 HTM, 7 STM
+7-15 | pair blue-orange F2L-14 | U' F U' F' U F U F' | 8 HTM, 8 STM
+15-23 | pair green-orange F2L-16 | L U' L' U Dw L' U' L | 8 HTM, 8 STM
+23-32 | pair green-red F2L-17 | y U B U2 B' U' B U B' | 8 HTM, 8 STM
+32-41 | pair blue-red F2L-21 | U' U2 R U R' U R U' R' | 9 HTM, 9 STM
+41-48 | oll OLL-27 Sune | F U F' U F U2 F' | 7 HTM, 7 STM | edges already oriented
+48-48 | pll (skip) | 0 HTM, 0 STM | CAUTION: right unless more than 3 turns cancelled out here
 ```
 
 OLL ends before the `x'`, which only changes the grip, so it opens PLL.
 
 ```recon cfop-2000 164
-0-7 | cross white | F L' U' B L' F2 R' | 7 turns
-7-16 | pair green-orange F2L-7 | U' U' L U2 L' U' L U2 L' | 9 turns
-16-25 | pair blue-orange F2L-20 | U2 U' L' U2 L U' L' U L | 9 turns
-25-34 | pair blue-red F2L-15 | U2 F' U F U' Dw' F U F' | 9 turns
-34-46 | pair green-red F2L-31 | y' B U B' U R' U R U' R' U' R | 11 turns | then F2L-13
-46-58 | oll OLL-36 Wario | L' U' L U' L' U L U Rw U' L' U | 12 turns
-58-70 | pll PLL-Ub Ub perm | x' L2 U L U L' U' L' U' L' U L' | 11 turns
+0-7 | cross white | F L' U' B L' F2 R' | 7 HTM, 7 STM
+7-16 | pair green-orange F2L-7 | U' U' L U2 L' U' L U2 L' | 9 HTM, 9 STM
+16-25 | pair blue-orange F2L-20 | U2 U' L' U2 L U' L' U L | 9 HTM, 9 STM
+25-34 | pair blue-red F2L-15 | U2 F' U F U' Dw' F U F' | 9 HTM, 9 STM
+34-46 | pair green-red F2L-31 | y' B U B' U R' U R U' R' U' R | 11 HTM, 11 STM | then F2L-13
+46-58 | oll OLL-36 Wario | L' U' L U' L' U L U Rw U' L' U | 12 HTM, 12 STM
+58-70 | pll PLL-Ub Ub perm | x' L2 U L U L' U' L' U' L' U L' | 11 HTM, 11 STM
 ```
 
 OLL skip. The `U'` after the last pair belongs to PLL.
 
 ```recon cfop-2000 3
-0-6 | cross white | B' R' F D' B2 L | 6 turns
-6-14 | pair green-red F2L-7 | U' B U2 B' U' B U2 B' | 8 turns
-14-23 | pair blue-orange F2L-12 | U Dw F' U2 F Dw' F U F' | 9 turns
-23-34 | pair green-orange F2L-24 | R U' R' U B' U' B U B' U2 B | 11 turns | then F2L-6
-34-46 | pair blue-red F2L-24 | R U' R' U U2 F' U' F U' F' U F | 12 turns | then F2L-22; CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
-46-46 | oll (skip) | 0 turns | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
-46-59 | pll PLL-Ga Ga perm | U' R2 Uw R' U R' U' R Uw' R2 F' U F | 13 turns
+0-6 | cross white | B' R' F D' B2 L | 6 HTM, 6 STM
+6-14 | pair green-red F2L-7 | U' B U2 B' U' B U2 B' | 8 HTM, 8 STM
+14-23 | pair blue-orange F2L-12 | U Dw F' U2 F Dw' F U F' | 9 HTM, 9 STM
+23-34 | pair green-orange F2L-24 | R U' R' U B' U' B U B' U2 B | 11 HTM, 11 STM | then F2L-6
+34-46 | pair blue-red F2L-24 | R U' R' U U2 F' U' F U' F' U F | 12 HTM, 12 STM | then F2L-22; CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
+46-46 | oll (skip) | 0 HTM, 0 STM | CAUTION: may be more than one step: with 3 cancelled turns put back, the cube stands with all pairs done and OLL-37 to do
+46-59 | pll PLL-Ga Ga perm | U' R2 Uw R' U R' U' R Uw' R2 F' U F | 13 HTM, 13 STM
 ```
 
 A plain Roux solve. The `x` that rolls the first block to the bottom left opens the second block.
 
 ```recon roux-200 5
-0-7 | first block orange, white | L B' U' L' F2 D B2 | 7 turns
-7-19 | second block red, white | x R2 U2 R' U' R' U M2 U Rw2 U R2 | 11 turns
-19-30 | cmll CMLL-S | F U R U' R2 F' R U R U' R' | 11 turns
-30-36 | eo | U M' U' M U M | 6 turns
-36-39 | left-right | M2 U M2 | 3 turns
-39-45 | last four | U M U2 M2 U2 M | 6 turns
+0-7 | first block orange, white | L B' U' L' F2 D B2 | 7 HTM, 7 STM
+7-19 | second block red, white | x R2 U2 R' U' R' U M2 U Rw2 U R2 | 12 HTM, 11 STM
+19-30 | cmll CMLL-S | F U R U' R2 F' R U R U' R' | 11 HTM, 11 STM
+30-36 | eo | U M' U' M U M | 9 HTM, 6 STM
+36-39 | left-right | M2 U M2 | 5 HTM, 3 STM
+39-45 | last four | U M U2 M2 U2 M | 9 HTM, 6 STM
 ```
 
 CMLL in two looks.
 
 ```recon roux-200 1
-0-7 | first block orange, white | F2 L' D2 R B' U' B2 | 7 turns
-7-18 | second block red, white | x U2 Rw2 U' R U2 R U' Rw U R2 | 10 turns
-18-32 | cmll CMLL-AS | Fw R U R' U' Fw' F' Rw U R' U' Rw' F R | 14 turns | looks: CMLL-AS, then CMLL-L
-32-39 | eo | M' U M U2 M' U M | 7 turns
-39-43 | left-right | U M2 U M2 | 4 turns
-43-49 | last four | U M2 U2 M' U2 M' | 6 turns
+0-7 | first block orange, white | F2 L' D2 R B' U' B2 | 7 HTM, 7 STM
+7-18 | second block red, white | x U2 Rw2 U' R U2 R U' Rw U R2 | 10 HTM, 10 STM
+18-32 | cmll CMLL-AS | Fw R U R' U' Fw' F' Rw U R' U' Rw' F R | 14 HTM, 14 STM | looks: CMLL-AS, then CMLL-L
+32-39 | eo | M' U M U2 M' U M | 11 HTM, 7 STM
+39-43 | left-right | U M2 U M2 | 6 HTM, 4 STM
+43-49 | last four | U M2 U2 M' U2 M' | 9 HTM, 6 STM
 ```
 
 The corners were right when the second block ended: CMLL skip.
 
 ```recon roux-200 120
-0-8 | first block orange, white | U' D' B D R' F2 U2 D' | 8 turns
-8-19 | second block red, white | x U2 Rw2 U2 R U2 R' U' Rw U' R | 10 turns
-19-19 | cmll (skip) | 0 turns | CAUTION: right unless more than 3 turns cancelled out here
-19-22 | eo | M U M | 3 turns
-22-28 | left-right | U' M U2 M U M2 | 6 turns
-28-32 | last four | U' M U2 M | 4 turns
+0-8 | first block orange, white | U' D' B D R' F2 U2 D' | 8 HTM, 8 STM
+8-19 | second block red, white | x U2 Rw2 U2 R U2 R' U' Rw U' R | 10 HTM, 10 STM
+19-19 | cmll (skip) | 0 HTM, 0 STM | CAUTION: right unless more than 3 turns cancelled out here
+19-22 | eo | M U M | 5 HTM, 3 STM
+22-28 | left-right | U' M U2 M U M2 | 9 HTM, 6 STM
+28-32 | last four | U' M U2 M | 6 HTM, 4 STM
 ```
 
 The six edges were all oriented after CMLL: EO skip.
 
 ```recon roux-200 62
-0-7 | first block orange, white | D L' R' F' B' L2 U | 7 turns
-7-18 | second block red, white | x U Rw2 U M' U' R U' R2 U2 R' | 10 turns
-18-34 | cmll CMLL-U | U' F' Rw U R' U' Rw' F R U' Fw' L' U' L U Fw | 16 turns | looks: CMLL-U, then CMLL-U; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with cmll done
-34-34 | eo (skip) | 0 turns | CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with cmll done
-34-37 | left-right | M2 U' M2 | 3 turns
-37-43 | last four | U' M2 U2 M U2 M | 6 turns
+0-7 | first block orange, white | D L' R' F' B' L2 U | 7 HTM, 7 STM
+7-18 | second block red, white | x U Rw2 U M' U' R U' R2 U2 R' | 11 HTM, 10 STM
+18-34 | cmll CMLL-U | U' F' Rw U R' U' Rw' F R U' Fw' L' U' L U Fw | 16 HTM, 16 STM | looks: CMLL-U, then CMLL-U; CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with cmll done
+34-34 | eo (skip) | 0 HTM, 0 STM | CAUTION: may be more than one step: with 2 cancelled turns put back, the cube stands with cmll done
+34-37 | left-right | M2 U' M2 | 5 HTM, 3 STM
+37-43 | last four | U' M2 U2 M U2 M | 9 HTM, 6 STM
 ```
 
 The turn that finished EO also put both side edges right: left-right skip. The `y` belongs to EO.
 
 ```recon roux-200 140
-0-8 | first block orange, white | U D2 R2 F' L' D' B U' | 8 turns
-8-18 | second block red, white | x U R M U Rw U' M2 U' R2 | 9 turns
-18-30 | cmll CMLL-AS | U R' F R U R' F' R y' R U' R' | 11 turns
-30-32 | eo | y M | 1 turn | CAUTION: may be more than one step: with 1 cancelled turn put back, the cube stands with eo done
-32-32 | left-right (skip) | 0 turns | CAUTION: may be more than one step: with 1 cancelled turn put back, the cube stands with eo done
-32-35 | last four | U' M2 U2 | 3 turns
+0-8 | first block orange, white | U D2 R2 F' L' D' B U' | 8 HTM, 8 STM
+8-18 | second block red, white | x U R M U Rw U' M2 U' R2 | 11 HTM, 9 STM
+18-30 | cmll CMLL-AS | U R' F R U R' F' R y' R U' R' | 11 HTM, 11 STM
+30-32 | eo | y M | 2 HTM, 1 STM | CAUTION: may be more than one step: with 1 cancelled turn put back, the cube stands with eo done
+32-32 | left-right (skip) | 0 HTM, 0 STM | CAUTION: may be more than one step: with 1 cancelled turn put back, the cube stands with eo done
+32-35 | last four | U' M2 U2 | 4 HTM, 3 STM
 ```
 
 ## How it is tested

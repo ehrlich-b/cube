@@ -43,10 +43,11 @@ type Step struct {
 	Notes     []string `json:"notes,omitempty"`
 	Caution   string   `json:"caution,omitempty"` // why this may be more than one step
 	// Moves are tokens Start+1 to End as written; a shared one is also the
-	// next step's first. Turns counts each token once, in the step that ends
-	// on it, so the steps add up to the solve. A rotation is no turn.
+	// next step's first. HTM and STM count each token once, in the step that
+	// ends on it, so the steps add up to the solve.
 	Moves    string   `json:"moves"`
-	Turns    int      `json:"turns"`
+	HTM      int      `json:"htm"`                 // face turns: a slice is two
+	STM      int      `json:"stm"`                 // slice turns: a slice is one
 	CaseName string   `json:"case_name,omitempty"` // as the site titles it, such as Sune or T perm
 	Cases    []string `json:"cases,omitempty"`     // a pair: every case it stood in at rest, in order
 	Link     string   `json:"link,omitempty"`      // the site's page for the case, if it has one
@@ -58,6 +59,8 @@ type Reading struct {
 	Hold   string `json:"hold,omitempty"` // top and front colours the scramble was made with; every colour named rests on it
 	Solved bool   `json:"solved"`
 	Tokens int    `json:"tokens"`
+	HTM    int    `json:"htm"` // the whole solve, in face turns
+	STM    int    `json:"stm"` // and in slice turns
 	Steps  []Step `json:"steps"`
 	// Caution says, for a cube left unsolved, which turn may be wrong, and
 	// whether any end had to be worked out from merged turns.
@@ -198,10 +201,11 @@ func (r *Reading) fill(solve []cube.Move) {
 		if s.Shared {
 			end-- // the next step counts it
 		}
-		if end > counted {
-			s.Turns = cube.TurnCount(solve[counted:end])
-			counted = end
+		for ; counted < end; counted++ {
+			htm, stm := turnCount(solve[counted])
+			s.HTM, s.STM = s.HTM+htm, s.STM+stm
 		}
+		r.HTM, r.STM = r.HTM+s.HTM, r.STM+s.STM
 		s.CaseName = caseName(s.Case)
 		switch {
 		case (s.Step == OLL || s.Step == PLL) && s.CaseName != "":
@@ -215,6 +219,22 @@ func (r *Reading) fill(solve []cube.Move) {
 			}
 		}
 	}
+}
+
+// turnCount is what one token adds in each metric. With the centers held still
+// a token turns one outer layer or both of one axis: a face or wide turn is one
+// turn in both metrics, a slice two face turns and one slice turn, and a
+// rotation, however written, none.
+func turnCount(m cube.Move) (htm, stm int) {
+	t, err := turnState(m)
+	if err != nil {
+		return 0, 0 // the moments have already refused it
+	}
+	turn, ok := axisTurns[byCenters(t)]
+	if !ok {
+		return 0, 0
+	}
+	return btoi(turn.a > 0) + btoi(turn.b > 0), 1
 }
 
 // caseName is the site's title for an OLL or PLL case; other cases have none.
@@ -809,11 +829,7 @@ func (r Reading) Text(solve []cube.Move) string {
 		if turns != "" {
 			out.WriteString(" | " + turns)
 		}
-		if s.Turns == 1 {
-			out.WriteString(" | 1 turn")
-		} else {
-			fmt.Fprintf(&out, " | %d turns", s.Turns)
-		}
+		fmt.Fprintf(&out, " | %d HTM, %d STM", s.HTM, s.STM)
 		notes := append([]string(nil), s.Notes...)
 		// The solver's list stops at F2L-23: say which of those the pair came
 		// to after its set-up turns.

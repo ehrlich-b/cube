@@ -69,7 +69,8 @@ func newReconCommand() *cobra.Command {
 		Long: `Read a scramble and the turns that followed, and say where each step starts and
 ends and which known case it began from. The rule is in docs/RECON.md. Turns no
 step explains are marked "unread". Each step shows its moves and how many turns
-it took (a rotation is no turn), and F2L, OLL and PLL cases link to their pages.
+it took, in face turns (HTM, a slice is two) and slice turns (STM, a slice is
+one; a rotation is none in either), and F2L, OLL and PLL cases link to their pages.
 
 Colours depend on how the cube was held for the scramble, and the turns cannot
 show that. Competition scrambles start with white on top and green in front:
@@ -108,6 +109,7 @@ turn may be wrong, when changing one would solve the cube.`,
 			}
 			fmt.Fprint(cmd.OutOrStdout(), reading.Text(solve))
 			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "Total: %d HTM, %d STM\n", reading.HTM, reading.STM)
 			listed := map[string]bool{}
 			for _, s := range reading.Steps {
 				if s.Link != "" && !listed[s.Link] {

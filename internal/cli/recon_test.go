@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -60,9 +61,9 @@ func TestReconTextAndJSONAgree(t *testing.T) {
 	if len(reading.Steps) != len(r.Steps) || !strings.HasPrefix(text, reading.Text(solve)) {
 		t.Fatalf("text and JSON differ:\n%s\n%s", text, raw)
 	}
-	turns, links := 0, 0
+	htm, stm, links := 0, 0, 0
 	for _, s := range reading.Steps {
-		turns += s.Turns
+		htm, stm = htm+s.HTM, stm+s.STM
 		if s.Link != "" {
 			links++
 			if !strings.Contains(text, s.Case+": "+s.Link+"\n") {
@@ -71,8 +72,18 @@ func TestReconTextAndJSONAgree(t *testing.T) {
 		}
 	}
 	// Four pairs, one OLL and one PLL.
-	if turns != cube.TurnCount(solve) || links != 6 {
-		t.Errorf("%d turns and %d links", turns, links)
+	slices := 0
+	for _, m := range solve {
+		if m.Slice != cube.NoSlice {
+			slices++
+		}
+	}
+	want := cube.TurnCount(solve)
+	if stm != want || htm != want+slices || reading.STM != stm || reading.HTM != htm || links != 6 {
+		t.Errorf("%d HTM, %d STM and %d links", htm, stm, links)
+	}
+	if !strings.Contains(text, fmt.Sprintf("Total: %d HTM, %d STM\n", want+slices, want)) {
+		t.Errorf("no total:\n%s", text)
 	}
 	if !strings.Contains(text, "yellow on top and blue in front") || !strings.Contains(text, "--hold white-green") {
 		t.Errorf("the hold is not said:\n%s", text)

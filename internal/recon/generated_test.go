@@ -121,15 +121,23 @@ func TestGeneratedSteps(t *testing.T) {
 				_, other := pairNamesHold(t, r, got)
 				afterSetUp += other
 			}
-			turns := 0
+			htm, stm := 0, 0
 			for _, s := range got.Steps {
-				turns += s.Turns
+				htm, stm = htm+s.HTM, stm+s.STM
 				if s.Moves != cube.FormatMoves(solve[s.Start:s.End]) {
 					t.Errorf("%s solve %d: %s shows %q", file, r.ID, s.Step, s.Moves)
 				}
 			}
-			if turns != cube.TurnCount(solve) {
-				t.Errorf("%s solve %d: steps count %d turns of %d", file, r.ID, turns, cube.TurnCount(solve))
+			// Counted again from the spelling: every turn that is no rotation
+			// is one slice turn, and a slice is one face turn more.
+			want := cube.TurnCount(solve)
+			for _, m := range solve {
+				if m.Slice != cube.NoSlice {
+					want++
+				}
+			}
+			if stm != cube.TurnCount(solve) || htm != want || got.STM != stm || got.HTM != htm {
+				t.Errorf("%s solve %d: steps count %d HTM and %d STM, the reading %d and %d, want %d and %d", file, r.ID, htm, stm, got.HTM, got.STM, want, cube.TurnCount(solve))
 			}
 			side := map[string][]string{FirstBlock: {"orange", "white"}, NextBlock: {"red", "white"}}
 			for i, want := range r.Steps {
