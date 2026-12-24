@@ -271,10 +271,21 @@ function finishes(state) {
     if (a < 0) continue;
     const after = TOP[a];
     found.push({ id: way.id, text: way.text, ease: way.ease, short: way.short,
-      shown: [...before.map(m => m.name), way.text, ...after.map(m => m.name)].join(' '), turns: before.length + faceTurns(way.moves) + after.length });
+      shown: [...before.map(m => m.name), way.text, ...after.map(m => m.name)].join(' '), turns: mergedTurns([...before, ...way.moves, ...after].map(m => m.name)) });
   }
   return found;
 }
+/** Merge neighbouring turns of one layer, as the engine's optimizer does. */
+function trim(moves) {
+  const out = [];
+  for (const move of moves) {
+    const layer = move.replace(/[2']$/, ''), quarters = move.endsWith('2') ? 2 : move.endsWith("'") ? 3 : 1, last = out.at(-1);
+    if (last?.[0] === layer) { out.pop(); const sum = (last[1] + quarters) % 4; if (sum) out.push([layer, sum]); } else out.push([layer, quarters]);
+  }
+  return out.map(([layer, quarters]) => layer + ['', '', '2', "'"][quarters]).join(' ');
+}
+
+const mergedTurns = moves => trim(moves).split(' ').filter(move => move && !/^[xyz]/.test(move)).length;
 function lastLayer(scramble, cfop) {
   const beforeOLL = cfop.stages.filter(stage => !['OLL', 'PLL'].includes(stage.name)).flatMap(stage => stage.moves);
   const state = apply(solved(), parse(`${scramble} ${engineText(beforeOLL)}`));
@@ -284,7 +295,8 @@ function lastLayer(scramble, cfop) {
   const pick = (key, then) => [...found].sort((a, b) => a[key] - b[key] || a[then] - b[then] || a.text.localeCompare(b.text))[0];
   // What a.4 would offer: only a way with fewer turns than two looks, and of
   // those one on a case page's short list first, else the easiest.
-  const twoLookTurns = looks.reduce((sum, stage) => sum + stage.turns, 0);
+  // Both sides are counted with neighbouring turns of one layer merged.
+  const twoLookTurns = mergedTurns(looks.flatMap(stage => stage.moves));
   const fewer = found.filter(way => way.turns < twoLookTurns).sort((a, b) => b.short - a.short || a.ease - b.ease || a.turns - b.turns || a.text.localeCompare(b.text));
   return {
     offered: fewer[0] ?? null,
@@ -334,14 +346,25 @@ for (const row of rows) {
 }
 console.log(`${caseIDs.length} cases in the CFOP solves; reading their pages`);
 const pages = await casePages(caseIDs);
+// A way is the step's way if it does the same to the cube, however it is written:
+// held from any side, with any turn of the top before and after.
+const effect = text => recentred(placesOf(apply(solved(), parse(text.replace(/[()]/g, '')))));
+const SIDES = [['', ''], ['y', "y'"], ['y2', 'y2'], ["y'", 'y']];
+const effects = new Map();
+const effectsOf = text => effects.get(text) ?? effects.set(text, SIDES.map(([to, back]) => effect(`${to} ${text} ${back}`.trim()))).get(text);
+function sameCube(turns, texts) {
+  const want = effect(turns).join();
+  return texts.some(text => effectsOf(text).some(way => topPlaces.some(before => topPlaces.some(after => then(then(before, way), after).join() === want))));
+}
 for (const step of steps) {
   const want = core(step.turns);
   const slot = step.slot ? slots.indexOf(step.slot) : 0;
   const known = step.id.startsWith('F2L') ? pairCases(slot).find(c => c.key === step.id.slice(4)).algorithms
     : [library[step.id].moves, ...(await waysFile(step.id)).map(way => way[0])];
-  step.listed = known.some(text => core(text) === want);
-  step.onShortList = step.id.startsWith('F2L') && step.slot !== 'FR' ? known.slice(0, 3).some(text => core(text) === want)
-    : pages[step.id].short.some(text => core(text) === want);
+  const short = step.id.startsWith('F2L') && step.slot !== 'FR' ? known.slice(0, 3) : pages[step.id].short;
+  step.listed = sameCube(step.turns, known);
+  step.onShortList = sameCube(step.turns, short);
+  step.writtenAsListed = known.some(text => core(text) === want);
 }
 
 console.log('reading the Explorer: scramble 1 typed, then all twenty by CFEN Import');
@@ -359,16 +382,6 @@ const layer = rows.map(row => ({ n: row.n, ...lastLayer(row.scramble, row.cfop) 
 
 const competition = held.map((row, i) => ({ n: i + 1, scramble: SCRAMBLES[i], sameCubeHere: COMPETITION[i], turns: row.cfop.turns, kociemba: row.kociemba.turns,
   stages: row.cfop.stages.map(({ name, cases, turns, moves }) => ({ name, cases, turns, moves })), lastLayer: lastLayer(COMPETITION[i], row.cfop) }));
-
-/** Merge neighbouring turns of one layer, as the engine's optimizer does. */
-function trim(moves) {
-  const out = [];
-  for (const move of moves) {
-    const layer = move.replace(/[2']$/, ''), quarters = move.endsWith('2') ? 2 : move.endsWith("'") ? 3 : 1, last = out.at(-1);
-    if (last?.[0] === layer) { out.pop(); const sum = (last[1] + quarters) % 4; if (sum) out.push([layer, sum]); } else out.push([layer, quarters]);
-  }
-  return out.map(([layer, quarters]) => layer + ['', '', '2', "'"][quarters]).join(' ');
-}
 
 // ---- Findings ----
 const findings = [];
@@ -431,6 +444,14 @@ for (const kind of ['F2L', 'OLL', 'PLL']) finding(`names-${kind.toLowerCase()}`,
   renamed(nameRows.filter(row => row.id.startsWith(kind) && !agrees(row))));
 finding('names-combination', 'A CFOP step is named "combination", which is not a name', renamed(nameRows.filter(row => / combination$/.test(row.cfop))));
 
+// Turns a cuber would merge, printed apart.
+const unmerged = rows.flatMap(row => row.cfop.stages.flatMap(stage => {
+  const saved = stage.turns - mergedTurns(stage.moves);
+  return saved ? [{ n: row.n, step: stage.name, turns: stage.moves.join(' '), saved }] : [];
+}));
+finding('unmerged-turns', 'A CFOP step prints neighbouring turns of one face that merge into fewer', unmerged);
+finding('turns-written-differently', 'A CFOP step writes a way its page lists with another grip or wide turns',
+  steps.filter(s => s.listed && !s.writtenAsListed).map(s => ({ n: s.n, id: s.id, slot: s.slot, turns: s.turns })));
 finding('turns-not-listed', 'A CFOP step plays turns that its algorithm page does not list at all',
   steps.filter(s => !s.listed).map(s => ({ n: s.n, id: s.id, slot: s.slot, turns: s.turns })));
 finding('turns-not-on-short-list', 'A CFOP step plays turns that are not on its algorithm page\'s short list',
@@ -456,6 +477,7 @@ const unlisted = (key, list) => ({ all: list.filter(s => !s[key]).length,
 const result = {
   scrambles: SCRAMBLES.length, sameTwice,
   turns: Object.fromEntries([...METHODS, 'learn'].map(method => [method, range(method)])),
+  unmergedTurns: { steps: unmerged.length, savedPerSolve: rows.map(row => unmerged.filter(u => u.n === row.n).reduce((sum, u) => sum + u.saved, 0)) },
   namedSteps: steps.length, turnsNotListed: unlisted('listed', steps), turnsNotOnShortList: unlisted('onShortList', steps),
   lastLayer: { ...summary(layer), rows: layer },
   competitionHold: { ...summary(competition.map(row => ({ n: row.n, ...row.lastLayer }))), rows: competition },
