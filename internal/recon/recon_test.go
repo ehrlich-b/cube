@@ -749,6 +749,33 @@ func TestNotation(t *testing.T) {
 	}
 }
 
+// A wrong hold may change the colours named and nothing else, also when turns
+// were merged or one is wrong.
+func TestWrongHoldChangesOnlyColours(t *testing.T) {
+	t.Parallel()
+	for _, file := range []string{"cfop-2000.jsonl", "roux-200.jsonl"} {
+		for _, r := range readLines[Record](t, file)[:100] {
+			solve := parse(t, r.Solve)
+			for kind, turns := range [][]cube.Move{solve, cube.OptimizeMoves(solve), slices.Delete(slices.Clone(solve), len(solve)/2, len(solve)/2+1)} {
+				var shapes [3]string
+				for i, hold := range []string{DefaultHold, CompetitionHold, "red-white"} {
+					got, err := ReadText(hold, r.Scramble, cube.FormatMoves(turns))
+					if err != nil {
+						t.Fatal(err)
+					}
+					shapes[i] = got.Method + got.Caution
+					for _, s := range got.Steps {
+						shapes[i] += fmt.Sprint(s.Step, s.Start, s.End, s.Shared, s.Cancelled, s.Skip, s.Case, s.Looks, len(s.Parts), len(s.Notes), s.Caution != "", ";")
+					}
+				}
+				if shapes[0] != shapes[1] || shapes[0] != shapes[2] {
+					t.Errorf("%s solve %d, kind %d:\n%s", file, r.ID, kind, strings.Join(shapes[:], "\n"))
+				}
+			}
+		}
+	}
+}
+
 // No input may crash the parser or grow past the limit.
 func FuzzParseSolve(f *testing.F) {
 	for _, text := range []string{"(R U)2 [F D']3 // x", "((R)9)9 r3' . 2R", "[R, U])x2 *3", "R′\u00a0U×2"} {

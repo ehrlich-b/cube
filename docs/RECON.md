@@ -18,7 +18,7 @@ the grip, and steps are named by colours, not by hand positions.
 
 **The hold.** Turns do not show which colours they move. That depends on how the
 cube was held for the scramble, so the reader has to be told. It never guesses,
-and it always says which hold it used.
+and it says which hold it used whenever it names a step.
 
 - Without a hold it assumes yellow on top and blue in front, like every other
   command here. All files in `testdata/recon` use that hold, except the examples
@@ -26,8 +26,8 @@ and it always says which hold it used.
 - **Competition scrambles** start with white on top and green in front. Read them
   with `cube recon --hold white-green`. Any of the 24 holds can be given, as the
   top colour and then the front colour.
-- Write the turning over before the solve (such as `x2`) with the solve, as people do. It
-  belongs to the first step.
+- If you turned the cube over before solving (`x2`, say), put that at the front
+  of the solve, not in the scramble. It belongs to the first step.
 - A wrong hold gives wrong colours and nothing else: every start, end and
   last-layer or F2L case stays the same.
 
