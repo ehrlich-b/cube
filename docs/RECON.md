@@ -452,9 +452,11 @@ needed.
 | EO, left-right, last four | — | `U` and `M` |
 
 - **The published algorithm** is the first one on the page of the case that was
-  read. It is always named, with its turns, and written out only when it, or
-  another way on that page, is shorter once the top turns that set it up are
-  counted. For a pair the page is the one for the slot the pair goes into *as
+  read. It is named, with its turns, at every step where a case was read, and
+  written out only when it, or another way on that page, is shorter from where
+  your cube stood, counting the turns that set it up, and keeps all the step
+  got. A step with no case (two pairs at once, or a pair that was never seen in
+  the top or its own slot) has no page to name. For a pair the page is the one for the slot the pair goes into *as
   you hold the cube*, such as `F2L-7-BL`. The `link` of the step goes by colour
   and can name another slot. If a piece had to be got out of another slot, the
   case is met part-way, and the suggestion is your turns up to then followed by
@@ -479,7 +481,8 @@ needed.
 
 **The other answers.** `nothing shorter found` means everything above was looked
 at. `not searched` means it was not: turns no step explains, two blocks finished
-by the same turns, or merged turns that cannot be counted.
+by the same turns, or, should it ever happen, merged turns that cannot be
+counted or a page whose ways could not be tried.
 
 **Fewer turns is not always faster in the hand.** A shorter algorithm can need
 awkward turns or a regrip. And a different ending leaves the cube differently for
@@ -498,7 +501,8 @@ that test fails when the two no longer agree.
 **How it is tested.** `go test ./internal/recon/ -run TestBetter -v` judges every
 suggestion with the engine's cube: it replays the scramble, your turns up to the
 step and the suggestion, and expects the state your turns reached, or one with
-that step done and the earlier ones intact. It counts the turns again from the
+that step done and the earlier ones intact. It expects a page to be named for
+every case read, also in 600 solves with their cancelling turns merged. It counts the turns again from the
 text and looks up each published algorithm in the site's files. It runs on 300
 CFOP and 100 Roux solves made for it, on merged turns, other grips, crosses of
 all six colours and turns wasted on purpose, and checks that it notices a broken

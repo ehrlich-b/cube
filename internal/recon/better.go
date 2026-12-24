@@ -71,6 +71,7 @@ type Better struct {
 	OneLookComputer *Option    `json:"one_look_computer,omitempty"` // or a computer-found one, when shorter still
 	SearchStopped   bool       `json:"search_stopped,omitempty"`    // the search ran out of time
 	Note            string     `json:"note,omitempty"`
+	untried         bool       // the page is named, but its ways could not be tried
 }
 
 // The notes of a step with no option.
@@ -78,6 +79,7 @@ const (
 	NothingShorter = "nothing shorter found"
 	NotSearched    = "not searched: no step is named"
 	notBoth        = "not searched: two blocks were finished by the same turns"
+	pageNotTried   = "not searched: the page's algorithms could not be tried from here; no shorter turns were found otherwise"
 	notCounted     = "not searched: the turns merged at its ends cannot be counted"
 )
 
@@ -285,8 +287,12 @@ func (r *Reading) Improve(limit time.Duration) error {
 		case s.Step == Unread:
 			b.Note = NotSearched
 			continue
-		case s.Skip || s.HTM == 0:
-			b.Note = NothingShorter
+		}
+		// The page is named for every case that was read, whether or not
+		// anything can be tried against it.
+		b.Published = r.named(s, held)
+		if s.Skip || s.HTM == 0 {
+			b.Note = NothingShorter // no turns are counted to this step
 			continue
 		}
 		a, ok := r.attempt(s, s, held)
@@ -324,6 +330,9 @@ func (r *Reading) Improve(limit time.Duration) error {
 		}
 		if b.Best() == nil && b.OneLook == nil && b.OneLookComputer == nil {
 			b.Note = NothingShorter
+			if b.untried {
+				b.Note = pageNotTried
+			}
 			if b.SearchStopped {
 				b.Note += " in " + limit.String()
 			}
@@ -347,33 +356,62 @@ func (r *Reading) attempt(first, last *Step, held []state) (*attempt, bool) {
 	if first != last {
 		a.htm, a.stm = first.HTM+last.HTM, first.STM+last.STM
 	}
-	// A turn between a state the cube stood in and a hidden one.
-	count := func(x, y state) (int, int, bool) {
-		if x == y {
-			return 0, 0, true
-		}
-		turn, ok := axisTurns[mul(x.inverse(), y)]
-		return btoi(turn.a > 0) + btoi(turn.b > 0), 1, ok
-	}
 	if from.inside || from.undone {
-		htm, stm, ok := count(open, from.state)
+		turns, ok := between(open, from.state)
 		if !ok {
 			return nil, false
 		}
-		words, ok := a.handWords(mul(open.inverse(), from.state))
-		if !ok {
-			return nil, false
+		var words []string
+		for _, turn := range turns {
+			w, ok := a.handWords(turn)
+			if !ok {
+				return nil, false
+			}
+			words = append(words, w...)
 		}
-		a.joinHTM, a.joinSTM, a.first = htm, stm, strings.Join(words, " ")
+		a.joinHTM, a.joinSTM = turnsOf(turns)
+		a.first = strings.Join(words, " ")
 	}
 	if to.undone {
-		htm, stm, ok := count(byCenters(held[to.token]), to.state)
+		turns, ok := between(byCenters(held[to.token]), to.state)
 		if !ok {
 			return nil, false
 		}
+		htm, stm := turnsOf(turns)
 		a.joinHTM, a.joinSTM = a.joinHTM+htm, a.joinSTM+stm
 	}
 	return a, true
+}
+
+// between gives the fewest turns from a state the cube stood in to a hidden
+// one. A hidden state is part of a turn away, one turn off, or both, so there
+// are at most two.
+func between(x, y state) ([]state, bool) {
+	if x == y {
+		return nil, true
+	}
+	whole := mul(x.inverse(), y)
+	if _, ok := axisTurns[whole]; ok {
+		return []state{whole}, true
+	}
+	for f := range facePowers {
+		for n := 1; n < 4; n++ {
+			last := facePowers[f][n]
+			if first := mul(whole, last.inverse()); axisTurns[first] != (axisTurn{}) {
+				return []state{first, last}, true
+			}
+		}
+	}
+	return nil, false
+}
+
+// turnsOf counts turns of the cube with centers home in both metrics.
+func turnsOf(turns []state) (htm, stm int) {
+	for _, t := range turns {
+		turn := axisTurns[t]
+		htm += btoi(turn.a > 0) + btoi(turn.b > 0)
+	}
+	return htm, len(turns)
 }
 
 func reference(page string) *Reference {
@@ -384,49 +422,79 @@ func reference(page string) *Reference {
 	return &Reference{Page: page, HTM: lead.htm, STM: lead.stm}
 }
 
+// gripAt is the hand after so many tokens.
+func gripAt(held []state, token int) state {
+	return mul(byCenters(held[token]).inverse(), held[token])
+}
+
+// named is the page of the case read at a step, or nil when none was.
+func (r *Reading) named(s *Step, held []state) *Reference {
+	switch s.Step {
+	case OLL, PLL:
+		return reference(s.Case)
+	case Pair:
+		if s.Case == "" || len(s.Parts) != 1 {
+			return nil
+		}
+		grip := gripAt(held, s.from.token)
+		return pairReference(r.on, grip, (&attempt{on: r.on}).bottomUp(grip), r.slot(s), s.Case)
+	}
+	return nil
+}
+
+// slot is the slot of the one pair a step put in.
+func (r *Reading) slot(s *Step) int {
+	slot := 0
+	for slot < 3 && r.on.pairName(slot) != s.Parts[0] {
+		slot++
+	}
+	return slot
+}
+
+// seat is where a slot is in the hand, after the rotation.
+func seat(on plan, grip state, rotation string, slot int) int {
+	p := mul(grip, mustTurn(rotation)).inverse()[on.hold[pairCorner[slot][0]]]
+	in := 0
+	for in < 3 && !slices.Contains(pairCorner[in], int(p)) {
+		in++
+	}
+	return in
+}
+
+func pairReference(on plan, grip state, rotation string, slot int, id string) *Reference {
+	ref := reference(id)
+	if ref != nil {
+		ref.Page = id + slotSuffixes[seat(on, grip, rotation, slot)]
+	}
+	return ref
+}
+
 // pairPublished tries every way the page of the pair's case lists, written for
 // the slot the pair goes into as the hand has it.
 func (r *Reading) pairPublished(a *attempt, b *Better, s *Step, held []state) {
-	if len(s.Parts) != 1 {
-		return // two pairs at once are no one case
+	if s.Case == "" || len(s.Parts) != 1 {
+		return // no case was read, so there is no page
 	}
-	slot := 0
-	for slot < 4 && a.on.pairName(slot) != s.Parts[0] {
-		slot++
-	}
+	slot := r.slot(s)
 	// The case is met where the step begins, or, when a piece had to be got
 	// out first, part-way: then the solver's own turns lead up to it.
-	prefix, grip := "", a.grip
-	found, ok := pairCase(view(a.start, a.on.hold), slot)
-	if !ok && !s.from.inside && !s.from.undone {
-		for token := s.from.token + 1; token < s.to.token && !ok; token++ {
-			now := view(byCenters(held[token]), a.on.hold)
-			if cfopRest(now) == nil {
-				continue
-			}
-			if found, ok = pairCase(now, slot); ok {
-				prefix = cube.FormatMoves(r.solve[s.from.token:token])
-				grip = mul(byCenters(held[token]).inverse(), held[token])
-			}
-		}
+	met := func(now state) bool {
+		c, ok := pairCase(view(now, a.on.hold), slot)
+		return ok && c.ID == s.Case
+	}
+	prefix, grip, ok := "", a.grip, met(a.start)
+	if !ok {
+		prefix, grip, ok = r.leadUp(a, s, held, met)
 	}
 	if !ok {
+		b.untried = true
 		return
 	}
 	rotation := a.bottomUp(grip)
-	// Where the slot is in the hand.
-	seat := mul(grip, mustTurn(rotation)).inverse()[a.on.hold[pairCorner[slot][0]]]
-	in := 0
-	for in < 3 && !slices.Contains(pairCorner[in], int(seat)) {
-		in++
-	}
-	page := found.ID + slotSuffixes[in]
-	lead, ok := published().lead[found.ID]
-	if !ok {
-		return
-	}
-	b.Published = &Reference{Page: page, HTM: lead.htm, STM: lead.stm}
-	for _, way := range published().pair[found.ID] {
+	in := seat(a.on, grip, rotation, slot)
+	b.Published = pairReference(a.on, grip, rotation, slot, s.Case)
+	page := b.Published.Page
+	for _, way := range published().pair[s.Case] {
 		moves := slotLetters(way.moves, in)
 		for top := 0; top < 4; top++ {
 			text := compose(rotation, top, moves, 0)
@@ -436,6 +504,42 @@ func (r *Reading) pairPublished(a *attempt, b *Better, s *Step, held []state) {
 			a.offer(&b.Listed, KindPublished, page, way.tier, text)
 		}
 	}
+}
+
+// leadUp writes the solver's own turns from the start of a step to the first
+// moment inside it that shows the case, and says how the cube is then held.
+func (r *Reading) leadUp(a *attempt, s *Step, held []state, met func(state) bool) (turns string, grip state, ok bool) {
+	// A hidden start is first brought back to the next written turn.
+	next := s.from.token + btoi(s.from.inside)
+	var words []string
+	if s.from.inside || s.from.undone {
+		rest, ok := between(a.start, byCenters(held[next]))
+		if !ok {
+			return "", a.grip, false
+		}
+		for _, turn := range rest {
+			w, ok := a.handWords(turn)
+			if !ok {
+				return "", a.grip, false
+			}
+			words = append(words, w...)
+		}
+		// The written turns that follow may be for another grip.
+		for _, rotation := range gripWords {
+			if mul(a.grip, mustTurn(rotation)) == gripAt(held, next) {
+				words = append(words, strings.Fields(rotation)...)
+				break
+			}
+		}
+	}
+	for token := next; token < s.to.token || token == s.to.token && (s.to.inside || s.to.undone); token++ {
+		now := byCenters(held[token])
+		if cfopRest(view(now, a.on.hold)) != nil && met(now) {
+			lead := append(slices.Clone(words), strings.Fields(cube.FormatMoves(r.solve[next:token]))...)
+			return strings.Join(lead, " "), gripAt(held, token), true
+		}
+	}
+	return "", a.grip, false
 }
 
 // layerWays offers every listed way that ends the whole last layer from where
@@ -470,7 +574,6 @@ func layerWays(a *attempt, kind string, listed, computer **Option) {
 
 // layerPublished tries the ways for an OLL or a PLL.
 func layerPublished(a *attempt, b *Better, s *Step) {
-	b.Published = reference(s.Case)
 	if s.Step == PLL {
 		layerWays(a, KindPublished, &b.Listed, &b.Computer)
 		return
@@ -558,8 +661,8 @@ func (b *Better) text(s Step) string {
 	}
 	if p := b.Published; p != nil {
 		fmt.Fprintf(&out, "    published %s: %d HTM, %d STM", p.Page, p.HTM, p.STM)
-		if b.Listed == nil && b.Computer == nil && p.HTM < s.HTM {
-			out.WriteString(", no shorter once the turns that set it up are counted")
+		if b.Listed == nil && b.Computer == nil && !b.untried && p.HTM < s.HTM {
+			out.WriteString("; no way on the page is shorter from here and keeps all the step got")
 		}
 		out.WriteByte('\n')
 	}

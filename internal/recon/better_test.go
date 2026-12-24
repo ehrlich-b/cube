@@ -19,7 +19,7 @@ import (
 )
 
 // The tests give searches so long that a loaded machine cannot change a result.
-const patient = 30 * time.Second
+const patient = 10 * time.Minute
 
 // generated makes solves no committed file holds.
 func generated(t *testing.T, method string, count int, seed uint64) (out []Record) {
@@ -293,11 +293,12 @@ func wrongOption(t *testing.T, j judged) (wrong []string) {
 	if htm+joinH > doneH || stm+joinS > doneS || htm+joinH == doneH && stm+joinS == doneS {
 		bad("%d HTM %d STM is not shorter than %d %d", htm+joinH, stm+joinS, doneH, doneS)
 	}
-	savedH, savedS := doneH-htm-joinH, doneS-stm-joinS
 	// A cancelled closing turn comes back and is counted against the option.
-	if last.Cancelled {
-		savedH, savedS = min(savedH, o.SavedHTM), min(savedS, o.SavedSTM)
+	endH, endS := closingTurns(t, j.scramble, j.was[:last.to.token], last)
+	if h, s := closingTurns(t, j.scramble, j.was[:s.from.token], Step{Cancelled: s.from.inside || s.from.undone, to: s.from}); h != joinH || s != joinS {
+		bad("%q to start counts %d HTM %d STM, the step began %d %d away", o.First, joinH, joinS, h, s)
 	}
+	savedH, savedS := doneH-htm-joinH-endH, doneS-stm-joinS-endS
 	if o.SavedHTM != savedH || o.SavedSTM != savedS {
 		bad("saves %d HTM %d STM, shown %d %d", savedH, savedS, o.SavedHTM, o.SavedSTM)
 	}
@@ -307,6 +308,17 @@ func wrongOption(t *testing.T, j judged) (wrong []string) {
 		for k := s.Start; !onPage(t, o.Page, shown); k++ {
 			prefix := cube.FormatMoves(parse(t, cube.FormatMoves(j.was[s.Start:min(k+1, s.End)])))
 			rest, ok := strings.CutPrefix(cube.FormatMoves(moves), prefix+" ")
+			if s.Step == Pair && (s.from.inside || s.from.undone) {
+				// The turns that lead up to the case begin part-way through
+				// a written turn; the replay above is what judges them.
+				if !slices.ContainsFunc(moves, func(cube.Move) bool {
+					moves = moves[1:]
+					return onPage(t, o.Page, moves)
+				}) {
+					bad("%q does not end in an algorithm of page %s", o.Moves, o.Page)
+				}
+				break
+			}
 			if k >= s.End || s.Step != Pair {
 				bad("%q is not on page %s", o.Moves, o.Page)
 				break
@@ -319,10 +331,91 @@ func wrongOption(t *testing.T, j judged) (wrong []string) {
 	return wrong
 }
 
+// closingTurns counts, without the reader's own counting, the fewest turns
+// from where the written turns stand to the hidden state a step ended at: face
+// turns, and turns of one axis. Only a step marked cancelled has any.
+func closingTurns(t *testing.T, scramble, written []cube.Move, last Step) (htm, stm int) {
+	t.Helper()
+	if !last.Cancelled {
+		return 0, 0
+	}
+	start := byCenters(stateAfter(t, scramble, written))
+	var faces, axes []state
+	for _, a := range strings.Fields("R U F") {
+		b := map[string]string{"R": "L", "U": "D", "F": "B"}[a]
+		for _, x := range []string{"", a, a + "2", a + "'"} {
+			for _, y := range []string{"", b, b + "2", b + "'"} {
+				if x == "" && y == "" {
+					continue
+				}
+				turn := mustTurn(x + " " + y)
+				axes = append(axes, turn)
+				if x == "" || y == "" {
+					faces = append(faces, turn)
+				}
+			}
+		}
+	}
+	fewest := func(turns []state) int {
+		reached := []state{start}
+		for n := 0; n <= 4; n++ {
+			if slices.Contains(reached, last.to.state) {
+				return n
+			}
+			var next []state
+			seen := map[state]bool{}
+			for _, s := range reached {
+				for _, turn := range turns {
+					if to := mul(s, turn); !seen[to] {
+						seen[to] = true
+						next = append(next, to)
+					}
+				}
+			}
+			reached = next
+		}
+		t.Fatal("a hidden end more than four turns away")
+		return 0
+	}
+	return fewest(faces), fewest(axes)
+}
+
+func stateAfter(t *testing.T, parts ...[]cube.Move) state {
+	t.Helper()
+	s := identity()
+	for _, moves := range parts {
+		for _, m := range moves {
+			turn, err := turnState(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s = mul(s, turn)
+		}
+	}
+	return s
+}
+
+// unnamed says which steps with a case read do not name its page.
+func unnamed(r *Reading) (out []string) {
+	for _, s := range r.Steps {
+		if s.Case == "" || s.Step != Pair && s.Step != OLL && s.Step != PLL || s.Step == Pair && len(s.Parts) != 1 {
+			continue
+		}
+		p := s.Better.Published
+		if p == nil || p.Page != s.Case && !(s.Step == Pair && strings.HasPrefix(p.Page, s.Case+"-")) {
+			out = append(out, fmt.Sprintf("%s %s: the page is not named: %+v, %q", s.Step, s.Case, p, s.Better.Note))
+		}
+	}
+	return out
+}
+
 // check judges every option of an improved reading and tallies them by kind.
 func check(t *testing.T, r Record, scramble []cube.Move, got *Reading, tally map[string]int) (failures []string) {
 	t.Helper()
 	solve := parse(t, r.Solve)
+	for _, why := range unnamed(got) {
+		failures = append(failures, fmt.Sprintf("solve %d %s", r.ID, why))
+	}
 	for i, s := range got.Steps {
 		b := s.Better
 		if b == nil {
@@ -548,6 +641,14 @@ func TestBetterMergedTurns(t *testing.T) {
 		scramble := parse(t, r.Scramble)
 		solve := cube.OptimizeMoves(parse(t, r.Solve))
 		got := improved(t, "", r.Scramble, cube.FormatMoves(solve), patient)
+		for _, why := range unnamed(&got) {
+			failures = append(failures, fmt.Sprintf("solve %d %s", r.ID, why))
+		}
+		for _, s := range got.Steps {
+			if strings.HasPrefix(s.Better.Note, "not searched") && s.Step != Unread {
+				failures = append(failures, fmt.Sprintf("solve %d %s: %s", r.ID, s.Step, s.Better.Note))
+			}
+		}
 		var parts []string
 		for i, s := range got.Steps {
 			parts = append(parts, s.Parts...)
@@ -574,8 +675,9 @@ func TestBetterMergedTurns(t *testing.T) {
 				}
 				htm, stm := counts(moves)
 				joinH, joinS := counts(first)
-				if o.SavedHTM > s.HTM+btoi(o.Kind == KindOneLook)*last.HTM-htm-joinH || o.SavedSTM > s.STM+btoi(o.Kind == KindOneLook)*last.STM-stm-joinS {
-					failures = append(failures, fmt.Sprintf("solve %d %s: %q claims too much", r.ID, s.Step, o.Moves))
+				endH, endS := closingTurns(t, scramble, solve[:last.to.token], last)
+				if o.SavedHTM != s.HTM+btoi(o.Kind == KindOneLook)*last.HTM-htm-joinH-endH || o.SavedSTM != s.STM+btoi(o.Kind == KindOneLook)*last.STM-stm-joinS-endS {
+					failures = append(failures, fmt.Sprintf("solve %d %s: %q miscounts what it saves", r.ID, s.Step, o.Moves))
 				}
 				if !last.Shared && !last.Cancelled && sameFaces(upright(t, after(t, scramble, solve[:last.End])), after1) {
 					spliced++
@@ -771,5 +873,53 @@ func TestBetterOtherCrosses(t *testing.T) {
 		t.Errorf("options were judged on crosses of %v only", crosses)
 	}
 	t.Logf("cross colours: %v", crosses)
+	report(t, tally, failures, solves)
+}
+
+// With cancelling turns merged, ends and starts are hidden inside the turns
+// written. Every case read still names its page, and what is offered from a
+// hidden moment passes the same judge. The searches are cut short, which the
+// pages do not depend on.
+func TestBetterMergedNamesPages(t *testing.T) {
+	t.Parallel()
+	tally := map[string]int{}
+	var failures []string
+	named, hidden, partWay, solves := 0, 0, 0, 0
+	one := func(r Record, hold string, solve []cube.Move) {
+		other := r
+		other.Solve = cube.FormatMoves(solve)
+		got := improved(t, hold, r.Scramble, other.Solve, time.Millisecond)
+		if hold == "" {
+			hold = DefaultHold
+		}
+		_, turned, err := parseHold(hold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failures = append(failures, check(t, other, slices.Concat(turned, parse(t, r.Scramble)), &got, tally)...)
+		solves++
+		for _, s := range got.Steps {
+			b := s.Better
+			if b.Published != nil {
+				named++
+				hidden += btoi(s.from.inside || s.from.undone)
+				partWay += btoi(s.Step == Pair && (s.from.inside || s.from.undone) && b.Listed != nil && strings.Contains(strings.Join(s.Notes, " "), "another slot"))
+			}
+			if s.Step != Unread && strings.HasPrefix(b.Note, "not searched") {
+				failures = append(failures, fmt.Sprintf("solve %d %s: %s", r.ID, s.Step, b.Note))
+			}
+		}
+	}
+	records := readLines[Record](t, "cfop-2000.jsonl")[:600]
+	for _, r := range records {
+		one(r, "", cube.OptimizeMoves(parse(t, r.Solve)))
+	}
+	for i, h := range readLines[Hard](t, "hard.jsonl") {
+		one(Record{ID: 10000 + i + 1, Scramble: h.Scramble}, h.Hold, parse(t, h.Solve))
+	}
+	if named < 2000 || hidden == 0 {
+		t.Errorf("%d pages named, %d for steps that began hidden", named, hidden)
+	}
+	t.Logf("%d pages named, %d for steps that began hidden, %d of those with a way for a piece got out first", named, hidden, partWay)
 	report(t, tally, failures, solves)
 }
