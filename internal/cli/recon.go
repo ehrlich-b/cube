@@ -101,8 +101,8 @@ turn may be wrong, when changing one would solve the cube.`,
 		Example: `  cube recon --hold white-green \
     "B' F R' D U' R2 F U2 L' B U D F' U' F2 D2 B F' L' B' U R' U' L2 R2" \
     "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"
-  cube recon --better \
-    "B' D L2 U' F2 R B L' D2 F U' R2 B2 D R' F2 L U2 B' R D' F L2 U B" \
+  cube recon --better --hold white-green \
+    "B' F R' D U' R2 F U2 L' B U D F' U' F2 D2 B F' L' B' U R' U' L2 R2" \
     "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"
   cube recon --json \
     --scramble "R2 F2 U2 L D' B' F D' F R2 D R2 L' D' L D' R F R2 F U' B2 U F D" \
