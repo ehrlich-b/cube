@@ -27,6 +27,7 @@ func (c Case) String() string {
 
 type caseTables struct {
 	oll, pll, cmll, f2l map[string]Case
+	names               map[string]string // OLL nicknames by number
 }
 
 var tables = sync.OnceValue(buildTables)
@@ -71,7 +72,7 @@ func pairKey(s state) string {
 }
 
 func buildTables() caseTables {
-	t := caseTables{map[string]Case{}, map[string]Case{}, map[string]Case{}, map[string]Case{}}
+	t := caseTables{map[string]Case{}, map[string]Case{}, map[string]Case{}, map[string]Case{}, map[string]string{}}
 	add := func(table map[string]Case, key string, c Case) {
 		if old, ok := table[key]; ok && old != c {
 			panic(fmt.Sprintf("recon: %s and %s look the same", old.ID, c.ID))
@@ -85,6 +86,9 @@ func buildTables() caseTables {
 	cornerNames := map[string]string{"OLL-21": "H", "OLL-22": "Pi", "OLL-23": "U", "OLL-24": "T", "OLL-25": "L", "OLL-26": "AS", "OLL-27": "S"}
 	for _, entry := range library {
 		c := Case{entry.ID, entry.Name}
+		if entry.Kind == "OLL" {
+			t.names[entry.ID] = entry.Name
+		}
 		start := byCenters(mustTurn(entry.Moves)).inverse()
 		for grip := 0; grip < 4; grip++ {
 			for top := 0; top < 4; top++ {

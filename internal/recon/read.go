@@ -42,6 +42,14 @@ type Step struct {
 	Looks     []string `json:"looks,omitempty"` // cases met on the way, when there was more than one
 	Notes     []string `json:"notes,omitempty"`
 	Caution   string   `json:"caution,omitempty"` // why this may be more than one step
+	// Moves are tokens Start+1 to End as written; a shared one is also the
+	// next step's first. Turns counts each token once, in the step that ends
+	// on it, so the steps add up to the solve. A rotation is no turn.
+	Moves    string   `json:"moves"`
+	Turns    int      `json:"turns"`
+	CaseName string   `json:"case_name,omitempty"` // as the site titles it, such as Sune or T perm
+	Cases    []string `json:"cases,omitempty"`     // a pair: every case it stood in at rest, in order
+	Link     string   `json:"link,omitempty"`      // the site's page for the case
 }
 
 // Reading is what the reader says about a whole solve.
@@ -125,6 +133,7 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 	if !reading.Solved {
 		reading.doubtUnsolved(changes, len(solve))
 	}
+	reading.fill(solve)
 	if slices.ContainsFunc(reading.Steps, func(s Step) bool { return s.Shared || s.Cancelled }) {
 		if reading.Caution != "" {
 			reading.Caution += "; "
@@ -132,6 +141,40 @@ func Read(scramble, solve []cube.Move) (Reading, error) {
 		reading.Caution += mergedCaution
 	}
 	return reading, nil
+}
+
+// Site is where the case pages are. Only OLL and PLL cases have one.
+const Site = "https://cube.ehrlich.dev/"
+
+// fill sets what follows from a step's bounds and case.
+func (r *Reading) fill(solve []cube.Move) {
+	counted := 0
+	for i := range r.Steps {
+		s := &r.Steps[i]
+		s.Moves = cube.FormatMoves(solve[s.Start:s.End])
+		end := s.End
+		if s.Shared {
+			end-- // the next step counts it
+		}
+		if end > counted {
+			s.Turns = cube.TurnCount(solve[counted:end])
+			counted = end
+		}
+		s.CaseName = caseName(s.Case)
+		if s.Step == OLL || s.Step == PLL {
+			if s.CaseName != "" {
+				s.Link = Site + "#" + s.Case
+			}
+		}
+	}
+}
+
+// caseName is the site's title for an OLL or PLL case; other cases have none.
+func caseName(id string) string {
+	if key, ok := strings.CutPrefix(id, "PLL-"); ok {
+		return key + " perm"
+	}
+	return tables().names[id]
 }
 
 // pick settles the method and colours by where the cube really stood. Every
@@ -453,6 +496,11 @@ func (w *writer) pairs(before, gained parts, end moment) {
 				break
 			}
 		}
+		for _, now := range rests {
+			if c, ok := pairCase(now, slot); ok && !slices.Contains(s.Cases, c.ID) {
+				s.Cases = append(s.Cases, c.ID)
+			}
+		}
 		if len(rests) > 0 {
 			last := rests[len(rests)-1]
 			cornerHome, edgeHome := home(last, pairCorner[slot]), home(last, pairEdge[slot])
@@ -664,6 +712,27 @@ func (w *writer) finish() {
 	w.steps = append(w.steps, Step{Step: Unread, Start: w.at.token, End: w.tokens, Notes: []string{note}})
 }
 
+// listedCases is how many F2L cases the site's data has, F2L-1 onwards.
+const listedCases = 23
+
+// listedCase is the first listed case a pair came to, when it began in one
+// that is not listed.
+func listedCase(first string, met []string) string {
+	number := func(id string) (n int) {
+		fmt.Sscanf(id, "F2L-%d", &n)
+		return n
+	}
+	if number(first) <= listedCases {
+		return ""
+	}
+	for _, id := range met {
+		if n := number(id); n > 0 && n <= listedCases {
+			return id
+		}
+	}
+	return ""
+}
+
 // Text sets out a reading one step a line, with the turns each step used.
 func (r Reading) Text(solve []cube.Move) string {
 	var out strings.Builder
@@ -678,6 +747,9 @@ func (r Reading) Text(solve []cube.Move) string {
 		if s.Skip {
 			name += " (skip)"
 		}
+		if s.CaseName != "" {
+			name += " " + s.CaseName
+		}
 		turns := cube.FormatMoves(solve[s.Start:s.End])
 		if s.Shared {
 			turns += " (last turn shared)"
@@ -689,7 +761,17 @@ func (r Reading) Text(solve []cube.Move) string {
 		if turns != "" {
 			out.WriteString(" | " + turns)
 		}
+		if s.Turns == 1 {
+			out.WriteString(" | 1 turn")
+		} else {
+			fmt.Fprintf(&out, " | %d turns", s.Turns)
+		}
 		notes := append([]string(nil), s.Notes...)
+		// The site and the solver's list stop at F2L-23: say which of those
+		// the pair came to after its set-up turns.
+		if then := listedCase(s.Case, s.Cases); then != "" {
+			notes = append(notes, "then "+then)
+		}
 		if len(s.Looks) > 0 {
 			notes = append(notes, "looks: "+strings.Join(s.Looks, ", then "))
 		}

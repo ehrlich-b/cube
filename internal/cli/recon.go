@@ -61,11 +61,12 @@ func writeFile(path string, write func(io.Writer) error) error {
 }
 
 var reconCmd = &cobra.Command{
-	Use:   "recon <scramble> <solve>",
+	Use:   "recon (--scramble <moves> --solve <moves> | <scramble> <solve>)",
 	Short: "Name each step of a CFOP or Roux solve",
 	Long: `Read a scramble and the turns that followed, and say where each step starts and
 ends and which known case it began from. The rule is in docs/RECON.md. Turns no
-step explains are marked "unread".
+step explains are marked "unread". Each step shows its moves and how many turns
+it took (a rotation is no turn), and OLL and PLL cases link to their pages.
 
 Colours depend on how the cube was held for the scramble, and the turns cannot
 show that. Competition scrambles start with white on top and green in front:
@@ -78,23 +79,37 @@ wrong turn can leave later steps standing by luck; the reader then says which
 turn may be wrong, when changing one would solve the cube.`,
 	Example: `  cube recon --hold white-green \
     "B' F R' D U' R2 F U2 L' B U D F' U' F2 D2 B F' L' B' U R' U' L2 R2" \
-    "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"`,
-	Args: cobra.ExactArgs(2),
+    "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"
+  cube recon --json \
+    --scramble "R2 F2 U2 L D' B' F D' F R2 D R2 L' D' L D' R F R2 F U' B2 U F D" \
+    --solve "L B' U' L' F2 D B2 x R2 U2 R' U' R' U M2 U Rw2 U R2 F U R U' R2 F' R U R U' R' U M' U' M U M M2 U M2 U M U2 M2 U2 M"`,
+	Args: cobra.MaximumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		scramble, turns, err := reconInput(cmd, args)
+		if err != nil {
+			return err
+		}
 		hold, _ := cmd.Flags().GetString("hold")
-		reading, err := recon.ReadText(hold, args[0], args[1])
+		reading, err := recon.ReadText(hold, scramble, turns)
 		if err != nil {
 			return err
 		}
 		if asJSON, _ := cmd.Flags().GetBool("json"); asJSON {
 			return json.NewEncoder(cmd.OutOrStdout()).Encode(reading)
 		}
-		solve, err := recon.ParseSolve(args[1])
+		solve, err := recon.ParseSolve(turns)
 		if err != nil {
 			return err
 		}
 		fmt.Fprint(cmd.OutOrStdout(), reading.Text(solve))
 		out := cmd.OutOrStdout()
+		listed := map[string]bool{}
+		for _, s := range reading.Steps {
+			if s.Link != "" && !listed[s.Link] {
+				fmt.Fprintf(out, "%s: %s\n", s.Case, s.Link)
+				listed[s.Link] = true
+			}
+		}
 		if reading.Method != "" { // else no colour was named
 			top, front, _ := strings.Cut(reading.Hold, "-")
 			fmt.Fprintf(out, "Colours are for a scramble made with %s on top and %s in front.", top, front)
@@ -113,7 +128,24 @@ turn may be wrong, when changing one would solve the cube.`,
 	},
 }
 
+// reconInput takes the scramble and solve from the two flags or the two
+// arguments, not a mix.
+func reconInput(cmd *cobra.Command, args []string) (scramble, solve string, err error) {
+	hasScramble, hasSolve := cmd.Flags().Changed("scramble"), cmd.Flags().Changed("solve")
+	switch {
+	case !hasScramble && !hasSolve && len(args) == 2:
+		return args[0], args[1], nil
+	case hasScramble && hasSolve && len(args) == 0:
+		scramble, _ = cmd.Flags().GetString("scramble")
+		solve, _ = cmd.Flags().GetString("solve")
+		return scramble, solve, nil
+	}
+	return "", "", fmt.Errorf("give the scramble and the solve once: --scramble and --solve, or two arguments")
+}
+
 func init() {
+	reconCmd.Flags().String("scramble", "", "The scramble's turns")
+	reconCmd.Flags().String("solve", "", "The turns you made")
 	genSolvesCmd.Flags().String("method", "cfop", "How to solve: cfop or roux")
 	genSolvesCmd.Flags().Int("count", 100, "How many solves to write")
 	genSolvesCmd.Flags().Uint64("seed", 1, "Random seed")
