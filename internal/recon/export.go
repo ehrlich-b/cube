@@ -308,11 +308,11 @@ func readBackup(text string) ([]Entry, error) {
 		}
 		for i, solve := range solves {
 			e := Entry{Number: i + 1, Session: name, Comment: true}
-			var times []int
+			var times []float64
 			if len(solve) < 2 || json.Unmarshal(solve[0], &times) != nil || len(times) < 2 || json.Unmarshal(solve[1], &e.Scramble) != nil {
 				return nil, fmt.Errorf("%s solve %d: not [[penalty,time],scramble,…]", key, i+1)
 			}
-			e.Time = shownTime(times[0], times[1])
+			e.Time = shownTime(int(times[0]), int(times[1]))
 			if len(solve) > 2 {
 				_ = json.Unmarshal(solve[2], &e.Solve)
 			}

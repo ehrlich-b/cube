@@ -389,7 +389,7 @@ func TestReadEntry(t *testing.T) {
 			t.Errorf("%+v is read: %v", e, reading)
 		}
 	}
-	entries, _, err := ReadExport(strings.NewReader(`{"session1":[[[0,9000],"R","c",1,["R' U@5","222so"]],[[0,9000],"R","R'",1,[""]]]}`))
+	entries, _, err := ReadExport(strings.NewReader(`{"session1":[[[0,9000.5],"R","c",1,["R' U@5","222so"]],[[0,9000],"R","R'",1,[""]]]}`))
 	if err != nil || len(entries) != 2 || !strings.Contains(entries[0].Problem, "222so") || entries[1].Solve != "R'" || !entries[1].Comment {
 		t.Errorf("backup file: %+v, %v", entries, err)
 	}

@@ -679,9 +679,23 @@ steps and their ends, HTM, STM, cases and case names. So do the same solves with
 cancelling turns merged first. Ends are compared by turn, and a rotation between
 steps belongs to the next one.
 
+The same holds on all 2,000 CFOP and 1,000 Roux solves with two other sets of
+rotations, written out and merged: none of 12,000 readings differed.
+
 A slice written as two face turns and a rotation (`M` as `R L' x'`) is not the
 same: it has a new moment between its two turns, where a step can be seen to
-end. That changed 0 of the 500 CFOP readings and 4 of the 500 Roux readings.
+end. That changed 0 of the 500 CFOP readings and 4 of the 500 Roux readings
+(0 of 2,000 and 6 of 1,000 with all of them).
+
+Mistyped turns: one character was changed in each of 1,000 solves. 294 were
+refused, every one at the changed word and with its turn number; 600 read as
+other turns, which no parser can know were not meant (the reader then warns that
+the cube is not solved, if it is not); 106 read as the same turns. None crashed.
+
+Exports: csTimer's own `detailTimeLine` and `exportCSV`, run under Node on the
+fixtures' solves, write the same solve list as `cstimer.txt` and the same bytes
+as `cstimer.csv`. 4,000 comments made of brackets, quotes, `;`, line ends and
+numbered lines, written by that code, all came back exactly in both formats.
 
 These solves are cleaner than a person's. They have no wrong turns and few
 partial steps, so expect less on real solves. The hand-built file covers those
