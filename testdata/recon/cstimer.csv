@@ -11,8 +11,8 @@ F U' B U2 F' U B' F U' B U2 F' U B' // pll PLL-Na";D F' D L2 F D' U2 B' F2 U' D'
 [B U' B' U' U B' U' B U' B' U' B] // pair F2L-9 [ok]
 [U' U' F U2 F' U' F U2 F'] // pair F2L-7 [ok]
 [U2 U' R' U2 R U' R' U R] // pair F2L-20 [ok]
-[L U L' U' L' B L2 U' L' U' L U L' B'] // pll PLL-T [ok]";L2 D L F B2 L R' U' F R B' L' U D R' F2 D2 F R' F' B L' D2 R2 F';2026-12-24 10:00:00;16.40+
-4;DNF(20.00);x2F2L'D2RB'U'B2 xU2r2U'RU2RU'rUR2 fRUR'U'f'F'rUR'U'r'FR M'UMU2M'UM UM2UM2 UM2U2M'U2M';D' L' F' U R B R F D2 U' R2 F2 D F D' R F' U2 R2 F L F' L2 U' R;2026-12-24 10:00:00;DNF(20.00)
+[L U L' U' L' B L2 U' L' U' L U L' B'] // pll PLL-T [ok]";L2 D L F B2 L R' U' F R B' L' U D R' F2 D2 F R' F' B L' D2 R2 F';2026-12-24 10:00:00;14.40
+4;DNF(20.00);x2F2L'D2RB'U'B2 xU2r2U'RU2RU'rUR2 fRUR'U'f'F'rUR'U'r'FR M'UMU2M'UM UM2UM2 UM2U2M'U2M';D' L' F' U R B R F D2 U' R2 F2 D F D' R F' U2 R2 F L F' L2 U' R;2026-12-24 10:00:00;20.00
 5;1:05.09;"1.10: x2 F L' U' F2 B' R D
 2.11: U' L U2 L' Dw L' U' L
 3.12: y U F U F' U2 F U F' U' F U F'

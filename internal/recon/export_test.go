@@ -181,7 +181,8 @@ func fixtureText(t *testing.T, name, format string, solves []fixtureSolve) strin
 			}
 			fmt.Fprintf(&out, "%d. %s   %s   @%s \n", i+1, c, scramble, date)
 		case StatsCSV:
-			fields := []string{fmt.Sprint(i + 1), s.time, note, scramble, date, s.time}
+			// P.1 is the time without its penalty.
+			fields := []string{fmt.Sprint(i + 1), s.time, note, scramble, date, shownTime(0, s.ms[1])}
 			for j, f := range fields {
 				if strings.ContainsAny(f, ";\n") {
 					fields[j] = `"` + strings.ReplaceAll(f, `"`, `""`) + `"`
@@ -337,11 +338,21 @@ func TestReadExportEdges(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("statistics text is read as %+v", got)
 	}
+	// A comment line that starts like the next solve stays in its comment.
+	got = read("Time List:\n1. 9.00[R\n2. 9.00 again]   F   \n2. 8.00   B")
+	if len(got) != 2 || got[0].Solve != "R\n2. 9.00 again" || got[0].Scramble != "F" || got[1].Scramble != "B" {
+		t.Errorf("a numbered line in a comment is read as %+v", got)
+	}
 	// A comment that starts with a quote mark is not quoted by csTimer.
 	got = read("\ufeffNo.;Time;Comment;Scramble;Date;P.1\r\n1;9.00;\"bad\" F2L;R U;d;9.00\r\n2;9.00;\"U;\"\"x\"\"\";F;d;9.00\r\n3;9.00;\";B;d;9.00\r\n")
 	solves := []string{got[0].Solve, got[1].Solve, got[2].Solve}
 	if len(got) != 3 || !slices.Equal(solves, []string{`"bad" F2L`, `U;"x"`, `"`}) || got[2].Scramble != "B" || got[2].Line != 4 {
 		t.Errorf("CSV is read as %+v", got)
+	}
+	// A bare quote mark, with quoted comments in the rows after it.
+	got = read("No.;Time;Comment;Scramble;Date;P.1\r\n1;9.00;\";R;d;9.00\r\n2;9.00;\";x\";F;d;9.00\r\n3;9.00;\"\"\"a\nb\";B;d;9.00")
+	if solves := []string{got[0].Solve, got[1].Solve, got[2].Solve}; len(got) != 3 || !slices.Equal(solves, []string{`"`, `;x`, "\"a\nb"}) || got[1].Scramble != "F" {
+		t.Errorf("CSV with a bare quote is read as %+v", got)
 	}
 	got = read("R U\tU' R'\r\n# note\r\n\r\nR\nR\tR'\tmore\n")
 	if len(got) != 3 || got[0].Problem != "" || !strings.Contains(got[1].Problem, "line 4 has 0 tabs") || !strings.Contains(got[2].Problem, "line 5 has 2 tabs") {

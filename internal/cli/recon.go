@@ -96,8 +96,7 @@ turn may be wrong, when changing one would solve the cube.`,
     "x2 R U' R B' D2 U2 U L U' L' F U' F' U Dw F' U' F y (R U' R' F' U' F) U' R' U' R (R U R2 U' R' F R U R U' F') U"
   cube recon --json \
     --scramble "R2 F2 U2 L D' B' F D' F R2 D R2 L' D' L D' R F R2 F U' B2 U F D" \
-    --solve "L B' U' L' F2 D B2 x R2 U2 R' U' R' U M2 U Rw2 U R2 F U R U' R2 F' R U R U' R' U M' U' M U M M2 U M2 U M U2 M2 U2 M"
-  cube recon --file testdata/recon/cstimer.txt`,
+    --solve "L B' U' L' F2 D B2 x R2 U2 R' U' R' U M2 U Rw2 U R2 F U R U' R2 F' R U R U' R' U M' U' M U M M2 U M2 U M U2 M2 U2 M"`,
 		Args: cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceErrors = true // main prints it, once

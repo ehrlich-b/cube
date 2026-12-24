@@ -400,8 +400,9 @@ start of the solve (`x2`, say) as you did.
   cube's solve of another puzzle is refused; a solve typed in a comment is read
   as 3×3 whatever its session held.
 - A file over 32 MB is refused. In the statistics text a solve ends where the
-  next number starts its line, so a comment with a line starting with the next
-  solve's number and a time would be cut there.
+  next number starts a line outside its comment, and a comment ends at `]` and
+  three spaces. A comment that holds `]` and three spaces and, on a later line,
+  the next solve's number and a time would be cut there.
 
 The formats follow what csTimer's own code writes; no code of it is used (it is
 GPL, this project MIT). The files `cstimer.txt`, `cstimer.csv`,

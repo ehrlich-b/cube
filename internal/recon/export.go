@@ -104,9 +104,15 @@ var (
 func readStats(text string) ([]Entry, error) {
 	type start struct{ number, from, body, line int }
 	var starts []start
+	// unclosed reports whether an entry's comment is still open at the end of
+	// its text, so that a numbered line there is part of the comment.
+	unclosed := func(body string) bool {
+		head := statHead.FindString(body)
+		return head != "" && strings.HasPrefix(body[len(head):], "[") && !endOfNote.MatchString(body)
+	}
 	for _, m := range firstStat.FindAllStringSubmatchIndex(text, -1) {
 		n, err := strconv.Atoi(text[m[2]:m[3]])
-		if err != nil || len(starts) > 0 && n != starts[len(starts)-1].number+1 {
+		if err != nil || len(starts) > 0 && (n != starts[len(starts)-1].number+1 || unclosed(text[starts[len(starts)-1].body:m[0]])) {
 			continue
 		}
 		starts = append(starts, start{n, m[0], m[3] + len(". "), 1 + strings.Count(text[:m[0]], "\n")})
@@ -156,6 +162,12 @@ func readCSV(text string) ([]Entry, error) {
 		var fields []string
 		for {
 			field, n := csvField(rest)
+			// Only the comment can leave a doubt: csTimer quotes a field that
+			// holds ";" or a line end and no other, so a bare comment may
+			// itself start with a quote mark.
+			if len(fields) == commentColumn && header != nil {
+				field, n = commentField(rest, fields[0], len(header)-commentColumn-1)
+			}
 			line += strings.Count(rest[:n], "\n")
 			fields, rest = append(fields, field), rest[n:]
 			if rest == "" || rest[0] == '\n' {
@@ -186,6 +198,33 @@ func readCSV(text string) ([]Entry, error) {
 		out = append(out, Entry{Number: n, Line: from, Time: fields[1], Solve: fields[2], Scramble: fields[3], Comment: true})
 	}
 	return out, nil
+}
+
+const commentColumn = 2
+
+// commentField reads a comment column of the row numbered number, which has
+// after more columns behind it. It is read as quoted only if that leaves those
+// columns in place and does not swallow the next row; else it stands bare.
+func commentField(text, number string, after int) (field string, n int) {
+	field, n = csvField(text)
+	if !strings.HasPrefix(text, `"`) || n > 0 && text[:n] == field {
+		return field, n // already bare
+	}
+	next, err := strconv.Atoi(number)
+	if err == nil && !strings.Contains(field, "\n"+strconv.Itoa(next+1)+";") {
+		rest, left := text[n:], after
+		for ; left > 0 && strings.HasPrefix(rest, ";"); left-- {
+			_, used := csvField(rest[1:])
+			rest = rest[1+used:]
+		}
+		if left == 0 && (rest == "" || rest[0] == '\n') {
+			return field, n
+		}
+	}
+	if n = strings.IndexAny(text, ";\n"); n < 0 {
+		n = len(text)
+	}
+	return text[:n], n
 }
 
 // csvField reads the field at the start of text and returns how many bytes of
