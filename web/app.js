@@ -61,7 +61,7 @@ const inspector = createShowcaseInspector($("solve-inspector"), {
   display: next => view.render(next), current: () => state,
   canInspect: () => !!engine && !busy && !job && !restoring && !view.drag,
   pause: () => { running = false; }, changed: inspecting => {
-    updateControls(false);
+    refreshPlayback(false); updateControls(false);
     $("state-label").textContent = inspecting ? `Inspecting ${inspecting}` : state.solved ? "● Solved" : "● Mixed";
   },
 });
@@ -378,29 +378,31 @@ view.onTurnStart = () => {
 };
 view.onTurnEnd = (token, settle) => safe(() => manualTurn(token, settle));
 
-function refreshPlayback() {
+function refreshPlayback(persist = true) {
   if (!sequence) return;
-  $("progress").textContent = `${sequence.index} / ${sequence.moves.length}`;
-  receiptView.place(sequence.index, sequence.moves.length);
-  $("scrubber").value = sequence.index;
-  const first = sequence.highlighted < 0 ? 0 : Math.min(sequence.highlighted, sequence.index);
-  const last = sequence.highlighted < 0 ? sequence.moves.length - 1 : Math.max(sequence.highlighted, sequence.index);
+  // The place shown is an inspected end, or where playback stands.
+  const at = inspector.place(sequence.index, sequence.moves.length);
+  $("progress").textContent = `${at} / ${sequence.moves.length}`;
+  receiptView.place(at, sequence.moves.length);
+  $("scrubber").value = at;
+  const first = sequence.highlighted < 0 ? 0 : Math.min(sequence.highlighted, at);
+  const last = sequence.highlighted < 0 ? sequence.moves.length - 1 : Math.max(sequence.highlighted, at);
   for (let index = first; index <= last && index < sequence.moves.length; index++) {
     const button = sequence.buttons[index];
-    button.classList.toggle("done", index < sequence.index);
-    button.classList.toggle("current", index === sequence.index);
-    if (index === sequence.index) button.setAttribute("aria-current", "step");
+    button.classList.toggle("done", index < at);
+    button.classList.toggle("current", index === at);
+    if (index === at) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   }
   let end = 0, currentStage, selectedStage;
   for (const [index, stage] of sequence.stages.entries()) {
     end += stage.moves.length;
-    if (index === sequence.selectedStage && end === sequence.index) selectedStage = { stage, end, index };
-    if (!currentStage || sequence.index >= end) currentStage = { stage, end, index };
+    if (index === sequence.selectedStage && end === at) selectedStage = { stage, end, index };
+    if (!currentStage || at >= end) currentStage = { stage, end, index };
   }
   currentStage = selectedStage || currentStage;
   for (const [index, button] of [...$("checkpoints").children].entries()) {
-    button.setAttribute("aria-current", currentStage?.index === index && currentStage.end === sequence.index ? "step" : "false");
+    button.setAttribute("aria-current", currentStage?.index === index && currentStage.end === at ? "step" : "false");
   }
   if (currentStage) {
     const { stage, end } = currentStage;
@@ -409,11 +411,11 @@ function refreshPlayback() {
       receipt.edgesPaired ? "12 edges paired" : "Edges in progress",
       ...(receipt.reducedLegal ? ["Legal 3x3"] : receipt.edgesPaired ? [
         ...(receipt.ollParity ? ["OLL parity remains"] : []), ...(receipt.pllParity ? ["PLL parity remains"] : [])] : [])].join(" · ") : stage.cases.join(" + ");
-    $("checkpoint-state").textContent = `${stage.name} · ${sequence.index === end ? "checkpoint" : `boundary at move ${end}`} · ${checks}`;
+    $("checkpoint-state").textContent = `${stage.name} · ${at === end ? "checkpoint" : `boundary at move ${end}`} · ${checks}`;
   }
-  sequence.highlighted = sequence.index;
+  sequence.highlighted = at;
   refreshFollow();
-  updateControls();
+  updateControls(persist);
 }
 
 async function sequenceFrames(moves, stages, expected, preparedFrames, start = state) {

@@ -56,6 +56,7 @@ const inspector = createShowcaseInspector($('solve-inspector'), {
   decode: cfen => receiptStates.get(cfen), display: displayCube, current: () => state,
   canInspect: () => !!state && !manualActive && !demo.snapshot().playing && !job,
   changed: inspecting => {
+    refreshCursor();
     $('status').textContent = inspecting ? `Inspecting ${inspecting}` : state.solved ? 'Solved' : 'Ready to solve';
   },
 });
@@ -101,9 +102,10 @@ function choose(result, frames) {
 function refreshCursor() {
   $('demo-playhead').hidden = !chosen;
   if (!chosen) return;
-  $('demo-cursor').max = chosen.moves.length; $('demo-cursor').value = chosen.index;
-  $('demo-progress').textContent = `${chosen.index} / ${chosen.moves.length}`;
-  receiptView.place(chosen.index, chosen.moves.length);
+  const total = chosen.moves.length, index = inspector.place(chosen.index, total);
+  $('demo-cursor').max = total; $('demo-cursor').value = index;
+  $('demo-progress').textContent = `${index} / ${total}`;
+  receiptView.place(index, total);
 }
 function sessionData() {
   if (exploreOnly) return structuredClone(exploreOnly);
@@ -325,8 +327,9 @@ async function restoreDemo() {
 }
 $('demo-cursor').addEventListener('input', event => {
   if (!chosen || manualActive || job || exploreOnly) return;
-  demo.take(); inspector.returnToPlayback();
+  // Returning to playback moves the slider back, so read it first.
   const index = Number(event.target.value);
+  demo.take(); inspector.returnToPlayback();
   if (index === chosen.index || historyIndex + 1 >= HISTORY_LIMIT) return;
   render(chosen.frames[index], null, false, index); $('status').textContent = 'Demo paused';
 });

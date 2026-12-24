@@ -6,6 +6,8 @@ export function createShowcaseInspector(root, {decode, display, current, canInsp
   const back = root.querySelector('[data-inspect-return]');
   const status = root.querySelector('[data-inspect-status]');
   let receipt = null, endpoints = null, inspecting = null;
+  // Where the shown cube is in the solution: an inspected end, or playback.
+  const place = (index, total) => inspecting === 'start' ? 0 : inspecting ? total : index;
   function refresh() {
     root.hidden = !receipt;
     before.disabled = after.disabled = !receipt || !canInspect();
@@ -53,6 +55,6 @@ export function createShowcaseInspector(root, {decode, display, current, canInsp
     if (event.key === 'Escape' && inspecting) {event.preventDefault(); returnToPlayback(); before.focus();}
   });
   refresh();
-  return Object.freeze({show, clear, refresh, restoreView, returnToPlayback, active: () => !!inspecting,
+  return Object.freeze({show, clear, refresh, restoreView, returnToPlayback, place, active: () => !!inspecting,
     snapshot: () => ({inspecting, receipt: structuredClone(receipt)})});
 }
