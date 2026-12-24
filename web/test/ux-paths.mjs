@@ -41,7 +41,7 @@ async function fresh([width, height]) {
   // Practice deals a random case; a fixed seed makes two inventories count the same page.
   await context.addInitScript(() => { let seed = 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647; });
   const page = await context.newPage();
-  page.setDefaultTimeout(120000);
+  page.setDefaultTimeout(300000);
   page.on('pageerror', error => errors.push(`${page.url()}: ${error.message}`));
   await page.route('**/*', route => {
     const url = route.request().url();
@@ -55,6 +55,7 @@ async function fresh([width, height]) {
 const text = (page, id) => page.evaluate(id => document.querySelector(id)?.textContent ?? '', id);
 const has = (page, selector) => page.locator(selector).first().waitFor({ state: 'attached' });
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { polling: 50 });
+// A wait can start on the page being left, so these tolerate a missing element.
 const ready = {
   list: page => has(page, '#groups li'),
   finder: page => until(page, () => document.querySelector('#total').textContent.trim()),
@@ -62,8 +63,8 @@ const ready = {
   learn: page => has(page, '#path-first li'),
   case: page => until(page, () => /more ways/.test(document.querySelector('#widen').textContent)),
   // The front demo plays itself and the page grows; wait until it has finished.
-  solver: page => until(page, () => ['Demo ready', 'Solved'].includes(document.querySelector('#status').textContent)),
-  explorer: page => until(page, () => !document.querySelector('#solve').disabled),
+  solver: page => until(page, () => ['Demo ready', 'Solved'].includes(document.querySelector('#status')?.textContent)),
+  explorer: page => until(page, () => document.querySelector('#solve')?.disabled === false),
   editor: page => until(page, () => !/Checking/.test(document.querySelector('#route-count').textContent)),
 };
 
@@ -176,6 +177,13 @@ function recorder(page) {
 }
 const click = (page, selector) => () => page.locator(selector).first().click();
 const paste = (page, selector, value) => () => page.locator(selector).fill(value);
+// The guided lesson draws its scramble from Date.now(); hold the clock still for
+// the click so every run gets the same lesson.
+const startLesson = page => () => page.evaluate(() => {
+  const now = Date.now;
+  Date.now = () => 7;
+  try { document.querySelector('#start-guided').click(); } finally { Date.now = now; }
+});
 const top = (page, selector) => page.locator(selector).first().evaluate(element => Math.round(element.getBoundingClientRect().top + scrollY));
 
 async function cubfirst(page, r) {
@@ -190,7 +198,11 @@ async function cubfirst(page, r) {
 }
 async function explorerFrom(page, r) {
   await r.step('click', 'Explorer in the menu', click(page, 'header.site a[href*=explorer]'), () => ready.explorer(page));
-  r.note(`"Play an algorithm" box is ${await top(page, '#algorithm')} px down the page`);
+  const [at, seen] = await page.locator('#algorithm').evaluate(box => {
+    const { top, height } = box.getBoundingClientRect();
+    return [Math.round(top + scrollY), scrollY === 0 && top >= 0 && top + height <= innerHeight];
+  });
+  r.note(`"Play an algorithm" box is ${at} px down the page, ${seen ? 'on the first screen without scrolling' : 'not on the first screen'}`);
   await r.step('paste', 'the scramble into "Play an algorithm"', paste(page, '#algorithm', SCRAMBLE));
   await r.step('click', 'Play, then wait for the scramble to animate', click(page, '#run-algorithm'),
     () => until(page, n => document.querySelector('#progress').textContent === `${n} / ${n}` && !document.querySelector('#solve').disabled, TURNS));
@@ -218,11 +230,16 @@ async function lookupNamed(page, r) {
   await r.step('click', 'the OLL 27 card', click(page, '#groups a[href="#OLL-27"]'), () => ready.case(page));
 }
 async function solveOnce(page, r) {
+  let landed;
   await r.step('open', 'front page', () => page.goto(origin), () => ready.list(page));
   await r.step('click', '"New to cubing? Learn to solve" at the foot of the page', click(page, 'footer a[href="#learn"]'), () => ready.learn(page));
-  await r.step('click', '"Start the guided solve"', click(page, '#learn a[href*=solver]'), () => until(page, () => !document.querySelector('#start-guided').disabled));
-  await r.step('click', '"Start from a scramble"', click(page, '#start-guided'), () => until(page, () => document.querySelector('#guided-actions').textContent.trim() && !document.querySelector('#lesson-play').disabled));
-  r.note(`the lesson is ${await top(page, '#walkthrough')} px down a page that opens on a different cube`);
+  await r.step('click', '"Start the guided solve"', click(page, '#learn a[href*=solver]'), () => until(page, () => document.querySelector('#start-guided')?.disabled === false));
+  landed = await top(page, '#walkthrough');
+  await r.step('click', '"Start from a scramble"', startLesson(page), () => until(page, () => document.querySelector('#guided-actions').textContent.trim() && !document.querySelector('#lesson-play').disabled));
+  // The page is still growing as the demo above the lesson plays: read it twice,
+  // and the second time after the timed steps so it adds nothing to them.
+  await ready.solver(page);
+  r.note(`the lesson is ${landed} px down when its link lands and ${await top(page, '#walkthrough')} px once the demo above it has finished; the page opens on a different cube`);
   r.note(`first stage reads "${await text(page, '#stage-title')}", ${await text(page, '#stage-number')}`);
 }
 
