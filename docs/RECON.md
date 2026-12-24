@@ -388,9 +388,10 @@ start of the solve (`x2`, say) as you did.
 
 - A solve with no comment, or a comment in prose, is listed as recording no
   turns, with the start of the comment. A comment that cannot be read is prose
-  if the words in it that can be read hold fewer than 8 turns (`lockup`,
-  `Sub 10`, `Dropped it`); with 8 or more it is a solve with a mistake, and is an
-  error for that solve. Label lines with a `//` comment, not `cross:`. In a
+  if it holds fewer than 8 turns (`lockup`, `Sub 10`, `Dropped it`); with 8 or
+  more it is a solve with a mistake, and is an error for that solve. Counted are
+  the turns of every word that can be read by itself and, in any other word, every
+  run of 4 or more, so a solve typed without spaces counts too. Label lines with a `//` comment, not `cross:`. In a
   plain list every unreadable solution is an error. The other solves are still
   read either way. A comment that reads as turns in full is read, however short.
 - `--json` writes one object per line: `solve`, `time`, `session` if any, and
@@ -400,10 +401,12 @@ start of the solve (`x2`, say) as you did.
 - A backup file's sessions are read in the order of their numbers. A smart
   cube's solve of another puzzle is refused; a solve typed in a comment is read
   as 3×3 whatever its session held.
-- A file over 32 MB is refused. In the statistics text a solve ends where the
-  next number starts a line outside its comment, and a comment ends at `]` and
-  three spaces. A comment that holds `]` and three spaces and, on a later line,
-  the next solve's number and a time would be cut there.
+- A file over 32 MB is refused. In the statistics text a solve starts at every
+  numbered time line outside a comment, whatever its number, so a list with a
+  solve cut out, or several lists pasted together, lose nothing. A comment ends
+  at `]` and three spaces; one that holds that and, on a later line, a number and
+  a time would be cut there. Any other text after a solve, except the header of
+  a following list, is an error that names its line.
 
 The formats follow what csTimer's own code writes; no code of it is used (it is
 GPL, this project MIT). The files `cstimer.txt`, `cstimer.csv`,

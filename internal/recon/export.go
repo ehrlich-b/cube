@@ -97,10 +97,14 @@ var (
 	statHead  = regexp.MustCompile(`^\(?(` + statTime + `)(?:=[0-9:.+]+)?`)
 	statDate  = regexp.MustCompile(`\s+@(?:[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}|N/A)\s*$`)
 	endOfNote = regexp.MustCompile(`\]\)?   `)
+	numbered  = regexp.MustCompile(`(?m)^[0-9]+\. `)
 )
 
-// readStats cuts the text at lines numbered one after another, so that a
-// comment of several lines, numbered ones included, stays with its solve.
+// readStats starts a solve at every numbered time line outside a comment,
+// whatever its number: a solve may have been cut out of the list, and lists
+// may have been pasted one after another. A comment of several lines, numbered
+// ones included, stays with its solve. Text that belongs to no solve is an
+// error naming its line.
 func readStats(text string) ([]Entry, error) {
 	type start struct{ number, from, body, line int }
 	var starts []start
@@ -118,7 +122,10 @@ func readStats(text string) ([]Entry, error) {
 	}
 	for _, m := range firstStat.FindAllStringSubmatchIndex(text, -1) {
 		n, err := strconv.Atoi(text[m[2]:m[3]])
-		if err != nil || len(starts) > 0 && (n != starts[len(starts)-1].number+1 || unclosed(m[0])) {
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %q is no solve number", 1+strings.Count(text[:m[0]], "\n"), text[m[2]:m[3]])
+		}
+		if unclosed(m[0]) {
 			continue
 		}
 		body := m[3] + len(". ")
@@ -129,13 +136,19 @@ func readStats(text string) ([]Entry, error) {
 		}
 		starts = append(starts, start{n, m[0], m[3] + len(". "), 1 + strings.Count(text[:m[0]], "\n")})
 	}
+	// Only a list's header may stand before the first solve.
+	if len(starts) > 0 {
+		if m := numbered.FindStringIndex(text[:starts[0].from]); m != nil {
+			return nil, fmt.Errorf("line %d: a numbered line that is no solve", 1+strings.Count(text[:m[0]], "\n"))
+		}
+	}
 	var out []Entry
 	for i, s := range starts {
 		to := len(text)
 		if i+1 < len(starts) {
 			to = starts[i+1].from
 		}
-		body := statDate.ReplaceAllString(strings.TrimRight(text[s.body:to], " \n"), "")
+		body := text[s.body:to]
 		head := statHead.FindStringSubmatch(body)
 		if head == nil {
 			return nil, fmt.Errorf("line %d: no time", s.line)
@@ -153,12 +166,47 @@ func readStats(text string) ([]Entry, error) {
 		} else {
 			rest = strings.TrimPrefix(rest, ")")
 		}
+		// The scramble and its date end the line. Only the header of the next
+		// list may follow.
+		rest, after, _ := strings.Cut(rest, "\n")
+		rest = statDate.ReplaceAllString(strings.TrimRight(rest, " "), "")
+		if stray := strayLine(after); stray >= 0 {
+			line := 1 + strings.Count(text[:to-len(after)], "\n") + stray
+			e.Problem = fmt.Sprintf("line %d belongs to no solve: %q", line, shortened(strings.Split(after, "\n")[stray]))
+		}
 		if e.Scramble = strings.TrimSpace(rest); e.Scramble == "" {
 			return nil, fmt.Errorf("line %d: %w", s.line, errNoScrambles)
 		}
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// strayLine finds, in the text after a solve's line, the first line that is
+// neither blank nor part of a following list's header, which csTimer opens with
+// a line naming itself and which holds no numbered line. It returns -1 if all
+// is well.
+func strayLine(after string) int {
+	header := false
+	for i, line := range strings.Split(after, "\n") {
+		switch t := strings.TrimSpace(line); {
+		case t == "":
+		case numbered.MatchString(line):
+			return i
+		case strings.Contains(t, "csTimer"):
+			header = true
+		case !header:
+			return i
+		}
+	}
+	return -1
+}
+
+func shortened(line string) string {
+	if r := []rune(line); len(r) > 40 {
+		return string(r[:40]) + "…"
+	}
+	return line
 }
 
 // readCSV reads csTimer's semicolon list. It quotes a field only when the field
@@ -406,13 +454,37 @@ func ExportHold(format string) string {
 // "Dropped it" all hold letters that are turns, and no solve is this short.
 const solveTurns = 8
 
-// turnsIn counts the turns in the words of a text that can be read by
-// themselves, comments aside.
+// runTurns is how many turns in a row make part of an unreadable word count:
+// prose holds letters that are turns, but seldom several together.
+const runTurns = 4
+
+// turnsIn counts the turns a text holds, comments aside: all those of each word
+// that can be read by itself, and of any other word, such as a solve typed
+// without spaces that has a mistake in it, each run of runTurns or more.
 func turnsIn(text string) (n int) {
 	clean, _ := scrub([]rune(text))
 	for _, word := range strings.FieldsFunc(string(clean), func(c rune) bool { return strings.ContainsRune(" ()[],.:;", c) }) {
 		if moves, err := ParseSolve(word); err == nil {
 			n += len(moves)
+			continue
+		}
+		run := 0
+		for word != "" {
+			turn := oneTurn.FindString(word)
+			if turn != "" {
+				run++
+				word = word[len(turn):]
+				continue
+			}
+			if run >= runTurns {
+				n += run
+			}
+			run = 0
+			_, size := utf8.DecodeRuneInString(word)
+			word = word[size:]
+		}
+		if run >= runTurns {
+			n += run
 		}
 	}
 	return n

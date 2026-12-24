@@ -3,7 +3,9 @@ package recon
 import (
 	"fmt"
 	"math/rand/v2"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -113,10 +115,23 @@ func otherGrip(t *testing.T, random *rand.Rand, solve []cube.Move, steps []Step,
 	return out
 }
 
+var afterTurn = regexp.MustCompile(`after turn ([0-9]+)`)
+
+// regripped is a caution as it should read for the rewritten solve: the same
+// words, with the turn it names counted in the new solve.
+func regripped(caution string, as rewritten) string {
+	return afterTurn.ReplaceAllStringFunc(caution, func(m string) string {
+		n, err := strconv.Atoi(afterTurn.FindStringSubmatch(m)[1])
+		if err != nil || n >= len(as.ends) {
+			return m
+		}
+		return fmt.Sprintf("after turn %d", as.ends[n])
+	})
+}
+
 // gripDiff says how a reading of a rewritten solve differs from the reading of
-// the solve as it was, or "" if only the grip and spelling do. Turn numbers in
-// cautions differ, so only their presence is compared. With faces set, slices
-// were written as face turns, so STM differs by design.
+// the solve as it was, or "" if only the grip and spelling do. With faces set,
+// slices were written as face turns, so STM differs by design.
 func gripDiff(want, got Reading, as rewritten, faces bool) string {
 	if faces {
 		want.STM, got.STM = 0, 0
@@ -131,7 +146,7 @@ func gripDiff(want, got Reading, as rewritten, faces bool) string {
 	compare("solved", want.Solved, got.Solved)
 	compare("HTM", want.HTM, got.HTM)
 	compare("STM", want.STM, got.STM)
-	compare("caution", want.Caution != "", got.Caution != "")
+	compare("caution", regripped(want.Caution, as), got.Caution)
 	compare("steps", len(want.Steps), len(got.Steps))
 	shared := false // the last step with turns shares its last one
 	for i := range min(len(want.Steps), len(got.Steps)) {
@@ -163,7 +178,8 @@ func gripDiff(want, got Reading, as rewritten, faces bool) string {
 		compare(name+"link", w.Link, g.Link)
 		compare(name+"HTM", w.HTM, g.HTM)
 		compare(name+"STM", w.STM, g.STM)
-		compare(name+"flags", []bool{w.Skip, w.Shared, w.Cancelled, w.Caution != ""}, []bool{g.Skip, g.Shared, g.Cancelled, g.Caution != ""})
+		compare(name+"caution", regripped(w.Caution, as), g.Caution)
+		compare(name+"flags", []bool{w.Skip, w.Shared, w.Cancelled}, []bool{g.Skip, g.Shared, g.Cancelled})
 	}
 	return strings.Join(diffs, "; ")
 }
@@ -258,5 +274,12 @@ func TestSameSolveComparisonCanFail(t *testing.T) {
 		if gripDiff(plain, spoilt, as, false) == "" {
 			t.Errorf("%s: not noticed", what)
 		}
+	}
+	// A caution that is there in both but says something else.
+	one, other := plain, got
+	one.Steps, other.Steps = slices.Clone(plain.Steps), slices.Clone(got.Steps)
+	one.Steps[0].Caution, other.Steps[0].Caution = "with 2 cancelled turns", "with 3 cancelled turns"
+	if gripDiff(one, other, as, false) == "" {
+		t.Error("a different caution: not noticed")
 	}
 }
