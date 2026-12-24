@@ -368,6 +368,47 @@ The solver's data file has F2L-1 to F2L-23 only. A pair that starts as F2L-24 to
 The reader judges steps, not schools. A layer-by-layer solve goes through a
 cross, pairs and a last layer, so it reads as CFOP, often with long steps and many looks.
 
+## Reading a timer's export
+
+`cube recon --file <export>` reads every solve in a file. The format is told
+from the content, never the file name:
+
+| Format | What to export | Where the turns are |
+| --- | --- | --- |
+| csTimer statistics text | the session's statistics dialog, copied or saved, with "Print scramble(s) in statistics" on | the solve's comment |
+| csTimer CSV | "Export CSV" in the same dialog | the `Comment` column |
+| csTimer backup file | "Export" to file (JSON) | a smart cube's own record if there is one, else the comment |
+| plain list | one `scramble<TAB>solution` per line; blank lines and lines starting `#` are skipped | the second column |
+
+csTimer has no field for a solution: write it in the solve's comment, in any of
+the notation above. csTimer scrambles are competition scrambles, so its files
+are read with `--hold white-green` unless another hold is given; a plain list
+keeps `yellow-blue`. The output says which was used. Turn the cube over at the
+start of the solve (`x2`, say) as you did.
+
+- A solve with no comment, or a comment that holds no turns (`lockup`, `DNF`),
+  is listed as recording no turns. A comment is taken for prose when it cannot
+  be read from its first turn, or fails within its first word after at most
+  three turns (`Dropped it` starts like `D r`). A comment that reads as turns
+  and then fails is an error for that solve, as is any unreadable solution in a
+  plain list; the other solves are still read.
+- `--json` writes one object per line: `solve`, `time`, `session` if any, and
+  `reading`, `error` or, for a solve with no turns, `comment`.
+- The command fails, after printing everything, if a solve could not be read or
+  none had turns.
+- A backup file's sessions are read in the order of their numbers. A smart
+  cube's solve of another puzzle is refused; a solve typed in a comment is read
+  as 3×3 whatever its session held.
+- A file over 32 MB is refused. In the statistics text a solve ends where the
+  next number starts its line, so a comment with a line starting with the next
+  solve's number and a time would be cut there.
+
+The formats follow what csTimer's own code writes; no code of it is used (it is
+GPL, this project MIT). The files `cstimer.txt`, `cstimer.csv`,
+`cstimer-backup.txt` and `solves.tsv` in `testdata/recon` are made from
+generated solves, not from anyone's session; a test rebuilds them, reads all of
+them and compares every step with the generator's record.
+
 ## Worked examples
 
 These come from the generated files in `testdata/recon`; the number is the
@@ -627,6 +668,19 @@ extra `U` never taken back leaves the cube unsolved:
 
 Every case named in these readings is on the cube at that moment, checked on the
 engine with none of the reader's code.
+
+Grip and spelling: each of the first 500 solves of `cfop-2000.jsonl` and of
+`roux-1000.jsonl` was rewritten with one of the nine rotations at the start and,
+four times in five, before each later step, every later turn respelled to suit,
+and every wide turn written as the opposite face's turn and a rotation, in
+either order (428 and 483 of the 500 had one). All 1,000 read the same: method,
+steps and their ends, HTM, STM, cases and case names. So do the same solves with
+cancelling turns merged first. Ends are compared by turn, and a rotation between
+steps belongs to the next one.
+
+A slice written as two face turns and a rotation (`M` as `R L' x'`) is not the
+same: it has a new moment between its two turns, where a step can be seen to
+end. That changed 0 of the 500 CFOP readings and 4 of the 500 Roux readings.
 
 These solves are cleaner than a person's. They have no wrong turns and few
 partial steps, so expect less on real solves. The hand-built file covers those
