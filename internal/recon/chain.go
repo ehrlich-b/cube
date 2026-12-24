@@ -80,12 +80,19 @@ func restsOf(p plan, all []moment, look bool) (rests []point) {
 		}
 	}
 	// Turns made and taken straight back change nothing: look ahead from the
-	// last time the cube stood in this state, and forgive what they broke.
+	// last time the cube stood in this state, forgive what they broke, and look
+	// among them for no hidden end, since merging leaves no such turns.
 	idle, until := make([]bool, len(all)), 0
+	taken := make([]bool, all[len(all)-1].token) // turns that are part of such a stretch
 	for i, m := range all {
 		if m.open() {
 			idle[i] = i < until && latest[m.state] < until
 			until = max(until, latest[m.state])
+			if back := all[latest[m.state]].token; back > m.token {
+				for t := m.token; t < back; t++ {
+					taken[t] = true
+				}
+			}
 		}
 	}
 	for i, m := range all {
@@ -98,7 +105,7 @@ func restsOf(p plan, all []moment, look bool) (rests []point) {
 		here := open[i]
 		if m.open() {
 			last = here
-		} else if look && !stood[m.state] {
+		} else if look && !stood[m.state] && !(m.inside && taken[m.token]) {
 			here = p.parts(m.state)
 		} else {
 			continue
@@ -108,7 +115,9 @@ func restsOf(p plan, all []moment, look bool) (rests []point) {
 				rests = append(rests, point{m, done, idle[i]})
 			}
 		}
-		if !look {
+		// Off the path inside a stretch of undone turns is no merge either.
+		amid := m.inside && taken[m.token] || m.open() && m.token > 0 && m.token < len(taken) && taken[m.token-1] && taken[m.token]
+		if !look || amid {
 			continue
 		}
 		for f := range facePowers {
