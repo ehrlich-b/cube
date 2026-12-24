@@ -23,6 +23,8 @@ const (
 	StatsCSV  = "csTimer CSV"
 	Backup    = "csTimer backup file"
 	PlainList = "scramble<TAB>solution list"
+	// SolveLines is one JSON object a line, as cube gen-solves writes them.
+	SolveLines = "scramble and solve JSON lines"
 )
 
 // Entry is one solve of an exported list.
@@ -61,6 +63,9 @@ func ReadExport(in io.Reader) ([]Entry, string, error) {
 	switch {
 	case trimmed == "":
 		return nil, "", errors.New("the file is empty")
+	case isSolveLine(trimmed):
+		format = SolveLines
+		entries = readSolveLines(text)
 	case trimmed[0] == '{':
 		format = Backup
 		entries, err = readBackup(trimmed)
@@ -85,6 +90,47 @@ func ReadExport(in io.Reader) ([]Entry, string, error) {
 		return nil, format, fmt.Errorf("%s: %w", format, err)
 	}
 	return entries, format, nil
+}
+
+// solveLine is a line of the SolveLines format. Other fields are ignored.
+type solveLine struct {
+	ID       int     `json:"id"`
+	Scramble *string `json:"scramble"`
+	Solve    *string `json:"solve"`
+}
+
+// isSolveLine reports whether the first line by itself is an object with a
+// scramble and a solve. A csTimer backup, even on one line, has neither.
+func isSolveLine(text string) bool {
+	first, _, _ := strings.Cut(text, "\n")
+	var l solveLine
+	return json.Unmarshal([]byte(first), &l) == nil && l.Scramble != nil && l.Solve != nil
+}
+
+// readSolveLines reads one solve a line. A broken line is that solve's problem,
+// not the file's.
+func readSolveLines(text string) []Entry {
+	var out []Entry
+	for i, line := range strings.Split(text, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		e := Entry{Number: len(out) + 1, Line: i + 1}
+		var l solveLine
+		switch err := json.Unmarshal([]byte(line), &l); {
+		case err != nil:
+			e.Problem = fmt.Sprintf("line %d is not a JSON object: %v", i+1, err)
+		case l.Scramble == nil || l.Solve == nil:
+			e.Problem = fmt.Sprintf("line %d lacks a \"scramble\" or a \"solve\"", i+1)
+		default:
+			e.Scramble, e.Solve = strings.TrimSpace(*l.Scramble), strings.TrimSpace(*l.Solve)
+			if l.ID > 0 {
+				e.Number = l.ID
+			}
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // statTime is a time in csTimer's text export, with its penalty.
@@ -441,9 +487,10 @@ func readList(text string) []Entry {
 }
 
 // ExportHold is the hold to assume for a list in this format: csTimer scrambles
-// are competition scrambles.
+// are competition scrambles. Plain lists and generated files use this repo's
+// own hold.
 func ExportHold(format string) string {
-	if format == PlainList {
+	if format == PlainList || format == SolveLines {
 		return DefaultHold
 	}
 	return CompetitionHold

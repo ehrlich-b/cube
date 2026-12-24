@@ -379,11 +379,12 @@ from the content, never the file name:
 | csTimer CSV | "Export CSV" in the same dialog | the `Comment` column |
 | csTimer backup file | "Export" to file (JSON) | a smart cube's own record if there is one, else the comment |
 | plain list | one `scramble<TAB>solution` per line; blank lines and lines starting `#` are skipped | the second column |
+| JSON lines | one object per line with `scramble` and `solve` (and, if wanted, `id`), as `cube gen-solves` writes | the `solve` field |
 
 csTimer has no field for a solution: write it in the solve's comment, in any of
 the notation above. csTimer scrambles are competition scrambles, so its files
 are read with `--hold white-green` unless another hold is given; a plain list
-keeps `yellow-blue`. The output says which was used. Turn the cube over at the
+and JSON lines keep `yellow-blue`. The output says which was used. Turn the cube over at the
 start of the solve (`x2`, say) as you did.
 
 - A solve with no comment, or a comment in prose, is listed as recording no

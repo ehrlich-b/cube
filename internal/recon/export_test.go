@@ -451,6 +451,7 @@ func FuzzReadExport(f *testing.F) {
 		}
 		f.Add(string(raw))
 	}
+	f.Add("{\"scramble\":\"R U\",\"solve\":\"U' R'\"}\n{\"solve\":1}\n")
 	f.Fuzz(func(t *testing.T, text string) {
 		entries, format, err := ReadExport(strings.NewReader(text))
 		if err != nil {
@@ -469,4 +470,47 @@ func FuzzReadExport(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestReadSolveLines(t *testing.T) {
+	records := readLines[Record](t, "cfop-2000.jsonl")[:5]
+	var file strings.Builder
+	for i, r := range records {
+		if i == 2 {
+			file.WriteString("{\"scramble\": broken\n\n{\"id\":9,\"scramble\":\"R\"}\n")
+		}
+		fmt.Fprintf(&file, "{\"id\":%d,\"scramble\":%q,\"solve\":%q}\n", r.ID, r.Scramble, r.Solve)
+	}
+	entries, format, err := ReadExport(strings.NewReader(file.String()))
+	if err != nil || format != SolveLines || len(entries) != 7 {
+		t.Fatalf("%d entries as %q, %v", len(entries), format, err)
+	}
+	if !strings.Contains(entries[2].Problem, "line 3 is not") || !strings.Contains(entries[3].Problem, "line 5 lacks") {
+		t.Errorf("broken lines: %q, %q", entries[2].Problem, entries[3].Problem)
+	}
+	if ExportHold(format) != DefaultHold {
+		t.Errorf("hold %s", ExportHold(format))
+	}
+	// Every step, colour and case is what the two texts read as by themselves.
+	for i, e := range slices.Delete(slices.Clone(entries), 2, 4) {
+		r := records[i]
+		want, err := ReadText("", r.Scramble, r.Solve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := ReadEntry(ExportHold(format), e)
+		if err != nil || got == nil || e.Number != r.ID {
+			t.Fatalf("solve %d: number %d, %v", r.ID, e.Number, err)
+		}
+		a, _ := json.Marshal(want)
+		b, _ := json.Marshal(*got)
+		if string(a) != string(b) {
+			t.Errorf("solve %d:\n%s\n%s", r.ID, a, b)
+		}
+	}
+	// A backup file on one line is still a backup.
+	_, format, err = ReadExport(strings.NewReader(`{"session1":[[[0,1000],"R","R'",1]],"properties":{}}`))
+	if err != nil || format != Backup {
+		t.Errorf("one-line backup read as %q, %v", format, err)
+	}
 }
