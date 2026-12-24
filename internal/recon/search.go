@@ -186,8 +186,27 @@ func turnList(letters string) (out []rouxMove) {
 // endSearch is for the last six edges, which take only the top and the middle
 // slice.
 func endSearch(a *attempt, b *Better, limit time.Duration) {
-	w := &walk{a: a, moves: turnList("U M")}
-	w.deepen(b, view(a.start, a.on.hold), min(EndDepth, a.stm-a.joinSTM), limit)
+	start := view(a.start, a.on.hold)
+	frame := identity()
+	for _, slide := range slides {
+		if placedAs(start, slide, leftSet) && placedAs(start, slide, rightSet) {
+			frame = slide
+			break
+		}
+	}
+	w := &walk{a: a, moves: blockTurns("U M", frame)}
+	w.deepen(b, start, min(EndDepth, a.stm-a.joinSTM), limit)
+}
+
+// blockTurns writes and applies turns in the standing block's frame. The
+// search state stays in the plan's frame so its goals and accept still agree.
+func blockTurns(letters string, frame state) []rouxMove {
+	moves := turnList(letters)
+	for i := range moves {
+		moves[i].turn = view(moves[i].turn, frame)
+		moves[i].word = turnWords()[moves[i].turn]
+	}
+	return moves
 }
 
 // blockBounds says, for four of a block's five pieces, how many turns are still
@@ -260,6 +279,7 @@ func buildBounds(pieces block, drop int, moves []rouxMove, goals []state) *block
 func blockSearch(a *attempt, b *Better, limit time.Duration) (searched bool) {
 	start := view(a.start, a.on.hold)
 	pieces, letters, goals := firstOfTwo, "U D L R F B", slides[:]
+	frame := identity()
 	sets := map[parts]*[stickers]bool{leftBlock: leftSet, rightBlock: rightSet}
 	want := a.done & bothBlocks
 	switch {
@@ -269,7 +289,7 @@ func blockSearch(a *attempt, b *Better, limit time.Duration) (searched bool) {
 		for side, set := range sets {
 			for _, slide := range slides {
 				if placedAs(start, slide, set) && (standing == 0 || side < standing) {
-					standing, goals = side, []state{slide}
+					standing, goals, frame = side, []state{slide}, slide
 				}
 			}
 		}
@@ -287,7 +307,7 @@ func blockSearch(a *attempt, b *Better, limit time.Duration) (searched bool) {
 	if want == 0 {
 		return false
 	}
-	moves := turnList(letters)
+	moves := blockTurns(letters, frame)
 	first := buildBounds(pieces, 0, moves, goals)
 	second := buildBounds(pieces, 4, moves, goals)
 	w := &walk{a: a, moves: moves, bound: func(s state) int {

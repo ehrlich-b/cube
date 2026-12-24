@@ -818,10 +818,17 @@ func TestBetterWastedTurns(t *testing.T) {
 		solve := parse(t, r.Solve)
 		var wasted []cube.Move
 		done := 0
+		wastedKinds := map[string]bool{}
 		for _, s := range r.Steps {
 			if s.End-s.Start < 2 || s.Step == CMLL || s.Step == OLL || s.Step == PLL || s.Step == Pair {
 				continue
 			}
+			// The original way must fit inside the block search's depth cap;
+			// wasting turns cannot make an eleven-turn block searchable at ten.
+			if (s.Step == FirstBlock || s.Step == NextBlock) && cube.TurnCount(solve[s.Start:s.End]) > SearchDepth {
+				continue
+			}
+			wastedKinds[s.Step] = true
 			mid := s.Start + 1
 			wasted = append(wasted, solve[done:mid]...)
 			wasted = append(wasted, parse(t, "D F B B' F' D'")...)
@@ -831,6 +838,20 @@ func TestBetterWastedTurns(t *testing.T) {
 		other.Solve = cube.FormatMoves(append(wasted, solve[done:]...))
 		got := improved(t, "", r.Scramble, other.Solve, patient)
 		failures = append(failures, check(t, other, parse(t, r.Scramble), &got, tally)...)
+		for _, s := range got.Steps {
+			if !wastedKinds[s.Step] {
+				continue
+			}
+			delete(wastedKinds, s.Step)
+			if s.Better.SearchStopped {
+				t.Logf("solve %d %s: search cut off", r.ID, s.Step)
+			} else if s.Better.Best() == nil {
+				failures = append(failures, fmt.Sprintf("solve %d %s: wasted turns but no shorter option (%s)", r.ID, s.Step, s.Better.Note))
+			}
+		}
+		for kind := range wastedKinds {
+			failures = append(failures, fmt.Sprintf("solve %d %s: wasted step was not read", r.ID, kind))
+		}
 	}
 	for _, kind := range []string{"cross search", "first block search", "second block search", "eo search", "left-right search", "last four search"} {
 		if tally[kind] == 0 {
@@ -1106,6 +1127,25 @@ func TestBetterMissesNothing(t *testing.T) {
 		t.Logf("%s: %d steps tried against every way, %d with a shorter one", kind, tried[kind], found[kind])
 		if tried[kind] == 0 || found[kind] == 0 {
 			t.Errorf("%s: nothing was compared", kind)
+		}
+	}
+}
+
+// Both possible standing sides, every offset from the centers, and another
+// hand grip must use the same block-relative turns and write them for the hand.
+func TestBetterBlockFrames(t *testing.T) {
+	for _, side := range []string{"R", "L"} {
+		for offset := range 4 {
+			for _, grip := range []state{identity(), yaw} {
+				start := byCenters(mustTurn(strings.Repeat("M ", offset) + side + " U"))
+				a := &attempt{on: plan{method: "roux", hold: identity(), rest: rouxRest}, start: start, grip: grip, done: bothBlocks, htm: 8, stm: 8}
+				var b Better
+				if !blockSearch(a, &b, time.Second) || b.Search == nil {
+					t.Errorf("side %s offset %d grip %v: no shorter block", side, offset, grip == yaw)
+				} else if _, ok := a.accept(KindSearch, "", "", b.Search.Moves); !ok {
+					t.Errorf("side %s offset %d: invalid moves %q", side, offset, b.Search.Moves)
+				}
+			}
 		}
 	}
 }

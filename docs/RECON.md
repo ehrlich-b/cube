@@ -556,7 +556,7 @@ A second seed (4242, 2,000 new solves) gives the same picture: pairs 9.20 to
 **Read these with the generator in mind.** Its crosses are already shortest, so
 0% of them improve, and its last layers come from this repo's own database. In
 the hand-built solves 31 of 48 crosses can be shortened. Roux over
-`roux-1000.jsonl`: CMLL goes from 12.73 to 9.23 HTM (89% shorter), 5.6% of
+`roux-1000.jsonl`: CMLL goes from 12.73 to 9.23 HTM (89% shorter), 17.9% of
 second blocks are shortened, and first blocks and the last six edges hardly ever,
 because that generator already makes them shortest.
 
