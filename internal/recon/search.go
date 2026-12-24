@@ -187,7 +187,7 @@ func turnList(letters string) (out []rouxMove) {
 // slice.
 func endSearch(a *attempt, b *Better, limit time.Duration) {
 	w := &walk{a: a, moves: turnList("U M")}
-	w.deepen(b, view(a.start, a.on.hold), min(SearchDepth+4, a.stm-a.joinSTM), limit)
+	w.deepen(b, view(a.start, a.on.hold), min(EndDepth, a.stm-a.joinSTM), limit)
 }
 
 // blockBounds says, for four of a block's five pieces, how many turns are still

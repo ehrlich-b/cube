@@ -507,7 +507,10 @@ suggestion.
 ### What it adds up to
 
 `cube recon --file testdata/recon/cfop-2000.jsonl --better --summary`, mean face
-turns (HTM) a step, as done and with the best suggestion for that step:
+turns (HTM) a step, as done and with the best suggestion for that step. The
+figures are from a run with `--better-limit 30s`, in which no search was cut off.
+At the default 1s some are on a busy machine: one run at a load above 70 cut off
+91, and the pair mean was 6.07 in place of 6.05.
 
 | Step | Solves' own | With the best suggestion | Steps with a shorter one |
 | --- | --- | --- | --- |

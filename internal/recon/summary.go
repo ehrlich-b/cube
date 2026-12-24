@@ -186,7 +186,5 @@ func (s Summary) Text() string {
 		fmt.Fprintf(&out, "  or a computer-found one, where shorter      %6.2f  (any listed one for %d, %.1f%%; only computer-found for %d)\n", mean(l.OneLookAny, l.Count), l.AnyCount, 100*mean(l.AnyCount, l.Count), l.OnlyByComp)
 	}
 	fmt.Fprintf(&out, "\nSearches stopped by the time limit: %d\n", s.SearchStopped)
-	out.WriteString("Fewer turns is not always faster in the hand.\n")
-	out.WriteString("A different ending changes what comes next, so what the steps save does not add up to a shorter solve.\n")
 	return out.String()
 }

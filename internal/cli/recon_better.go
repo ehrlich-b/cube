@@ -39,7 +39,7 @@ func betterFlags(cmd *cobra.Command) (betterRun, error) {
 
 // said is the line under any suggestions.
 func (b betterRun) said() string {
-	return fmt.Sprintf("Fewer turns is not always faster in the hand, and a different ending changes what comes next, so what the steps save does not add up to a shorter solve. A search stops after %s or %d turns.", b.limit, recon.SearchDepth)
+	return fmt.Sprintf("Fewer turns is not always faster in the hand, and a different ending changes what comes next, so what the steps save does not add up to a shorter solve. A search stops after %s or %d turns (%d for the last six edges of Roux).", b.limit, recon.SearchDepth, recon.EndDepth)
 }
 
 // readWorkers is how many solves of a file are read at once.

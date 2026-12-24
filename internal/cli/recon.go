@@ -306,7 +306,7 @@ func reconFile(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	case better.summary:
-		fmt.Fprint(out, "\n"+sum.Text()+"\n"+summary+"\n")
+		fmt.Fprint(out, "\n"+sum.Text()+better.said()+"\n\n"+summary+"\n")
 	case !asJSON:
 		if better.on {
 			fmt.Fprintln(out, "\n"+better.said())

@@ -22,6 +22,10 @@ const SearchLimit = time.Second
 // SearchDepth is the most turns a search tries, but for the last six edges of Roux.
 const SearchDepth = 10
 
+// EndDepth is the most for the last six edges of Roux, which take only two
+// kinds of turn.
+const EndDepth = 14
+
 // The kinds of option.
 const (
 	KindPublished = "published" // an algorithm a page of the site lists
