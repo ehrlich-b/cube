@@ -31,12 +31,72 @@ and it says which hold it used whenever it names a step.
 - A wrong hold gives wrong colours and nothing else: every start, end and
   last-layer or F2L case stays the same.
 
-**Notation.** Read as meant: `r` for `Rw`, `R3` for `R'`, `RUR'U'` without
-spaces, `.` for a pause, brackets around triggers, and `//` comments, which are
-dropped. `(R U R' U')2`, `(…) 2` and `(…)*2` are written out, and token numbers
-count the turns written out. What could mean two things is an error: `(…)x2`
-with no space (a repeat, or a rotation?), and commutators such as `[R, U]`. With
-a space, `(…) x2` is a rotation.
+**Notation.** The turns are read the way people type and paste them. A test
+reads both tables below from this page and checks every row against the parser.
+
+| Form | Written | Read as |
+| --- | --- | --- |
+| `faces` | `R U F D L B` | `R U F D L B` |
+| `rotations` | `x y z x' y' z' x2 y2 z2` | `x y z x' y' z' x2 y2 z2` |
+| `wide with w` | `Rw Uw' Fw2 Lw Dw Bw` | `Rw Uw' Fw2 Lw Dw Bw` |
+| `wide in lower case` | `r u' f2 l d b` | `Rw Uw' Fw2 Lw Dw Bw` |
+| `slices` | `M E' S2 M'` | `M E' S2 M'` |
+| `doubles` | `R2 M2 r2` | `R2 M2 Rw2` |
+| `inverses` | `R' r' x'` | `R' Rw' x'` |
+| `double with a prime` | `R2' U2'` | `R2 U2` |
+| `prime before the 2` | `R'2 U'2` | `R2 U2` |
+| `three quarters` | `R3 U3' M3` | `R' U M'` |
+| `no spaces` | `RUR'U'` | `R U R' U'` |
+| `pauses` | `R . U, F...D` | `R U F D` |
+| `round brackets` | `(R U R' U') F` | `R U R' U' F` |
+| `square brackets` | `[R U R'] F` | `R U R' F` |
+| `repeat` | `(R U R' U')3` | `R U R' U' R U R' U' R U R' U'` |
+| `repeat after a space` | `(R U) 2 F` | `R U R U F` |
+| `repeat with a star` | `(R U)*2 (F)×3` | `R U R U F F F` |
+| `rotation after a bracket` | `(R U) x2` | `R U x2` |
+| `line comment` | `R U // then (F)2 [x]` | `R U` |
+| `block comment` | `R /* cross: F B */ U` | `R U` |
+| `time stamp in seconds` | `12.34 R U` | `R U` |
+| `time stamp in minutes` | `1:02.34 R U` | `R U` |
+| `time stamp in hours` | `1:02:03.45 R U` | `R U` |
+| `time stamp without decimals` | `0:12 R U` | `R U` |
+| `time stamp with a penalty` | `14.34+ R U` | `R U` |
+| `time stamp of a DNF` | `DNF(12.34) R U` | `R U` |
+| `time stamp in square brackets` | `[0:12] R U` | `R U` |
+| `time stamp in round brackets` | `(12.34) R U` | `R U` |
+| `time stamp with a colon or dash` | `12.34: R U` | `R U` |
+| `smart cube times` | `R@0 U'@120 r2@1350` | `R U' Rw2` |
+| `typographic primes` | `R’ U′ F‘ D´ Lʼ Bʹ` | `R' U' F' D' L' B'` |
+| `numbered layers` | `2R 3L'` | `2R 3L'` |
+
+A time stamp is read only at the start of a line, and needs a `.` or a `:`, so it
+is never mistaken for a turn. A smart cube's `@` and milliseconds must touch the
+turn. Text pasted with several lines keeps them: a `//` comment ends at its
+line's end. If a paste has lost its line breaks, a `//` comment swallows every
+turn after it, and the reader cannot know that.
+
+What could mean two things, or nothing, is an error that names the text and says
+where it is: the turn counted as written (before repeats), and the line and
+column in characters, all from 1.
+
+| Written | Refused with |
+| --- | --- |
+| `R U Q F` | `cannot read "Q" as a turn (turn 3, line 1, column 5)` |
+| `(R U)3 Q` | `cannot read "Q" as a turn (turn 3, line 1, column 8)` |
+| `Ri` | `cannot read "i" in "Ri" (turn 2, line 1, column 2)` |
+| `R U rw` | `cannot read "rw" as a turn (turn 3, line 1, column 5)` |
+| `R4` | `cannot read "R4" as a turn (turn 1, line 1, column 1)` |
+| `1. R` | `cannot read "1." as a turn (turn 1, line 1, column 1)` |
+| `R 12.34` | `cannot read "12.34" as a turn (turn 2, line 1, column 3)` |
+| `(R U)x2` | `"x2" right after a bracket: write ")2" for a repeat, or put a space before a rotation (turn 3, line 1, column 6)` |
+| `[R, U]` | `square brackets with "," in them stand for more turns than they show: write those turns out in full (turn 2, line 1, column 3)` |
+| `(R U)0` | `cannot repeat a bracket 0 times (turn 3, line 1, column 6)` |
+| `4R` | `"4R": move 4R selects layer 4 outside a 3x3x3 cube (layers 1-3) (turn 1, line 1, column 1)` |
+| `R /* U` | `a /* comment is never closed (turn 2, line 1, column 3)` |
+
+Repeats are written out, and token numbers count the turns written out. `(…)x2`
+with no space is refused (a repeat, or a rotation?); with a space it is a
+rotation. Commutators such as `[R, U]` are refused.
 
 **Moments.** An *open moment* is a state the cube really stood in: before the
 first token, and after each one. A *hidden moment* is explained under

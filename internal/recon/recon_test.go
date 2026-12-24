@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -792,8 +794,102 @@ func TestClosingTurns(t *testing.T) {
 	}
 }
 
+// notationRows reads the table of docs/RECON.md with the given header: every
+// cell in backticks, so that a row cannot be skipped by being written another way.
+func notationRows(t *testing.T, header string) (rows [][]string) {
+	t.Helper()
+	raw, err := os.ReadFile("../../docs/RECON.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, table, ok := strings.Cut(string(raw), "\n"+header+"\n")
+	if !ok {
+		t.Fatalf("docs/RECON.md has no table headed %s", header)
+	}
+	for i, line := range strings.Split(table, "\n") {
+		if i == 0 {
+			continue // the rule under the header
+		}
+		if !strings.HasPrefix(line, "|") {
+			break
+		}
+		var row []string
+		for _, cell := range strings.Split(strings.Trim(line, "|"), "|") {
+			cell = strings.TrimSpace(cell)
+			if len(cell) < 3 || cell[0] != '`' || cell[len(cell)-1] != '`' {
+				t.Fatalf("a cell of the table is not in backticks: %s", line)
+			}
+			row = append(row, cell[1:len(cell)-1])
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
 // Every way of writing a solve that people paste is read as meant or refused.
 func TestNotation(t *testing.T) {
+	read := map[string]bool{}
+	for _, row := range notationRows(t, "| Form | Written | Read as |") {
+		form, text, want := row[0], row[1], row[2]
+		read[form] = true
+		if moves, err := ParseSolve(text); err != nil || cube.FormatMoves(moves) != want {
+			t.Errorf("%s: %q is read as %s, %v; want %s", form, text, cube.FormatMoves(moves), err, want)
+		}
+	}
+	// The forms the document must show.
+	for _, form := range []string{"faces", "rotations", "wide with w", "wide in lower case", "slices", "doubles", "inverses", "double with a prime", "prime before the 2", "three quarters", "no spaces", "pauses", "round brackets", "square brackets", "repeat", "repeat after a space", "repeat with a star", "rotation after a bracket", "line comment", "block comment", "time stamp in seconds", "time stamp in minutes", "time stamp in hours", "time stamp without decimals", "time stamp with a penalty", "time stamp of a DNF", "time stamp in square brackets", "time stamp in round brackets", "time stamp with a colon or dash", "smart cube times", "typographic primes", "numbered layers"} {
+		if !read[form] {
+			t.Errorf("the table has no row for %s", form)
+		}
+	}
+	refused := notationRows(t, "| Written | Refused with |")
+	if len(refused) < 12 {
+		t.Errorf("only %d refusals are listed", len(refused))
+	}
+	for _, row := range refused {
+		if moves, err := ParseSolve(row[0]); err == nil || err.Error() != row[1] {
+			t.Errorf("%q is read as %s with error %v, want %s", row[0], cube.FormatMoves(moves), err, row[1])
+		}
+	}
+	// What no table cell can hold: line ends, and "|" after a time stamp.
+	for text, want := range map[string]string{
+		"R U\nF D":                "R U F D",
+		"R // one\nU // two\r\nF": "R U F",
+		"\ufeff12.34 R U\r\n1:02.34 | F\n  0:15 D": "R U F D",
+		"R /* over\nlines */ U":                    "R U",
+		"R U\n12.5 F":                              "", // one decimal is no time
+	} {
+		moves, err := ParseSolve(text)
+		if want == "" && err == nil || want != "" && (err != nil || cube.FormatMoves(moves) != want) {
+			t.Errorf("%q is read as %s, %v; want %q", text, cube.FormatMoves(moves), err, want)
+		}
+	}
+	for text, want := range map[string]ParseError{
+		"R U\n  F q":             {Turn: 4, Where: "line 2, column 5"},
+		"R\r\nQ":                 {Turn: 2, Where: "line 2, column 1"},
+		"R\rQ":                   {Turn: 2, Where: "line 2, column 1"},
+		"12.34 R’ // ’’\n\tQ":    {Turn: 2, Where: "line 2, column 2"},
+		"R /* a\n b */ Q":        {Turn: 2, Where: "line 2, column 7"},
+		"(R U)3 Q":               {Turn: 3, Where: "line 1, column 8"},
+		"R@120 U@ Q":             {Turn: 3, Where: "line 1, column 8"},
+		"Q\n/* never closed":     {Turn: 1, Where: "line 1, column 1"},
+		"R U // Q\nF /* closed?": {Turn: 4, Where: "line 2, column 3"},
+	} {
+		_, err := ParseSolve(text)
+		var at *ParseError
+		if !errors.As(err, &at) || at.Turn != want.Turn || at.Where != want.Where {
+			t.Errorf("%q: %v, want turn %d, %s", text, err, want.Turn, want.Where)
+		}
+	}
+	// A wide turn and a slice are the same turns as their spellings, on the
+	// engine's cube and none of this package's.
+	for _, same := range [][]string{{"r", "Rw", "L x"}, {"M", "R L' x'"}, {"u'", "Uw'", "D' y'"}, {"E2", "U2 D2 y2"}, {"S", "F' B z"}} {
+		for _, other := range same[1:] {
+			if !reflect.DeepEqual(after(t, parse(t, same[0])).Faces, after(t, parse(t, other)).Faces) {
+				t.Errorf("%s and %s leave different cubes", same[0], other)
+			}
+		}
+	}
 	for text, want := range map[string]string{
 		"RUR'U'":                "R U R' U'",
 		"R3 U3' M2' f3":         "R' U M2 Fw'",
