@@ -12,6 +12,7 @@ import (
 // betterRun is what --better, --summary and --better-limit ask for.
 type betterRun struct {
 	on, summary bool
+	roux        bool
 	limit       time.Duration
 }
 
@@ -39,7 +40,11 @@ func betterFlags(cmd *cobra.Command) (betterRun, error) {
 
 // said is the line under any suggestions.
 func (b betterRun) said() string {
-	return fmt.Sprintf("Fewer turns is not always faster in the hand, and a different ending changes what comes next, so what the steps save does not add up to a shorter solve. A search stops after %s or %d turns (%d for the last six edges of Roux).", b.limit, recon.SearchDepth, recon.EndDepth)
+	long := "the last six edges of Roux"
+	if b.roux {
+		long = "second blocks and the last six edges of Roux"
+	}
+	return fmt.Sprintf("Fewer turns is not always faster in the hand, and a different ending changes what comes next, so what the steps save does not add up to a shorter solve. A search stops after %s or %d turns (%d for %s).", b.limit, recon.SearchDepth, recon.EndDepth, long)
 }
 
 // readWorkers is how many solves of a file are read at once.

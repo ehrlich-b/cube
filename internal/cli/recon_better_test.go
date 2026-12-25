@@ -7,10 +7,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ehrlich-b/cube/internal/cube"
 	"github.com/ehrlich-b/cube/internal/recon"
 )
+
+func TestReconBetterLimits(t *testing.T) {
+	b := betterRun{limit: time.Second}
+	const cfop = "Fewer turns is not always faster in the hand, and a different ending changes what comes next, so what the steps save does not add up to a shorter solve. A search stops after 1s or 10 turns (14 for the last six edges of Roux)."
+	if got := b.said(); got != cfop {
+		t.Errorf("CFOP limit text changed: %q", got)
+	}
+	b.roux = true
+	if got := b.said(); got != strings.Replace(cfop, "14 for the last", "14 for second blocks and the last", 1) {
+		t.Errorf("Roux second-block limit is missing: %q", got)
+	}
+}
 
 func TestReconBetterFlags(t *testing.T) {
 	for _, c := range []struct {

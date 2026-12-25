@@ -3,7 +3,9 @@
 
 The five tracked stickers identify all five rigid pieces of the second block.
 U/R/Rw/M preserve the first block. Reverse BFS keeps every nondominated
-(STM, HTM) cost through ten STM, including equal-STM ways with fewer HTM.
+(STM, HTM) cost through every recorded STM budget, including equal-STM
+ways with fewer HTM. An unanswered request is certified only after its entire
+budget has been searched; the CLI depth cap is not an oracle depth cap.
 No recon search, bounds, state representation or generator tables are imported.
 """
 import argparse
@@ -21,8 +23,6 @@ ROOT = Path(__file__).resolve().parents[1]
 WORDS = [face + suffix for face in ('U', 'R', 'Rw', 'M')
          for suffix in ('', '2', "'")]
 TRACKED = (50, 30, 32, 47, 53)
-SHIFT = 40
-MASK = (1 << SHIFT) - 1
 
 
 def inverse(word):
@@ -72,18 +72,21 @@ def search(g, requests):
     tables = [bytes(g.permutation(w)) + bytes(range(54, 256)) for w in WORDS]
     goal = bytes(TRACKED)
     # packed path has one four-bit move index per depth; high bits hold HTM.
+    deepest = max(stm for budgets in requests.values() for _, stm, _ in budgets)
+    shift = 4 * deepest
+    mask = (1 << shift) - 1
     frontier, best = {goal: 0}, {goal: 0}
     answers = {}
-    for depth in range(11):
+    for depth in range(deepest + 1):
         for key, budgets in requests.items():
             if key not in frontier:
                 continue
             value = frontier[key]
-            htm = value >> SHIFT
+            htm = value >> shift
             for identifier, max_stm, max_htm in budgets:
                 if (identifier not in answers and depth <= max_stm and htm <= max_htm
                         and (depth < max_stm or htm < max_htm)):
-                    path = value & MASK
+                    path = value & mask
                     # This path goes from solved to start; reverse and invert it.
                     words = []
                     for _ in range(depth):
@@ -92,23 +95,77 @@ def search(g, requests):
                     answers[identifier] = ' '.join(words)
         print(f'oracle depth {depth}: {len(frontier)} nondominated states; '
               f'{len(answers)} shorter second blocks', flush=True)
-        if depth == 10:
+        if depth == deepest:
             break
         following = {}
         for key, value in frontier.items():
-            htm, path = value >> SHIFT, value & MASK
+            htm, path = value >> shift, value & mask
             for i, table in enumerate(tables):
                 moved = key.translate(table)
                 next_htm = htm + (2 if WORDS[i][0] == 'M' else 1)
                 if best.get(moved, 255) <= next_htm:
                     continue
-                packed = (next_htm << SHIFT) | (path << 4) | i
-                if packed < following.get(moved, 1 << 60):
+                packed = (next_htm << shift) | (path << 4) | i
+                if moved not in following or packed < following[moved]:
                     following[moved] = packed
         for key, value in following.items():
-            best[key] = value >> SHIFT
+            best[key] = value >> shift
         frontier = following
-    return answers
+    return answers, depth
+
+
+def corners_stand(g, state):
+    return any(all(held[p] == p for p in TRACKED + (0, 2, 6, 8))
+               for held in (g.replay(state, top) for top in ('', 'U', 'U2', "U'")))
+
+
+def layers(g, starts, deepest):
+    """Enumerate Pareto costs on a geometric permutation graph, without pruning."""
+    tables = [bytes(g.permutation(w)) + bytes(range(54, 256)) for w in WORDS]
+    frontier = {key: (0, ()) for key in starts}
+    best = {key: 0 for key in starts}
+    for depth in range(deepest + 1):
+        yield depth, frontier
+        if depth == deepest:
+            break
+        following = {}
+        for key, (htm, path) in frontier.items():
+            for i, table in enumerate(tables):
+                moved = key.translate(table)
+                value = (htm + (2 if WORDS[i][0] == 'M' else 1), path + (i,))
+                if best.get(moved, 255) <= value[0]:
+                    continue
+                if moved not in following or value < following[moved]:
+                    following[moved] = value
+        best.update((key, value[0]) for key, value in following.items())
+        frontier = following
+
+
+def search_corners(g, state, max_stm, max_htm):
+    # A CMLL skip is part of the second block's goal. Track all four top
+    # corners as well as the block, with four allowed top alignments. Meeting
+    # two exhaustive half-budget searches covers every admissible full path.
+    tracked = TRACKED + (0, 2, 6, 8)
+    goals = []
+    for top in ('', 'U', 'U2', "U'"):
+        end = g.replay(list(range(54)), top)
+        goals.append(bytes(end.index(p) for p in tracked))
+    half = max_stm // 2
+    reverse = defaultdict(list)
+    for depth, frontier in layers(g, goals, half):
+        print(f'corner oracle reverse depth {depth}: {len(frontier)} states', flush=True)
+        for key, (htm, path) in frontier.items():
+            reverse[key].append((depth, htm, path))
+    start = bytes(state.index(p) for p in tracked)
+    for depth, frontier in layers(g, [start], max_stm - half):
+        print(f'corner oracle forward depth {depth}: {len(frontier)} states', flush=True)
+        for key, (htm, path) in frontier.items():
+            for back_depth, back_htm, back_path in reverse.get(key, ()):
+                stm, total_htm = depth + back_depth, htm + back_htm
+                if stm <= max_stm and total_htm <= max_htm and (stm < max_stm or total_htm < max_htm):
+                    return ' '.join([WORDS[i] for i in path] +
+                                    [inverse(WORDS[i]) for i in reversed(back_path)])
+    return None
 
 
 def main():
@@ -132,12 +189,33 @@ def main():
     states = {}
     for record, reading in zip(records, got):
         step = next(s for s in reading['steps'] if s['step'] == 'second block')
+        assert bool(reading['steps'][2].get('skip')) == bool(record['steps'][2].get('skip')), record['id']
         key, state, roll = position_key(geometry, record, step)
         requests[key].append((record['id'], step['stm'], step['htm']))
         states[record['id']] = (state, roll, step)
-    answers = search(geometry, requests)
+    answers, searched_depth = search(geometry, requests)
+    corner_checks = []
+    for record, reading in zip(records, got):
+        identifier = record['id']
+        # A block-only impossibility also proves impossibility with more goals.
+        # Otherwise certify or replace the witness against the skipped CMLL.
+        if not record['steps'][2].get('skip') or identifier not in answers:
+            continue
+        assert not reading['steps'][3].get('skip'), (identifier, 'additional end goal')
+        state, roll, step = states[identifier]
+        held = geometry.replay(state, roll)
+        if not corners_stand(geometry, geometry.replay(held, answers[identifier])):
+            print(f'checking CMLL skip for solve {identifier}', flush=True)
+            answer = search_corners(geometry, held, step['stm'], step['htm'])
+            corner_checks.append({'solve': identifier, 'stm_budget': step['stm'],
+                                  'htm_budget': step['htm'], 'shorter': answer})
+            if answer is None:
+                del answers[identifier]
+            else:
+                answers[identifier] = answer
     missed, stopped, shown = [], [], 0
     witnesses = []
+    coverage = []
     for record, reading in zip(records, got):
         identifier = record['id']
         state, roll, step = states[identifier]
@@ -145,11 +223,21 @@ def main():
         shown += bool(better.get('search'))
         if better.get('search_stopped'):
             stopped.append(identifier)
+        coverage.append({
+            'solve': identifier, 'stm_budget': step['stm'], 'htm_budget': step['htm'],
+            'outcome': 'shorter' if identifier in answers else 'no shorter way',
+            'cli_shorter': bool(better.get('search')),
+            'cli_cut_off': bool(better.get('search_stopped')),
+        })
         if identifier not in answers:
+            assert searched_depth >= step['stm'], (identifier, searched_depth, step)
+            assert not better.get('search'), (identifier, 'CLI found an oracle miss')
             continue
         witness = (roll + ' ' + answers[identifier]).strip()
         after = geometry.replay(state, witness)
         assert all(after[p] == p for p in (48, 21, 23, 45, 51) + TRACKED), (identifier, witness)
+        if record['steps'][2].get('skip'):
+            assert corners_stand(geometry, after), (identifier, witness)
         stm, htm = cost(witness)
         assert stm <= step['stm'] and htm <= step['htm'] and (stm < step['stm'] or htm < step['htm'])
         witnesses.append({'solve': identifier, 'moves': witness, 'stm': stm, 'htm': htm})
@@ -188,13 +276,18 @@ def main():
         assert stm + join_s < step['stm'] or htm + join_h < step['htm']
         example_results.append({'solve': record['id'], 'step': kind, 'as_done_htm': step['htm'],
                                 'as_done_stm': step['stm'], 'shorter': option})
+    assert len(coverage) == len(records)
     report = {'solves': len(records), 'independent_shorter': len(answers),
+              'independent_not_shorter': len(records) - len(answers),
+              'searched_depth': searched_depth, 'coverage': coverage,
+              'corner_checks': corner_checks,
               'cli_shorter': shown, 'cli_percent': shown / len(records) * 100,
               'searches_cut_off': stopped, 'missed_not_cut_off': missed,
               'examples': example_results, 'witnesses': witnesses}
     (args.evidence / 'roux-audit.json').write_text(json.dumps(report, indent=2) + '\n')
-    print(json.dumps({k: v for k, v in report.items() if k != 'witnesses'}, indent=2))
+    print(json.dumps({k: v for k, v in report.items() if k not in ('witnesses', 'coverage')}, indent=2))
     assert not missed, missed
+    assert f"{report['cli_percent']:.1f}% of\nsecond blocks" in (ROOT / 'docs/RECON.md').read_text()
 
 
 if __name__ == '__main__':

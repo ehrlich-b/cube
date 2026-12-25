@@ -823,11 +823,6 @@ func TestBetterWastedTurns(t *testing.T) {
 			if s.End-s.Start < 2 || s.Step == CMLL || s.Step == OLL || s.Step == PLL || s.Step == Pair {
 				continue
 			}
-			// The original way must fit inside the block search's depth cap;
-			// wasting turns cannot make an eleven-turn block searchable at ten.
-			if (s.Step == FirstBlock || s.Step == NextBlock) && cube.TurnCount(solve[s.Start:s.End]) > SearchDepth {
-				continue
-			}
 			wastedKinds[s.Step] = true
 			mid := s.Start + 1
 			wasted = append(wasted, solve[done:mid]...)

@@ -19,11 +19,12 @@ import (
 // SearchLimit is how long one search may run unless the caller says otherwise.
 const SearchLimit = time.Second
 
-// SearchDepth is the most turns a search tries, but for the last six edges of Roux.
+// SearchDepth is the most turns a search tries, but for second blocks and the
+// last six edges of Roux.
 const SearchDepth = 10
 
-// EndDepth is the most for the last six edges of Roux, which take only two
-// kinds of turn.
+// EndDepth is the most for Roux second blocks and last six edges, whose
+// turns preserve the standing first block.
 const EndDepth = 14
 
 // The kinds of option.

@@ -279,11 +279,13 @@ func buildBounds(pieces block, drop int, moves []rouxMove, goals []state) *block
 func blockSearch(a *attempt, b *Better, limit time.Duration) (searched bool) {
 	start := view(a.start, a.on.hold)
 	pieces, letters, goals := firstOfTwo, "U D L R F B", slides[:]
+	deepest := SearchDepth
 	frame := identity()
 	sets := map[parts]*[stickers]bool{leftBlock: leftSet, rightBlock: rightSet}
 	want := a.done & bothBlocks
 	switch {
 	case a.done&bothBlocks == bothBlocks:
+		deepest = EndDepth
 		// The block that stands already stays where it is.
 		standing := parts(0)
 		for side, set := range sets {
@@ -313,6 +315,6 @@ func blockSearch(a *attempt, b *Better, limit time.Duration) (searched bool) {
 	w := &walk{a: a, moves: moves, bound: func(s state) int {
 		return max(int(first.table[first.key(s)]), int(second.table[second.key(s)]))
 	}}
-	w.deepen(b, start, min(SearchDepth, a.stm-a.joinSTM), limit)
+	w.deepen(b, start, min(deepest, a.stm-a.joinSTM), limit)
 	return true
 }

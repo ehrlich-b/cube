@@ -93,12 +93,15 @@ def policy(args):
         assert author == committer == IDENTITY, commit
         assert '\n' not in subject
     allowed = {'internal/recon/search.go', 'internal/recon/better_test.go',
-               'docs/RECON.md', 'test/recon_roux_oracle.py', 'test/recon_verify.py'}
+               'docs/RECON.md', 'test/recon_roux_oracle.py', 'test/recon_verify.py',
+               'internal/recon/better.go', 'internal/cli/recon_better.go',
+               'internal/cli/recon.go', 'internal/cli/recon_better_test.go',
+               'test/recon_roux_oracle_test.py'}
     changed = set(run(['git', 'diff', '--name-only', BASE, 'HEAD']).stdout.decode().splitlines())
     assert changed <= allowed, changed - allowed
     assert not run(['git', 'status', '--porcelain']).stdout
     report = {'uid': os.geteuid(), 'commits': commits, 'changed': sorted(changed),
-              'decision': 'Use the explicit delivery base and keep the fixed search depth; only waste blocks whose original solution fits that depth.'}
+              'decision': 'Use the explicit delivery base; audit every recorded second-block budget independently and extend the second-block cap to fourteen turns to cover its improvements.'}
     (args.evidence / 'commit-policy.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
 

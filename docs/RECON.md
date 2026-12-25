@@ -471,8 +471,8 @@ needed.
   as that case. It is an alternative to the OLL and PLL suggestions, and its
   saving is never added to theirs.
 - **The searches** find the fewest turns for that step alone, at most 10 (14 for
-  the last six edges), and never more than the step used. `cube find` is used
-  because the optimal tables planned for this repo are not part of it yet. It
+  second blocks and the last six edges), and never more than the step used.
+  `cube find` is used because the optimal tables planned for this repo are not part of it yet. It
   takes face turns only, and so does the first-block search.
 - **Time.** One search runs at most `--better-limit`, 1s unless you say
   otherwise. A step whose search was cut off says so, in text and as
@@ -556,7 +556,7 @@ A second seed (4242, 2,000 new solves) gives the same picture: pairs 9.20 to
 **Read these with the generator in mind.** Its crosses are already shortest, so
 0% of them improve, and its last layers come from this repo's own database. In
 the hand-built solves 31 of 48 crosses can be shortened. Roux over
-`roux-1000.jsonl`: CMLL goes from 12.73 to 9.23 HTM (89% shorter), 17.9% of
+`roux-1000.jsonl`: CMLL goes from 12.73 to 9.23 HTM (89% shorter), 32.9% of
 second blocks are shortened, and first blocks and the last six edges hardly ever,
 because that generator already makes them shortest.
 

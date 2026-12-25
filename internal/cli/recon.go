@@ -128,6 +128,7 @@ turn may be wrong, when changing one would solve the cube.`,
 				return err
 			}
 			if better.on {
+				better.roux = reading.Method == "roux"
 				if err := reading.Improve(better.limit); err != nil {
 					return err
 				}
@@ -246,6 +247,7 @@ func reconFile(cmd *cobra.Command, args []string) error {
 			none++
 		default:
 			read++
+			better.roux = better.roux || reading.Method == "roux"
 			if better.summary {
 				sum.Add(reading)
 				return nil
