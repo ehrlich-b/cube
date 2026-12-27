@@ -12,6 +12,14 @@
       <div class="hero-copy">
         <h1 id="cube-title">Solve cubes, sizes 2–7</h1>
         <p>Scramble, solve, and replay each turn with the open-source Go solver.</p>
+        <form id="pair-form">
+          <label for="pair-scramble">Paste a 3 × 3 scramble</label>
+          <p id="pair-help">Use outer turns only. Keep your hold from the scramble through the last pair.</p>
+          <textarea id="pair-scramble" rows="3" spellcheck="false" autocapitalize="characters" aria-describedby="pair-help" placeholder="R U' F2 …"></textarea>
+          <button class="primary" id="pair-run">Finish in four pairs</button>
+          <button class="secondary" type="button" id="pair-cancel" hidden>Cancel search</button>
+          <p role="status" id="pair-message"></p>
+        </form>
         <div class="explorer-links">
           <p>Explore sizes 2–20 and 2⁴, 3⁴, 3⁵, 3⁶, 3⁷ hypercubes.</p>
           <nav class="hero-actions" aria-label="Explore cubes">
@@ -23,8 +31,17 @@
         <a class="code-link" href="#library">CLI and Go examples <span aria-hidden="true">↓</span></a>
       </div>
       <div class="playground">
-        <div class="play-top"><span class="live"><i></i> Live cube</span><span id="status" role="status">Starting…</span></div>
+        <div class="play-top"><span class="live"><i></i> Live cube</span><span id="pair-position"></span><span id="status" role="status">Starting…</span></div>
         <div class="cube-stage" aria-label="Cube state"><button id="demo-control" type="button">Take control</button><div class="cube" id="cube"><div class="face face-u" data-face="U" role="button" tabindex="0" aria-label="Turn U"></div><div class="face face-d" data-face="D" role="button" tabindex="0" aria-label="Turn D"></div><div class="face face-l" data-face="L" role="button" tabindex="0" aria-label="Turn L"></div><div class="face face-b" data-face="B" role="button" tabindex="0" aria-label="Turn B"></div><div class="face face-f" data-face="F" role="button" tabindex="0" aria-label="Turn F"></div><div class="face face-r" data-face="R" role="button" tabindex="0" aria-label="Turn R"></div></div><div class="shadow"></div></div>
+        <section id="pair-plan" aria-label="Four-pair solution" hidden>
+          <details><summary id="pair-counts"></summary>Adjacent turns of the same face merge across stages.<code id="pair-merged"></code></details>
+          <div id="pair-stages"></div>
+          <div class="controls">
+            <button id="pair-undo">Undo stage</button>
+            <button id="pair-replay">Replay</button>
+            <button id="pair-next" class="primary">Next stage →</button>
+          </div>
+        </section>
         <div class="controls"><label>Size <select id="size"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select></label><button id="scramble">Scramble ↝</button><button id="solve" class="primary">Solve →</button></div>
         <div class="results"><div><span>Path</span><strong id="moves">—</strong></div><div><span>Compute</span><strong id="time">—</strong></div><div><span>State</span><strong id="state">Loading</strong></div></div>
         <div id="run-receipt" class="run-receipt"><p data-receipt-status aria-live="polite">This run · No solve yet</p><details hidden><summary>Run details</summary><p class="receipt-note">Compute time measures how long it took to find the solution.</p><dl></dl><button type="button" data-receipt-close>Close details</button></details></div>

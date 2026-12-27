@@ -1,6 +1,6 @@
 import { encodeSession, rememberShowcase, handoffHash, readHandoff, HISTORY_LIMIT } from './session.js';
 import { loadEngine } from './engine.js';
-import { createReceiptView, validateReceipt, sourceAssetID, portableReceipt } from './solve-receipt.js';
+import { createReceiptView, validateReceipt, sourceAssetID, portableReceipt, countMoves, RECEIPT_VERSION } from './solve-receipt.js';
 import { createShowcaseCompare } from './showcase-compare.js';
 import { createShowcaseInspector } from './showcase-inspector.js';
 import { createExperimentShelf, experimentSession } from './showcase-experiments.js';
@@ -28,7 +28,10 @@ const colors = { W:'#ffffff', Y:'#ffd91a', R:'#d8303a', O:'#ff8420', B:'#2468e0'
 const adapter = new PuzzleAdapter();
 const receiptView = createReceiptView($('run-receipt'), {moves:$('moves'),time:$('time')});
 let receipt = null;
-function clearReceipt(message) { receipt = null; chosen = null; $('demo-playhead').hidden = true; inspector.clear(); receiptView.clear(message); comparison.refresh(); }
+function clearReceipt(message) {
+  stopReplay(); $('pair-plan').hidden = true;
+  receipt = null; chosen = null; $('demo-playhead').hidden = true; inspector.clear(); receiptView.clear(message); comparison.refresh();
+}
 let state, history = [], historyIndex = 0, labels = [], revision = 0, id = 0, worker, job;
 let chosen = null, camera = [-26, -35], retained = {}, exploreOnly = null, sessionEngine;
 let showcase = {version:1, id:crypto.randomUUID()}, restoring = false;
@@ -41,6 +44,7 @@ function invalidateInput() {
   clearReceipt(); cancelWork();
 }
 function cancelWork() {
+  stopReplay();
   revision++;
   job?.cancel();
   worker?.terminate(); worker = null;
@@ -56,6 +60,7 @@ const inspector = createShowcaseInspector($('solve-inspector'), {
   decode: cfen => receiptStates.get(cfen), display: displayCube, current: () => state,
   canInspect: () => !!state && !manualActive && !demo.snapshot().playing && !job,
   changed: inspecting => {
+    stopReplay();
     refreshCursor();
     $('status').textContent = inspecting ? `Inspecting ${inspecting}` : state.solved ? 'Solved' : 'Ready to solve';
   },
@@ -106,6 +111,7 @@ function refreshCursor() {
   $('demo-cursor').max = total; $('demo-cursor').value = index;
   $('demo-progress').textContent = `${index} / ${total}`;
   receiptView.place(index, total);
+  if (!$('pair-plan').hidden) placeStage(index, total);
 }
 function sessionData() {
   if (exploreOnly) return structuredClone(exploreOnly);
@@ -131,7 +137,7 @@ function displayCube(next) {
   $('state').textContent = next.solved ? 'Solved' : 'Mixed';
   $('cube').dataset.solved = String(next.solved);
 }
-function lock(value) { for (const name of ['size','scramble','solve']) $(name).disabled = value; }
+function lock(value) { for (const name of ['size','scramble','solve','pair-run']) $(name).disabled = value; }
 function request(request) {
   const inputRevision = revision, requestedRevision = adapter.revision, requestID = ++id;
   worker ??= new Worker(new URL('./worker.js', import.meta.url), {type:'module'});
@@ -206,7 +212,7 @@ async function userAction(action) {
         if (!state) render((await request({op:'state',size:Number($('size').value)})).state, null, true);
         clearReceipt();
         await next?.();
-        $('status').textContent = state.solved ? 'Solved' : 'Ready to solve';
+        $('status').textContent = state.solved ? 'Solved' : $('pair-plan').hidden ? 'Ready to solve' : 'Four pairs';
       } catch (error) { if (error.name !== 'AbortError') {clearReceipt('Solve unavailable'); $('status').textContent = error.message;} }
     }
   } finally { manualActive = false; lock(false); inspector.refresh(); comparison.refresh(); publish(); }
@@ -225,6 +231,10 @@ async function verifiedSolve() {
   const initialCFEN = state.cfen, size = state.size, inputRevision = revision;
   const method = size === 3 ? 'kociemba' : 'reduction';
   const result = await request({op:'solve', cfen:initialCFEN, method});
+  return checkSolution(result, {initialCFEN, size, method, revision:inputRevision});
+}
+async function checkSolution(result, expected, scramble) {
+  const {initialCFEN} = expected;
   const solution = {frames:[]};
   let replay = (await request({op:'state',cfen:initialCFEN})).state;
   const first = replay;
@@ -235,12 +245,126 @@ async function verifiedSolve() {
     replay = batch.frames.at(-1);
   }
   if (result.state.cfen !== replay.cfen || !result.state.solved) throw new Error('This solve did not replay to solved.');
-  receipt = validateReceipt(result.receipt,{initialCFEN,size,method,revision:inputRevision,moves:result.moves,replay});
+  const checked = validateReceipt(result.receipt, {...expected, moves:result.moves, replay});
+  if (scramble) {
+    retained = {scramble}; $('size').value = '3';
+    render(first, null, true);
+  }
+  receipt = checked;
   choose(receipt, [first, ...solution.frames]);
   receiptView.show(receipt);
   receiptStates.set(receipt.resultingCFEN, replay); inspector.show(receipt);
   return {result,solution};
 }
+
+// The search runs synchronously off the main thread. Cancel by terminating
+// this worker, including while its module graph is loading.
+function searchPairs(moves) {
+  const search = new Worker(new URL('./four-pairs-worker.js', import.meta.url), {type:'module'});
+  return new Promise((resolve, reject) => {
+    const finish = (error, data) => {
+      search.onmessage = search.onerror = search.onmessageerror = null;
+      search.terminate(); job = null;
+      if (error) reject(error); else resolve(data);
+    };
+    job = {cancel:() => finish(canceled())};
+    search.onmessage = ({data}) => finish(data.error ? Error(data.error) : null, data);
+    search.onerror = search.onmessageerror = event => { event.preventDefault(); finish(Error('Search unavailable.')); };
+    search.postMessage(moves);
+  });
+}
+
+$('pair-form').onsubmit = event => {
+  event.preventDefault();
+  const field = $('pair-scramble'), message = $('pair-message');
+  const tokens = field.value.trim().replace(/[’′]/g, "'").split(/\s+/);
+  if (tokens.length > 4096 || !tokens.every(m => /^[UDFBLR][2']?$/.test(m))) {
+    message.textContent = "Use 1–4,096 outer turns separated by spaces, like R U' F2.";
+    return;
+  }
+  userAction(async () => {
+    field.readOnly = true;
+    $('pair-run').hidden = true; $('pair-cancel').hidden = false;
+    message.textContent = 'Searching the pair library…';
+    try {
+      const {solution, computeMs} = await searchPairs(tokens);
+      if (!solution) { message.textContent = 'Search complete · none found within limit.'; return; }
+      const {cross, pairs, finish, merged} = solution;
+      const stages = [{name:'Cross', moves:cross}, ...pairs.map((p, i) => ({
+        name:`${i + 1} · ${p.name} (${p.slot})`, moves:p.moves, cases:[`F2L ${p.case} · Way ${p.way}`],
+      }))];
+      if (finish) stages.push({name:'Final U', moves:[finish]});
+      // Replay both paths through the ordinary Go engine before changing the live cube.
+      const scramble = tokens.join(' '), moves = stages.flatMap(s => s.moves);
+      const {state:first} = await request({op:'state', size:3, moves:scramble});
+      const {state:end} = await request({op:'state', cfen:first.cfen, moves:merged.join(' ')});
+      const expected = {initialCFEN:first.cfen, size:3, method:'Four pairs', revision};
+      const result = {state:end, moves, receipt:{
+        ...expected, version:RECEIPT_VERSION, sourceAssetID, computeMs, setupMs:null,
+        resultingCFEN:end.cfen, moves, counts:countMoves(moves,3), replayStatus:end.solved ? 'solved' : 'unsolved',
+      }};
+      await checkSolution(result, expected, scramble);
+      chosen.stages = stages.map(stage => ({cases:[], ...stage, turns:stage.moves.length}));
+      showPairPlan(merged, finish);
+      message.textContent = '';
+      $('cube').closest('.playground').scrollIntoView({block:'start'});
+    } catch (error) {
+      message.textContent = error.name === 'AbortError' ? 'Search canceled.' : error.message;
+    } finally {
+      field.readOnly = false;
+      $('pair-run').hidden = false; $('pair-cancel').hidden = true;
+    }
+  });
+};
+$('pair-cancel').onclick = cancelWork;
+
+let replayTimer, boundaries = [];
+function stopReplay() {
+  if (!replayTimer) return;
+  clearInterval(replayTimer); replayTimer = null;
+  $('pair-replay').textContent = 'Replay';
+}
+function showPairPlan(merged, finish) {
+  $('pair-counts').textContent = `${chosen.moves.length} staged turns · ${merged.length} merged turns · ${finish ? 'Final ' + finish : 'No final U'}`;
+  $('pair-merged').textContent = merged.join(' ');
+  $('pair-merged').parentElement.open = false;
+  boundaries = [0];
+  $('pair-stages').replaceChildren(...chosen.stages.map(stage => {
+    const end = boundaries.at(-1) + stage.turns;
+    boundaries.push(end);
+    const button = document.createElement('button');
+    const word = document.createElement('code'), count = document.createElement('small');
+    word.textContent = stage.moves.join(' ') || 'Already in place';
+    count.textContent = end;
+    button.append(stage.name, word, count);
+    button.title = [...stage.cases, `Go to turn ${end}`].join(' · ');
+    button.onclick = () => { stopReplay(); seek(end); };
+    return button;
+  }));
+  $('pair-plan').hidden = false;
+  placeStage(0, chosen.moves.length);
+}
+function placeStage(index, total) {
+  $('pair-position').textContent = `Turn ${index} of ${total}`;
+  $('pair-undo').disabled = index === 0;
+  $('pair-next').disabled = index === total;
+  [...$('pair-stages').children].forEach((button, i) => {
+    if (index === boundaries[i + 1]) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  });
+}
+$('pair-undo').onclick = () => { stopReplay(); seek(boundaries.findLast(end => end < Number($('demo-cursor').value))); };
+$('pair-next').onclick = () => { stopReplay(); seek(boundaries.find(end => end > Number($('demo-cursor').value))); };
+$('pair-replay').onclick = () => {
+  if (replayTimer) { stopReplay(); return; }
+  seek(0);
+  $('pair-replay').textContent = 'Stop';
+  replayTimer = setInterval(() => {
+    if (chosen.index + 1 >= chosen.moves.length || historyIndex + 1 >= HISTORY_LIMIT) stopReplay();
+    seek(chosen.index + 1);
+  }, motion.matches ? 0 : 300);
+};
+
 async function solve() {
   $('status').textContent = 'Solving…';
   const {result} = await verifiedSolve();
@@ -296,6 +420,7 @@ async function restoreDemo() {
     if (!data.showcase) throw new Error('This session has no demo to return to.');
     demo.take(); cancelWork(); manualQueue.length = 0;
     restoring = true;
+    $('pair-plan').hidden = true;
     inspector.clear(); receiptView.clear();
     showcase = data.showcase;
     // Lessons and search retain their full snapshot for the explorer too.
@@ -328,11 +453,15 @@ async function restoreDemo() {
 $('demo-cursor').addEventListener('input', event => {
   if (!chosen || manualActive || job || exploreOnly) return;
   // Returning to playback moves the slider back, so read it first.
-  const index = Number(event.target.value);
+  stopReplay();
+  seek(Number(event.target.value));
+});
+function seek(index) {
   demo.take(); inspector.returnToPlayback();
   if (index === chosen.index || historyIndex + 1 >= HISTORY_LIMIT) return;
-  render(chosen.frames[index], null, false, index); $('status').textContent = 'Demo paused';
-});
+  render(chosen.frames[index], null, false, index);
+  $('status').textContent = $('pair-plan').hidden ? 'Demo paused' : state.solved ? 'Solved' : 'Four pairs';
+}
 document.querySelector('.explore').addEventListener('click', event => {
   event.preventDefault();
   if (!state || manualActive) { note('Wait for your turn to finish.'); return; }

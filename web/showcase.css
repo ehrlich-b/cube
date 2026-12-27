@@ -30,3 +30,27 @@ th{font-size:12px;letter-spacing:.02em;color:#697178}
 body[data-explore-only="true"] :is(.cube-stage,.controls){display:none}
 
 .experiments{margin-top:32px;border-top:1px solid #cdd1d4;padding-top:8px}.experiments ul{list-style:none;padding:0;margin:0}.experiments li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #cdd1d4}.experiments button{border:0;background:transparent;color:inherit;padding:6px 0;font:700 15px system-ui;text-align:left;cursor:pointer}.experiments button:focus-visible{outline:2px solid #1756c4;outline-offset:4px}.experiments small{color:#626a71;font-size:13px}.experiments p{font-size:13px}@media(max-width:700px){.experiments li{align-items:start;flex-direction:column;gap:2px}.experiments button,.experiments span{overflow-wrap:anywhere;max-width:100%}}
+
+#pair-form{margin-top:22px;font-size:14px}
+body[data-explore-only="true"] #pair-form{display:none}
+#pair-form label{font-weight:700;font-size:16px}
+#pair-form p{margin:5px 0 10px;color:#49525a}
+#pair-form textarea{display:block;width:100%;resize:vertical;padding:10px;border:1px solid #848c93;border-radius:7px;background:#fff;color:#171b1e;font:15px/1.45 var(--mono);margin-bottom:8px}
+#pair-form button{min-height:44px;width:100%;font-size:14px}
+#pair-form .primary{background:#1756c4}
+#pair-plan{border-block:1px solid #ffffff40;padding:0 0 16px;margin:4px 0 16px;font-size:14px}
+.playground:has(#pair-plan:not([hidden])) #demo-control,.playground:has(#pair-plan[hidden]) #pair-position{display:none}
+#pair-counts{cursor:pointer;font-weight:650;padding:10px 0}
+#pair-merged{display:block;margin:6px 0 12px;font:15px/1.5 var(--mono)}
+#pair-stages{display:grid;gap:4px;margin-bottom:12px}
+#pair-stages button{display:grid;grid-template-columns:11em 1fr auto;gap:10px;align-items:center;text-align:left;min-height:44px;border-radius:6px;background:#272e33;color:#fff;padding:6px 12px;font-weight:600}
+#pair-stages code{font:15px/1.5 var(--mono)}
+#pair-stages small{font:13px var(--mono);color:#ced6de}
+#pair-stages button:hover{background:#333f49}
+#pair-stages button[aria-current]{background:#284870;box-shadow:inset 4px 0 #86bcff}
+@media(max-width:900px){
+  #pair-stages button{grid-template-columns:1fr auto;gap:2px 8px}
+  #pair-stages code{grid-area:2/1/3/-1}
+  #pair-plan .controls button{padding-inline:6px}
+}
+@media(min-width:701px) and (max-width:1024px){.playground:has(#pair-plan:not([hidden])) #cube{scale:.8}}

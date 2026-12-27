@@ -52,7 +52,7 @@ web: web/node_modules/.cube-dependencies
 	node web/build-renderer.mjs
 	cp web/node_modules/three/LICENSE web/THREE-LICENSE.txt
 	mkdir -p .scratch
-	GOOS=js GOARCH=wasm go build -p 2 -trimpath -gcflags='github.com/ehrlich-b/cube/...=-l' -gcflags=runtime=-l -ldflags="-s -w" -o web/cube.wasm ./cmd/cubewasm
+	GOOS=js GOARCH=wasm go build -p 2 -trimpath -gcflags='github.com/ehrlich-b/cube/...=-l' -gcflags=runtime=-l -gcflags=fmt=-l -ldflags="-s -w" -o web/cube.wasm ./cmd/cubewasm
 	node web/optimize-wasm.mjs
 	go run -p 2 ./tools/export-web-tables
 	node web/build-solver-assets.mjs
