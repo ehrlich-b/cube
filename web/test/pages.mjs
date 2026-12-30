@@ -67,8 +67,11 @@ function checkPaths(files) {
   assert.ok(files.has(`app.${version}.js`), "Deployment metadata matches the running app");
 }
 
+// The last-pair lesson is one self-contained page, opened from the algorithm pages.
+const lessonFile = name => /^last-pair\.[a-f0-9]{16}\.html$/.test(name);
+
 function sizes(files, optimized) {
-  const result = { total: { raw: 0, gzip: 0, brotli: 0 }, initial: { raw: 0, gzip: 0, brotli: 0 }, lazy: { raw: 0, gzip: 0, brotli: 0 }, cases: { raw: 0, gzip: 0, brotli: 0 }, algorithms: { raw: 0, gzip: 0, brotli: 0 }, lazyAssets: {} };
+  const result = { total: { raw: 0, gzip: 0, brotli: 0 }, initial: { raw: 0, gzip: 0, brotli: 0 }, lazy: { raw: 0, gzip: 0, brotli: 0 }, cases: { raw: 0, gzip: 0, brotli: 0 }, algorithms: { raw: 0, gzip: 0, brotli: 0 }, lesson: { raw: 0, gzip: 0, brotli: 0 }, lazyAssets: {} };
   // The algorithm page is a page of its own: the solver loads none of it, and it fetches one case file at a time.
   const caseFile = name => /^(?:PLL|OLL)-\w+\.[a-f0-9]{16}\.json$/.test(name);
   for (const [name, body] of files) {
@@ -77,21 +80,23 @@ function sizes(files, optimized) {
       brotli: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length };
     for (const kind of Object.keys(size)) {
       result.total[kind] += size[kind];
-      result[name.endsWith(".gz") ? "lazy" : caseFile(name) ? "cases" : /^(?:library|finder|index)[-.\/]/.test(name) ? "algorithms" : "initial"][kind] += size[kind];
+      result[name.endsWith(".gz") ? "lazy" : caseFile(name) ? "cases" : lessonFile(name) ? "lesson" : /^(?:library|finder|index)[-.\/]/.test(name) ? "algorithms" : "initial"][kind] += size[kind];
     }
     if (name.endsWith(".gz")) result.lazyAssets[name.replace(/\.[a-f0-9]{16}(?=\.)/, "")] = size;
     if (name.endsWith(".wasm")) result.wasm = size;
     if (caseFile(name)) assert.ok(size.raw < 60_000 && size.gzip < 15_000, `${name} stays small enough to open quickly: ${JSON.stringify(size)}`);
   }
-  console.log(`Pages size totals: ${JSON.stringify({ initial: result.initial, lazy: result.lazy, algorithms: result.algorithms, cases: result.cases, total: result.total })}`);
+  console.log(`Pages size totals: ${JSON.stringify({ initial: result.initial, lazy: result.lazy, algorithms: result.algorithms, lesson: result.lesson, cases: result.cases, total: result.total })}`);
   assert.ok(result.initial.raw < (optimized ? 4_775_000 : 5_125_000), "Initial Pages bytes stay within the optimized/portable build budget");
   assert.ok(result.initial.gzip < 1_500_000, "Initial Pages gzip stays under 1.5 MB");
   assert.ok(result.initial.brotli < 1_150_000, "Initial Pages Brotli stays under 1.15 MB");
   assert.ok(result.wasm.raw < (optimized ? 4_700_000 : 5_050_000), "WASM stays within the optimized/portable build budget");
   assert.ok(result.lazy.raw < 4_600_000, "All lazy solver assets stay under 4.6 MB");
   assert.ok(result.algorithms.raw < 85_000, "The algorithm page including the finder and searchable F2L moves stays under 85 KB");
-  assert.ok(result.cases.raw < 2_600_000, "All 78 case files stay under 2.6 MB");
-  assert.ok(result.total.raw - result.cases.raw < (optimized ? 9_400_000 : 9_750_000), "Total Pages artifact stays within its build budget");
+  // Like the case files, the lesson loads only when it is opened. It shares their allowance.
+  assert.ok(result.lesson.raw < 185_000 && result.lesson.gzip < 30_000, "The last-pair lesson stays under 185 KB raw and 30 KB gzip");
+  assert.ok(result.cases.raw + result.lesson.raw < 2_600_000, "All 78 case files and the lesson stay under 2.6 MB");
+  assert.ok(result.total.raw - result.cases.raw - result.lesson.raw < (optimized ? 9_400_000 : 9_750_000), "Total Pages artifact stays within its build budget");
   return result;
 }
 
@@ -237,6 +242,24 @@ pages: try {
     assert.deepEqual(failures, [], "Interactive Pages uses only the static export");
     console.log("PASS Pages startup: loaded exported Wasm and turned and restored a cube under /cube/");
     break pages;
+  }
+
+  // The lesson: reached from the front page, played once, and back.
+  {
+    const lesson = await context.newPage(), problems = [];
+    lesson.on("pageerror", error => problems.push(error.message));
+    lesson.on("console", message => { if (message.type() === "error") problems.push(message.text()); });
+    await lesson.goto(site + "#learn");
+    await lesson.locator('a[href*="last-pair."]').click();
+    const says = text => lesson.waitForFunction(text => document.getElementById("status").textContent === text, text);
+    await says("Last pair");
+    await lesson.locator("#yes").click(); await says("Line · 2 yellow edges");
+    await lesson.locator("#no").click(); await says("Dot · 0 yellow edges");
+    await lesson.locator("a.brand").click();
+    await lesson.locator("#search").waitFor();
+    assert.deepEqual(problems, []);
+    await lesson.close();
+    console.log("PASS last-pair lesson opens from the front page, plays both inserts and leads back");
   }
 
   // Tab through the actual DOM order, including the cube's keyboard surface.

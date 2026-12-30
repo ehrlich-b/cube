@@ -128,9 +128,10 @@ export class Player {
       drag = [event.clientX, event.clientY]; this.draw();
     });
     for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { drag = undefined; });
-    canvas.addEventListener('dblclick', () => { this.#yaw = -.6; this.#pitch = .56; this.draw(); });
+    canvas.addEventListener('dblclick', () => this.resetView());
     new ResizeObserver(() => this.draw()).observe(canvas);
   }
+  resetView() { this.#yaw = -.6; this.#pitch = .56; this.draw(); }
   get state() { return this.#states[this.index]; }
   load(start, moves, kind, slot) {
     if (kind === 'F2L') {
@@ -190,10 +191,12 @@ export class Player {
         this.#patch([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => corner(u, v, .5)), 0, '#16191d');
         const sticker = stickers.find(s => same(s.n, n));
         if (sticker) this.#patch([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => corner(u, v, .435)), .2, shade(this.#color(sticker), Math.min(1, light)));
+        if (sticker) this.over?.(sticker, corner, context, width);
       }
     }
   }
   #color({ face, home }) {
+    if (this.quiet?.(home)) return QUIET;
     const muted = this.#kind === 'F2L' || this.#kind === 'OLL' && face !== 'U';
     return muted && home[1] === 1 ? QUIET : COLORS[face];
   }

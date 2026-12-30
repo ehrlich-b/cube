@@ -1,0 +1,230 @@
+<!doctype html>
+<!-- Built by node lesson/build.mjs from lesson/ and the Cube sticker engine. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube · Dodge the dot</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<style>
+:root{--ink:#15181b;--dim:#515965;--paper:#fbfaf5;--line:#c9cac3;--lemon:#ffda27;--wash:#eeeee8;--mono:ui-monospace,'Liberation Mono',monospace;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.4 'Helvetica Neue',Arial,sans-serif}
+main,header{width:min(1056px,92%);margin:auto}
+button,summary{touch-action:manipulation;cursor:pointer;font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;gap:.5em;min-height:44px;font-weight:600}
+button:disabled{cursor:default;opacity:.38}
+:focus-visible{outline:3px solid #1369cf;outline-offset:3px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+h1,p,h2{margin:0}
+code{font-family:var(--mono);font-weight:bold}
+header,.row,.bar,.brand,.switcher,.actions{display:flex;align-items:center}
+header,.row,.bar,.actions{justify-content:space-between}
+header{height:78px;border-bottom:2px solid}
+.brand{color:inherit;text-decoration:none;font-weight:800;letter-spacing:-.05em;font-size:26px;gap:10px}
+.brand svg{width:31px;height:31px}
+.brand small{border-left:1px solid var(--line);font-size:16px;color:var(--dim);letter-spacing:0;font-weight:500;margin-left:6px;padding-left:16px}
+.switcher{gap:4px}
+.icon{width:44px;border-radius:50%}
+#browse{font-size:16px;gap:10px;padding:0 12px;border-radius:7px}
+#browse svg{width:17px}
+.intro{padding:clamp(20px,4vh,42px) 0 25px}
+h1{font-size:clamp(43px,5.4vw,72px);line-height:1.02;letter-spacing:-.065em;font-weight:750}
+.intro p{margin-top:12px;color:#3b424b;font-size:clamp(17px,1.6vw,21px);letter-spacing:-.018em}
+.work{display:grid;grid-template-columns:46% 1fr;gap:5%;align-items:stretch}
+.board{background:var(--wash);border-radius:14px;position:relative;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.scene{position:relative;flex:1;min-height:354px;display:grid;place-items:center}
+.scene:before{content:"";position:absolute;bottom:3%;width:58%;height:7%;background:radial-gradient(ellipse at center,#11172233,transparent 67%)}
+canvas{width:min(94%,clamp(345px,45vh,426px));aspect-ratio:1;display:block;position:relative;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#locate{position:absolute;top:7px;left:10px;font-size:14px;padding:0 8px;gap:6px}
+#locate span{border-bottom:1px dotted}
+#locate[aria-pressed=true] span{border-bottom:2px solid}
+#view{position:absolute;top:8px;right:8px;color:var(--dim)}
+.bar{border-top:1px solid #d4d6ce;margin:0 18px;padding:6px 0;gap:6px}
+.bar button{flex-shrink:0}
+#reset{font-size:15px;padding:0 6px;border-radius:6px}
+#status{text-align:center;font-size:16px;font-weight:600;flex:1;font-variant-numeric:tabular-nums}
+#back,#step{background:var(--paper);width:44px}
+.guide{display:flex;flex-direction:column;justify-content:center;gap:22px;padding:8px 0}
+h2,.eyebrow{font-size:18px;letter-spacing:-.025em;line-height:1.25}
+.setup .row{gap:16px}
+.help{font-size:15px;color:var(--dim);margin:3px 0 10px}
+#moves{width:100%;font:700 clamp(17px,1.58vw,21px)/1.65 var(--mono);text-align:left;justify-content:flex-start;gap:12px;padding:8px 0;min-height:48px}
+.round{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:50%;background:var(--ink);color:white}
+.round svg{width:19px;height:19px;fill:currentColor;stroke:none}
+#moves .round{color:var(--ink);background:transparent;border:1.5px solid}
+#moves .round svg{width:16px}
+.word{display:flex;flex-wrap:wrap;gap:1px .43em}
+.word span{position:relative;white-space:nowrap}
+.word span.current{background:var(--ink);color:white;border-radius:3px;box-shadow:0 0 0 2px var(--ink)}
+.choices{border-top:1px solid var(--line);padding-top:20px}
+.choices>.row{margin-bottom:12px;gap:8px}
+.label{font-size:14px;color:var(--dim);white-space:nowrap}
+.option{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;text-align:left;padding:15px 18px;border:1.5px solid #babdb5;border-radius:10px;background:#fff;min-height:102px}
+.option+.option{margin-top:10px}
+.option.match{border:2px solid var(--ink);padding:14.5px 17.5px;background:#fff3ac}
+.option code{display:flex;font-size:clamp(17px,1.65vw,22px);line-height:1.45;letter-spacing:-.025em;margin-top:3px}
+.when{font-size:15px;font-weight:600}
+.outcome{display:flex;align-items:center;gap:14px;font-size:17px;letter-spacing:-.02em;text-align:right}
+.outcome small{display:block;font-weight:400;font-size:14px;color:var(--dim);letter-spacing:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:58px;height:58px;padding:3px;background:var(--ink);border-radius:6px}
+.grid i{background:#7f8791;border-radius:2px}
+.grid .corner{background:#3c4149}
+.grid .lit{background:var(--lemon)}
+.actions{gap:8px}
+#next{padding:0 16px;border:1.5px solid var(--ink);border-radius:7px;font-size:16px}
+#feedback{font-size:15px;max-width:66%}
+#feedback code{display:block;line-height:1.6}
+footer{border-top:1px solid var(--line);margin:30px 0 24px;display:flex;justify-content:space-between;align-items:start;gap:24px}
+details{flex:1;max-width:660px}
+summary{font-size:16px;font-weight:bold;padding:18px 0;min-height:48px}
+details p{font-size:16px;line-height:1.55;margin-bottom:14px;color:#343b45}
+#key{max-width:350px}
+#key summary{text-align:right}
+dialog{width:min(800px,96vw);max-height:88dvh;background:var(--paper);border:0;border-radius:12px;padding:0 20px 18px;color:inherit}
+dialog::backdrop{background:#10131699}
+dialog .row{position:sticky;top:0;background:var(--paper);padding:10px 0;border-bottom:1px solid var(--line)}
+dialog p{padding:12px 0}
+#cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+#cases button{border:1px solid var(--line);border-radius:6px;flex-direction:column;font-size:14px;background:white;padding:6px}
+#cases svg{width:100%;height:auto;stroke:none}
+#cases [aria-current=true]{border:2px solid;background:#fff3ac}
+@media(hover:hover){
+ button:not(:disabled):hover{background-color:#e3e4dc}
+ #moves:hover{background:transparent}
+ #moves:hover .round,.option:hover .round{background:#225fcd;color:#fff}
+ .option:not(:disabled):hover,#cases button:hover{border-color:var(--ink);background:#fff9d9}
+ summary:hover{text-decoration:underline}
+}
+@media(max-width:960px){
+ .work{grid-template-columns:42% 1fr;gap:3%}
+ .option,.option.match{gap:11px;padding-inline:12px}
+ .outcome{gap:9px}
+ .bar{margin-inline:6px}
+ #reset{font-size:0;padding:0;width:42px}
+}
+@media(max-width:740px){
+ body{font-size:16px}
+ main,header{width:min(93%,530px)}
+ header{height:57px}
+ .brand{font-size:22px;gap:7px}
+ .brand svg{width:25px;height:25px}
+ .brand small{display:none}
+ .switcher{gap:0}
+ #browse{padding-inline:7px;font-size:15px;gap:8px}
+ .intro{padding:14px 0}
+ h1{font-size:38px}
+ .intro p{font-size:16px;line-height:1.3;margin-top:6px}
+ .work{display:block}
+ .board{border-radius:9px}
+ .scene{min-height:0;padding:0 0 5px}
+ canvas{width:min(86%,clamp(170px,27vh,270px))}
+ .bar{margin:0 10px;padding:2px 0}
+ #view{top:0;right:0}
+ #locate{top:0;left:0;font-size:13px}
+ #reset{width:44px}
+ #status{font-size:14px}
+ #back,#step{background:transparent}
+ .guide{gap:9px;padding:12px 0 0}
+ h2{font-size:16px}
+ .setup .row{gap:3px;flex-wrap:wrap}
+ .help{font-size:13px;margin:0}
+ #moves{line-height:1.35;gap:10px;padding:4px 0}
+ .choices{padding-top:10px}
+ .choices>.row{margin-bottom:7px}
+ .option,.option.match{min-height:75px;padding:8px 10px;gap:10px}
+ .option+.option{margin-top:7px}
+ .option .round,#moves .round{width:32px;height:32px}
+ .when{font-size:14px}
+ .option code{margin-top:1px;line-height:1.3}
+ .grid{width:46px;height:46px}
+ .outcome{font-size:15px;gap:8px}
+ .outcome small,.label{font-size:12px}
+ .actions{gap:6px}
+ #feedback{font-size:14px}
+ #next{padding:0 10px;font-size:14px;white-space:nowrap}
+ footer{margin-top:14px;display:block}
+ #key{max-width:none;border-top:1px solid var(--line)}
+ #key summary{text-align:left}
+ summary{font-size:15px;padding:12px 0}
+}
+@media(max-width:370px){
+ .option,.option.match{gap:7px}
+ .outcome{flex-direction:column-reverse;font-size:13px;gap:2px}
+ .outcome small{display:none}
+ .grid{width:38px;height:38px}
+ .word{gap:0 .32em}
+}
+</style>
+</head>
+<body>
+<header>
+ <a class="brand" href="./index.html"><svg aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="currentColor" stroke="none"/><path stroke="#ffda27" stroke-width="7" stroke-linecap="butt" d="M3 16h26M16 3v26"/><path stroke="#15181b" d="M2 11.5h28M2 20.5h28M11.5 2v28M20.5 2v28"/></svg>Cube <small>Last pair</small></a>
+ <nav class="switcher" aria-label="Last pair">
+  <button class="icon" id="prevPair" aria-label="Previous pair"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+  <button id="browse" aria-haspopup="dialog"><svg viewBox="0 0 18 18" fill="currentColor"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM11 11h5v5h-5z"/></svg><span></span></button>
+  <button class="icon" id="nextPair" aria-label="Next pair"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+ </nav>
+</header>
+<main>
+ <div class="intro">
+  <h1>Dodge the dot</h1>
+  <p>Both inserts solve the last pair. Use the circled sticker to keep at least two yellow edges on top.</p>
+ </div>
+ <div class="work">
+  <section class="board" aria-label="Turn player">
+   <div class="scene">
+    <canvas aria-label="Last pair" width="400" height="400"></canvas>
+    <button id="locate" aria-pressed="false"><span>Find pair</span></button>
+    <button id="view" class="icon" title="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10"/></svg></button>
+   </div>
+   <div class="bar">
+    <button id="reset" title="Reset to last pair" aria-label="Reset to last pair"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 8"/></svg>Reset</button>
+    <span id="status" role="status"></span>
+    <button class="icon" id="back" aria-label="Step back"><svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L9 12l10 7Z" fill="currentColor"/></svg></button>
+    <button class="icon" id="step" aria-label="Step forward"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z" fill="currentColor"/></svg></button>
+   </div>
+  </section>
+  <section class="guide" aria-label="Try the two inserts">
+   <div class="setup">
+    <div class="row"><h2>Start with a solved cube</h2><p class="help">Yellow up · Blue front</p></div>
+    <button id="moves"></button>
+   </div>
+   <div class="choices">
+    <div class="row"><h2>Choose by sticker color</h2><span class="label">On this setup</span></div>
+    <button class="option" id="yes"></button>
+    <button class="option" id="no"></button>
+   </div>
+   <div class="actions">
+    <p id="feedback"></p>
+    <button id="next">Next setup <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+   </div>
+  </section>
+ </div>
+ <footer>
+  <details>
+   <summary>Why one sticker works</summary>
+   <p>With the white cross and three pairs solved, line up the blue–red edge and its white corner as shown. The circled sticker belongs to an edge with two stickers. One insert puts its top sticker up. The other puts its side sticker up. Pick the one that puts yellow up. The ring follows yellow as you play.</p>
+   <p>After the pair goes in, an even number of yellow edges face up. Get one right and you must have at least two. A dot means zero. Ignore the corners in the little diagrams.</p>
+   <p>These two inserts differ on the orientation of just one other edge. You can tie or gain two yellow edges. The cue says nothing about the corners or how fast you'll finish.</p>
+   <p>An AI found and checked choices for all 41 front-right cases in Cube’s library. A separate Go program tried all 62,208 last layers per case. Half the positions tied. None left a dot with the indicated insert.</p>
+  </details>
+  <details id="key">
+   <summary>Move key &amp; controls</summary>
+   <p>R is right, U top, F front, L left, B back. Turn that face clockwise as you look straight at it. A prime (′) means counterclockwise. A 2 means a half turn. Keep the same grip.</p>
+   <p>Find pair keeps the blue–red edge and its white corner in color. Play either insert to start from the pictured setup. Press it again to pause. The arrows step through turns. Reset returns to the last pair. Drag the cube to look around.</p>
+   <p>To compare by hand, play an insert and follow the undo moves that appear below it. Next setup changes the yellow edges while keeping the pair in place. These are practice positions. In some, an insert simply reverses the setup.</p>
+  </details>
+ </footer>
+</main>
+<dialog aria-labelledby="catalog">
+ <div class="row"><h2 id="catalog">Choose your last pair</h2><button class="icon" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <p>Match the blue–red edge and white corner. Each picture shows the top and the front-right slot.</p>
+ <div id="cases"><!-- CATALOG --></div>
+</dialog>
+<script type="module">
+/* PLAYER */
+</script>
+</body>
+</html>

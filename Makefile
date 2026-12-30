@@ -314,3 +314,12 @@ test-hypercube-wasm: hypercube-wasm
 .PHONY: solver-scoreboard
 solver-scoreboard:
 	python3 scripts/solver_scoreboard.py
+
+# web/last-pair.html is checked in. Only regeneration and tests need Node.
+.PHONY: last-pair test-last-pair
+last-pair:
+	node lesson/build.mjs
+
+test-last-pair:
+	node lesson/build.mjs --check
+	node lesson/check.mjs
