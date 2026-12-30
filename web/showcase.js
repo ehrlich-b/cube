@@ -274,6 +274,8 @@ function searchPairs(moves) {
   });
 }
 
+// On a phone the box starts folded, so that the cube and its buttons are on the first screen.
+$('pair-box').open = matchMedia('(min-width: 701px)').matches;
 $('pair-form').onsubmit = event => {
   event.preventDefault();
   const field = $('pair-scramble'), message = $('pair-message');

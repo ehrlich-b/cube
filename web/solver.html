@@ -12,14 +12,14 @@
       <div class="hero-copy">
         <h1 id="cube-title">Solve cubes, sizes 2–7</h1>
         <p>Scramble, solve, and replay each turn with the open-source Go solver.</p>
+        <details id="pair-box"><summary id="pair-label">Paste a 3 × 3 scramble</summary>
         <form id="pair-form">
-          <label for="pair-scramble">Paste a 3 × 3 scramble</label>
           <p id="pair-help">Use outer turns only. Keep your hold from the scramble through the last pair.</p>
-          <textarea id="pair-scramble" rows="3" spellcheck="false" autocapitalize="characters" aria-describedby="pair-help" placeholder="R U' F2 …"></textarea>
+          <textarea id="pair-scramble" aria-labelledby="pair-label" rows="3" spellcheck="false" autocapitalize="characters" aria-describedby="pair-help" placeholder="R U' F2 …"></textarea>
           <button class="primary" id="pair-run">Finish in four pairs</button>
           <button class="secondary" type="button" id="pair-cancel" hidden>Cancel search</button>
           <p role="status" id="pair-message"></p>
-        </form>
+        </form></details>
         <div class="explorer-links">
           <p>Explore sizes 2–20 and 2⁴, 3⁴, 3⁵, 3⁶, 3⁷ hypercubes.</p>
           <nav class="hero-actions" aria-label="Explore cubes">

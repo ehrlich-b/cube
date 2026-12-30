@@ -73,6 +73,8 @@ try {
     await page.goto(origin + 'solver.html');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Demo ready');
     const run = page.getByRole('button', {name:'Finish in four pairs', exact:true});
+    assert.equal(await page.locator('#pair-box').evaluate(box => box.open), width > 700, `${width}: the scramble box starts folded only on a phone`);
+    if (width <= 700) await page.locator('#pair-label').click();
     assert.equal(await run.count(), 1, 'Solve offers Finish in four pairs');
     const paste = async text => {
       await page.locator('#pair-scramble').fill('');

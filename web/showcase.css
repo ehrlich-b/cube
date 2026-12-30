@@ -31,9 +31,11 @@ body[data-explore-only="true"] :is(.cube-stage,.controls){display:none}
 
 .experiments{margin-top:32px;border-top:1px solid #cdd1d4;padding-top:8px}.experiments ul{list-style:none;padding:0;margin:0}.experiments li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #cdd1d4}.experiments button{border:0;background:transparent;color:inherit;padding:6px 0;font:700 15px system-ui;text-align:left;cursor:pointer}.experiments button:focus-visible{outline:2px solid #1756c4;outline-offset:4px}.experiments small{color:#626a71;font-size:13px}.experiments p{font-size:13px}@media(max-width:700px){.experiments li{align-items:start;flex-direction:column;gap:2px}.experiments button,.experiments span{overflow-wrap:anywhere;max-width:100%}}
 
-#pair-form{margin-top:22px;font-size:14px}
-body[data-explore-only="true"] #pair-form{display:none}
-#pair-form label{font-weight:700;font-size:16px}
+#pair-box{margin-top:22px}
+#pair-box summary{cursor:pointer;font-weight:700;font-size:16px;align-content:center}
+#pair-form{font-size:14px}
+@media(max-width:700px){#pair-box{margin-top:8px}}
+body[data-explore-only="true"] #pair-box{display:none}
 #pair-form p{margin:5px 0 10px;color:#49525a}
 #pair-form textarea{display:block;width:100%;resize:vertical;padding:10px;border:1px solid #848c93;border-radius:7px;background:#fff;color:#171b1e;font:15px/1.45 var(--mono);margin-bottom:8px}
 #pair-form button{min-height:44px;width:100%;font-size:14px}
