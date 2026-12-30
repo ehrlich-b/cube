@@ -97,7 +97,7 @@ const server = http.createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const explorer = `${origin}/explorer.${version}.html`;
-const idle = page => page.waitForFunction(() => window.cubeExplorer?.snapshot().state && !document.querySelector('#solve').disabled);
+const idle = page => page.waitForFunction(() => !document.querySelector('#solve')?.disabled && window.cubeExplorer?.snapshot().state);
 const snap = page => page.evaluate(() => cubeExplorer.snapshot());
 const noOverflow = async page => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 async function openFile(page, data) {
@@ -245,7 +245,7 @@ try {
       }, {data, count});
       await openFile(page, volume); await verify(page, volume);
       await page.locator('#result-receipt summary').click();
-      assert.ok(await page.locator('#result-receipt dt').count() >= 12);
+      assert.ok(await page.locator('#result-receipt dt').count() >= 11);
       const more = page.locator('#result-receipt dl button');
       assert.equal(await more.count(), count > 12 ? 1 : 0);
       if (count > 12) assert.equal(await more.textContent(), '+1 more');

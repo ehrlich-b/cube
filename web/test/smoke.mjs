@@ -1091,7 +1091,7 @@ async function nxnRegressions(page) {
   assert.equal(await page.locator("#play").textContent(), "Play");
   assert.deepEqual(await page.locator("#cube .sticker").evaluateAll(nodes => nodes.map(node => `${node.dataset.face}:${node.dataset.index}:${node.dataset.color}`).sort()), snapshot.stickers);
   await page.locator("#share").click();
-  assert.equal(await page.evaluate(() => globalThis.copiedText), new URL("./", snapshot.url).href + new URL(snapshot.url).hash);
+  assert.equal(await page.evaluate(() => globalThis.copiedText), new URL("./solver.html", snapshot.url).href + new URL(snapshot.url).hash);
   await page.locator("#size").selectOption("2");
   await page.goto(snapshot.url);
   await idle(page);
