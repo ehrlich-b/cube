@@ -4,7 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff">
 <meta name="description" content="Look up any F2L, PLL or OLL algorithm for the 3×3 cube: the ones cubers use, how each one plays, and every other short way to solve the case.">
 <title>Cube algorithms: F2L, PLL and OLL</title>
-<script>if (/=|^#(walkthrough|library|experiments|engine-showcase)$/.test(location.hash)) location.replace('./solver.html' + location.search + location.hash); // Links made when the solver was the front page.</script>
+<script>if (/=|^#(walkthrough|library|experiments|engine-showcase)$/.test(location.hash)) location.replace('./solver.html' + location.search + location.hash); // Links made when the solver was the front page.
+(onhashchange = () => { if (location.hash === '#last-pair') location.replace('./last-pair.html'); })();</script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./site.css"><link rel="stylesheet" href="./library.css"><link rel="stylesheet" href="./finder.css">
 </head>
 <body>

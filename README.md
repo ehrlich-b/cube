@@ -537,8 +537,8 @@ ways opens below, which you can narrow by the layers you want to turn. The way
 you pick, and the cases you know, stay in your browser. The solver is at
 `solver.html`; old links to it at `/` still arrive there.
 
-**Last pair: dodge the dot** (`last-pair.html`, linked from "Learn to solve")
-shows two inserts for each of the 41 front-right pairs and the one sticker that
+**Last pair: dodge the dot** (linked from "Learn to solve"; its lasting
+address is `/#last-pair`) shows two inserts for each of the 41 front-right pairs and the one sticker that
 tells which of them leaves at least two yellow edges up. `make last-pair` rebuilds
 the page from `lesson/`. `make test-last-pair` checks it against the Go engine on
 all 2,550,528 positions (41 pairs, 62,208 last layers each) and `node lesson/browser.cjs` plays it.

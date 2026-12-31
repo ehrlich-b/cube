@@ -253,10 +253,14 @@ pages: try {
     await lesson.locator('a[href*="last-pair."]').click();
     const says = text => lesson.waitForFunction(text => document.getElementById("status").textContent === text, text);
     await says("Last pair");
+    assert.equal(lesson.url(), site + "#last-pair", "The lesson shows an address that outlives this release");
+    await lesson.reload(); await says("Last pair");
     await lesson.locator("#yes").click(); await says("Line · 2 yellow edges");
     await lesson.locator("#no").click(); await says("Dot · 0 yellow edges");
     await lesson.locator("a.brand").click();
     await lesson.locator("#search").waitFor();
+    await lesson.evaluate(() => { location.hash = "last-pair"; }); await says("Last pair");
+    await lesson.goBack(); await lesson.locator("#search").waitFor();
     assert.deepEqual(problems, []);
     await lesson.close();
     console.log("PASS last-pair lesson opens from the front page, plays both inserts and leads back");
